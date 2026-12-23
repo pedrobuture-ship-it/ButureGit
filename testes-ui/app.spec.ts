@@ -19,7 +19,7 @@ async function abrir(page: Page) {
     });
     const tarefa = (arquivo: string, titulo: string, prazo: string | null, prioridade = 'media') => ({
       projeto: 'alfa', tipo: 'tarefa', arquivo, titulo, prioridade, status: 'a-fazer', prazo, branch: 'sumida',
-      criada: dia(-9), concluida: null, corpo: 'texto', versao: '1', aviso: null,
+      criada: dia(-9), concluida: null, corpo: 'texto', versao: '1', aviso: null, commits: [] as any[],
     });
     const estado = {
       chamadas: [] as { cmd: string; args: any }[],
@@ -34,6 +34,7 @@ async function abrir(page: Page) {
       ],
       ouvintes: {} as Record<string, number>,
       commits: [] as any[],
+      antes: [] as any[],
     };
     const agora = Math.floor(Date.now() / 1000);
     const commit = (n: number, titulo: string, pais: number[], coluna: number, extra: object = {}) => ({
@@ -86,6 +87,32 @@ async function abrir(page: Page) {
               { tipo: '+', antes: null, depois: 2, texto: 'return "<novo>";' },
             ] }],
           },
+      ligar_commits: (a) => {
+        const t = estado.tarefas.find((x) => x.arquivo === a.arquivo)!;
+        if (t.versao !== a.versao) throw { mensagem: 'mudou', atual: t };
+        estado.antes.push(structuredClone(t));
+        for (const h of a.hashes) if (!t.commits.some((c) => c.hash === h)) t.commits.push({ hash: h, titulo: estado.commits.find((c) => c.hash === h).titulo, data: null });
+        if (a.concluir) t.status = 'feita';
+        t.versao += 'L';
+        return { item: { ...t }, desfazer: estado.antes.length };
+      },
+      desligar_commit: (a) => {
+        const t = estado.tarefas.find((x) => x.arquivo === a.arquivo)!;
+        estado.antes.push(structuredClone(t));
+        t.commits = t.commits.filter((c) => c.hash !== a.hash);
+        t.versao += 'D';
+        return { item: { ...t }, desfazer: estado.antes.length };
+      },
+      desfazer: (a) => {
+        const antes = estado.antes[a.numero - 1];
+        estado.tarefas = estado.tarefas.map((t) => (t.arquivo === antes.arquivo ? { ...antes, versao: antes.versao + 'U' } : t));
+        return estado.tarefas.find((t) => t.arquivo === antes.arquivo);
+      },
+      criar_item: (a) => {
+        const t = { ...tarefa('0004-nova.md', a.edicao.titulo, null), ...a.edicao };
+        estado.tarefas.push(t);
+        return { ...t };
+      },
       planejar_push: () => ({ branch: 'main', remoto: 'origin', destino: 'main', commits: 2, criaUpstream: false }),
       push: () => 'enviado',
     };
@@ -220,5 +247,78 @@ test('commits: detalhe, diff, teclado e filtros', async ({ page }) => {
   await page.getByPlaceholder('Mensagem, autor ou hash').fill('');
   await page.getByRole('button', { name: 'Sem push' }).click();
   await expect(page.getByRole('option')).toHaveCount(1);
+  expect(erros).toEqual([]);
+});
+
+// O Fluent repete o texto dos avisos para leitores de tela: vale só o cartão visível.
+const aviso = (page: Page, texto: string) => page.locator('.fui-Toast', { hasText: texto });
+const statusDe = (page: Page, arquivo: string) =>
+  page.evaluate((a) => (window as any).__simulado.estado.tarefas.find((t: any) => t.arquivo === a).status, arquivo);
+const cartao = (page: Page, nome: string) => page.locator('.cartao-tarefa', { hasText: nome });
+const linhaCommit = (page: Page, nome: string) => page.getByRole('option', { name: new RegExp(nome) });
+
+test('arrastar a tarefa até o commit conclui, com desfazer e ligar sem concluir', async ({ page }) => {
+  const erros = await abrir(page);
+  await abrirCommits(page);
+  await cartao(page, 'De hoje').dragTo(linhaCommit(page, 'Corrige o login'));
+  await expect(aviso(page, 'Tarefa concluída')).toBeVisible();
+  expect(await statusDe(page, '0002-hoje.md')).toBe('feita');
+  await expect(linhaCommit(page, 'Corrige o login').locator('.selo-tarefa')).toContainText('De hoje');
+  await expect(cartao(page, 'De hoje')).toHaveCount(0);
+  await expect(page.getByText('1 de 4 commits com tarefa')).toBeVisible();
+
+  await aviso(page, 'Tarefa concluída').getByText('Desfazer').click();
+  await expect(aviso(page, 'Tarefa concluída')).toHaveCount(0);
+  await expect(cartao(page, 'De hoje')).toBeVisible();
+  expect(await statusDe(page, '0002-hoje.md')).toBe('a-fazer');
+
+  await cartao(page, 'De hoje').dragTo(linhaCommit(page, 'Corrige o login'));
+  await aviso(page, 'Tarefa concluída').getByText('Ligar sem concluir').click();
+  await expect(cartao(page, 'De hoje')).toBeVisible();
+  await expect(linhaCommit(page, 'Corrige o login').locator('.selo-tarefa')).toContainText('De hoje');
+  expect(await statusDe(page, '0002-hoje.md')).toBe('a-fazer');
+  expect(erros).toEqual([]);
+});
+
+test('arrastar vários commits até a tarefa, e abrir o diff pela tarefa', async ({ page }) => {
+  const erros = await abrir(page);
+  await abrirCommits(page);
+  await linhaCommit(page, 'Ajusta o rodapé').click();
+  await linhaCommit(page, 'Corrige o login').click({ modifiers: ['Control'] });
+  await linhaCommit(page, 'Corrige o login').dragTo(cartao(page, 'Velha'));
+  await expect(aviso(page, '“Velha” ligada a 2 commits.')).toBeVisible();
+  expect((await chamadas(page, 'ligar_commits'))[0].args.hashes).toEqual(['3'.repeat(40), '2'.repeat(40)]);
+
+  await page.getByRole('switch', { name: 'Mostrar feitas' }).click();
+  await cartao(page, 'Velha').getByRole('button').click();
+  const grupo = page.getByRole('group', { name: 'Commits desta tarefa' });
+  await grupo.getByRole('button', { name: /Corrige o login/ }).click();
+  await expect(page.getByRole('heading', { name: 'Corrige o login' })).toBeVisible();
+  await expect(page.locator('.diff-linha.mais')).toBeVisible();
+  // Desligar mantém a tarefa feita; Ctrl+Z desfaz.
+  await page.getByRole('group', { name: 'Tarefas ligadas' }).getByRole('button', { name: 'Velha' }).click();
+  await expect(page.getByRole('dialog', { name: 'Velha' })).toContainText('texto');
+  await page.getByRole('button', { name: 'Desligar deste commit' }).click();
+  await expect(aviso(page, '“Velha” continua feita.')).toBeVisible();
+  await page.getByRole('listbox', { name: 'Commits' }).press('Control+z');
+  await expect(linhaCommit(page, 'Corrige o login').locator('.selo-tarefa')).toBeVisible();
+  expect(erros).toEqual([]);
+});
+
+test('pelo teclado: ligar pelo menu, criar tarefa do commit; mudança externa aparece', async ({ page }) => {
+  const erros = await abrir(page);
+  await abrirCommits(page);
+  await page.getByRole('button', { name: 'Ligar tarefa…' }).press('Enter');
+  await page.getByRole('menuitem', { name: 'Solta' }).press('Enter');
+  await expect(aviso(page, 'Tarefa concluída')).toBeVisible();
+  await page.getByRole('button', { name: 'Criar tarefa' }).click();
+  await expect(page.getByLabel('Título')).toHaveValue('Rever: Junta a branch do login');
+  await page.getByRole('button', { name: 'Criar', exact: true }).click();
+  await expect(cartao(page, 'Rever: Junta')).toBeVisible();
+  await page.evaluate(() => (window as any).__simulado.mudarNoDisco('0001-velha.md', { titulo: 'Mudada pela IA', commits: [{ hash: '1111111', titulo: '', data: null }] }));
+  await expect(cartao(page, 'Mudada pela IA')).toBeVisible();
+  await expect(linhaCommit(page, 'Primeiro commit').locator('.selo-tarefa')).toContainText('Mudada pela IA');
+  await page.getByRole('button', { name: 'Sem tarefa' }).click();
+  await expect(page.getByRole('option')).toHaveCount(2);
   expect(erros).toEqual([]);
 });

@@ -1,11 +1,17 @@
 import { useEffect, useState } from 'react';
-import { Button, Spinner, Tooltip } from '@fluentui/react-components';
-import { Copy16Regular } from '@fluentui/react-icons';
+import {
+  Button, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Popover, PopoverSurface, PopoverTrigger, Spinner, Tooltip,
+} from '@fluentui/react-components';
+import {
+  CheckmarkCircle16Filled, ChevronDown16Regular, ChevronUp16Regular, Circle16Regular, Copy16Regular, LinkAdd16Regular, LinkDismiss16Regular, NoteAdd16Regular,
+} from '@fluentui/react-icons';
 import { api, mensagemDe } from '../api';
 import { useApp } from '../contexto';
-import type { Arquivo, Detalhe } from '../tipos';
-import { dataHora } from '../util';
+import type { Arquivo, Detalhe, Item } from '../tipos';
+import { dataHora, ordenarTarefas } from '../util';
 import { Diff } from './Diff';
+import { Markdown } from './Markdown';
+import { SelosTarefa } from './Selos';
 
 const SITUACOES: Record<string, string> = { A: 'adicionado', M: 'alterado', D: 'removido', R: 'renomeado', C: 'copiado', T: 'tipo alterado' };
 const MAXIMO = 300;
@@ -34,11 +40,44 @@ function Arquivos({ arquivos, aberto, abrir }: { arquivos: Arquivo[]; aberto: nu
   );
 }
 
-export function DetalheCommit({ projeto, hash, irParaCommit }: { projeto: string; hash: string; irParaCommit: (hash: string) => void }) {
+/** Etiqueta da tarefa; o balão mostra a descrição com as imagens. */
+function TarefaLigada({ projeto, tarefa, aoDesligar }: { projeto: string; tarefa: Item; aoDesligar: () => void }) {
+  return (
+    <Popover withArrow trapFocus positioning="above-start">
+      <PopoverTrigger disableButtonEnhancement>
+        <Button size="small" className="etiqueta-tarefa" icon={tarefa.status === 'feita' ? <CheckmarkCircle16Filled className="icone-feita" /> : <Circle16Regular />}>
+          <span className="corta">{tarefa.titulo}</span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverSurface className="balao-tarefa" aria-label={tarefa.titulo}>
+        <h2>{tarefa.titulo}</h2>
+        <SelosTarefa tarefa={tarefa} />
+        <Markdown projeto={projeto} texto={tarefa.corpo} />
+        <Button size="small" icon={<LinkDismiss16Regular />} onClick={aoDesligar}>Desligar deste commit</Button>
+      </PopoverSurface>
+    </Popover>
+  );
+}
+
+interface Props {
+  projeto: string;
+  hash: string;
+  tarefas: Item[];
+  ligadas: Item[];
+  /** Quantos commits o botão "Ligar tarefa" vai ligar. */
+  quantos: number;
+  irParaCommit: (hash: string) => void;
+  aoLigar: (tarefa: Item) => void;
+  aoDesligar: (tarefa: Item) => void;
+  aoCriarTarefa: (detalhe: Detalhe) => void;
+}
+
+export function DetalheCommit({ projeto, hash, tarefas, ligadas, quantos, irParaCommit, aoLigar, aoDesligar, aoCriarTarefa }: Props) {
   const { avisar } = useApp();
   const [detalhe, setDetalhe] = useState<Detalhe | null>(null);
   const [erro, setErro] = useState('');
   const [aberto, setAberto] = useState(0);
+  const [mensagem, setMensagem] = useState(false);
 
   useEffect(() => {
     let vivo = true;
@@ -54,37 +93,66 @@ export function DetalheCommit({ projeto, hash, irParaCommit }: { projeto: string
   // Enquanto o próximo não chega, não mostra o anterior com o título trocado.
   if (!detalhe || !detalhe.hash.startsWith(hash)) return <div className="vazio"><Spinner size="tiny" /></div>;
   const arquivo = detalhe.arquivos[aberto];
+  const disponiveis = tarefas.filter((t) => t.status !== 'feita' && !t.aviso && !ligadas.includes(t)).sort(ordenarTarefas);
   const corpo = detalhe.mensagem.slice(detalhe.titulo.length).trim();
 
   return (
     <div className="detalhe">
-      <div className="detalhe-lado">
-        <h2 title={detalhe.titulo}>{detalhe.titulo}</h2>
-        <div className="linha-flex">
+      <header className="detalhe-topo">
+        <div className="detalhe-titulo">
+          <h2 title={detalhe.titulo}>{detalhe.titulo}</h2>
+          <div className="linha-flex acoes-commit">
+            <Menu>
+              <MenuTrigger disableButtonEnhancement>
+                <Button size="small" icon={<LinkAdd16Regular />}>{quantos > 1 ? `Ligar tarefa a ${quantos} commits…` : 'Ligar tarefa…'}</Button>
+              </MenuTrigger>
+              <MenuPopover className="menu-tarefas">
+                <MenuList>
+                  {disponiveis.map((t) => <MenuItem key={t.arquivo} onClick={() => aoLigar(t)}>{t.titulo}</MenuItem>)}
+                  {disponiveis.length === 0 && <MenuItem disabled>Nenhuma tarefa aberta</MenuItem>}
+                </MenuList>
+              </MenuPopover>
+            </Menu>
+            <Button size="small" icon={<NoteAdd16Regular />} onClick={() => aoCriarTarefa(detalhe)}>Criar tarefa</Button>
+          </div>
+        </div>
+        <div className="linha-flex fraco">
           <code className="hash">{detalhe.hash.slice(0, 8)}</code>
           <Tooltip content="Copiar o hash completo" relationship="label">
             <Button size="small" appearance="subtle" icon={<Copy16Regular />} onClick={() => void navigator.clipboard.writeText(detalhe.hash).then(() => avisar('Hash copiado', 'success'), () => avisar('Não consegui copiar', 'error'))} />
           </Tooltip>
+          <span>{detalhe.autor} · {dataHora(detalhe.data)}</span>
+          {detalhe.pais.length > 0 && (
+            <span>
+              {detalhe.pais.length > 1 ? 'Merge de' : 'Pai'}
+              {detalhe.pais.map((p) => <button key={p} className="ligacao" onClick={() => irParaCommit(p)}>{p.slice(0, 8)}</button>)}
+            </span>
+          )}
+          {corpo && (
+            <Button size="small" appearance="subtle" aria-expanded={mensagem} icon={mensagem ? <ChevronUp16Regular /> : <ChevronDown16Regular />} iconPosition="after" onClick={() => setMensagem(!mensagem)}>
+              Mensagem
+            </Button>
+          )}
         </div>
-        <div className="fraco">{detalhe.autor} · {dataHora(detalhe.data)}</div>
-        {detalhe.pais.length > 0 && (
-          <div className="fraco">
-            {detalhe.pais.length > 1 ? 'Merge de ' : 'Pai '}
-            {detalhe.pais.map((p) => <button key={p} className="ligacao" onClick={() => irParaCommit(p)}>{p.slice(0, 8)}</button>)}
+        {corpo && mensagem && <pre className="mensagem">{corpo}</pre>}
+        {ligadas.length > 0 && (
+          <div className="linha-flex" role="group" aria-label="Tarefas ligadas">
+            {ligadas.map((t) => <TarefaLigada key={t.arquivo} projeto={projeto} tarefa={t} aoDesligar={() => aoDesligar(t)} />)}
           </div>
         )}
-        {corpo && <pre className="mensagem">{corpo}</pre>}
-        <Arquivos arquivos={detalhe.arquivos} aberto={aberto} abrir={setAberto} />
-      </div>
-      <div className="detalhe-diff">
-        {arquivo ? (
-          <>
-            <div className="diff-titulo"><span className="corta">{arquivo.caminho}</span></div>
-            <Diff key={`${detalhe.hash}:${arquivo.caminho}`} projeto={projeto} hash={detalhe.hash} arquivo={arquivo} />
-          </>
-        ) : (
-          <div className="vazio">{detalhe.pais.length > 1 ? 'Este merge não mudou arquivos em relação ao primeiro pai.' : 'Este commit não tem arquivos.'}</div>
-        )}
+      </header>
+      <div className="detalhe-corpo">
+        <Arquivos key={detalhe.hash} arquivos={detalhe.arquivos} aberto={aberto} abrir={setAberto} />
+        <div className="detalhe-diff">
+          {arquivo ? (
+            <>
+              <div className="diff-titulo"><span className="corta">{arquivo.caminho}</span></div>
+              <Diff key={`${detalhe.hash}:${arquivo.caminho}`} projeto={projeto} hash={detalhe.hash} arquivo={arquivo} />
+            </>
+          ) : (
+            <div className="vazio">{detalhe.pais.length > 1 ? 'Este merge não mudou arquivos em relação ao primeiro pai.' : 'Este commit não tem arquivos.'}</div>
+          )}
+        </div>
       </div>
     </div>
   );

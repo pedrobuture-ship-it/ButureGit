@@ -1,13 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { Badge, Button, Dropdown, Option, SearchBox, Spinner, ToggleButton, Tooltip } from '@fluentui/react-components';
-import { CloudArrowUp16Regular, Tag16Regular } from '@fluentui/react-icons';
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import {
+  Badge, Button, Dropdown, Link, Option, ProgressBar, SearchBox, Spinner, Toast, ToastBody, ToastFooter, ToastTitle, ToggleButton, Tooltip,
+  useToastController,
+} from '@fluentui/react-components';
+import { CheckmarkCircle16Regular, Circle16Regular, CloudArrowUp16Regular, Tag16Regular } from '@fluentui/react-icons';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { api, mensagemDe } from '../api';
+import { api, mensagemDe, type Falha } from '../api';
 import { DetalheCommit } from '../componentes/DetalheCommit';
 import { ALTURA_LINHA, Grafo, larguraGrafo } from '../componentes/Grafo';
+import { NovaTarefa, TarefasLaterais } from '../componentes/TarefasLaterais';
 import { useApp } from '../contexto';
-import type { Commit, Historico, Referencia, Repo } from '../tipos';
-import { dataHora } from '../util';
+import type { Commit, Edicao, Historico, Item, Ligacao, Referencia, Repo } from '../tipos';
+import { dataHora, mesmoCommit } from '../util';
 
 const PAGINA = 200;
 
@@ -28,10 +32,23 @@ export function SelosRef({ refs }: { refs: Referencia[] }) {
   );
 }
 
+type Arrasto = { tarefa: Item } | { hashes: string[] };
+
+/** Etiqueta que acompanha o ponteiro no lugar da linha inteira. */
+function imagemDoArrasto(e: DragEvent, texto: string) {
+  const etiqueta = document.createElement('div');
+  etiqueta.className = 'etiqueta-arrasto';
+  etiqueta.textContent = texto.length > 60 ? `${texto.slice(0, 60)}…` : texto;
+  document.querySelector('.app')!.append(etiqueta);
+  e.dataTransfer.setDragImage(etiqueta, -12, -8);
+  setTimeout(() => etiqueta.remove());
+}
+
 const guardada = () => Number(localStorage.getItem('altura-lista')) || 220;
 
 export function Commits({ repo, inicial }: { repo: Repo; inicial?: string }) {
-  const { panorama, avisar } = useApp();
+  const { panorama, revisao, avisar, tentar, ir, atualizar } = useApp();
+  const { dispatchToast, dismissToast } = useToastController('avisos');
   const [branch, setBranch] = useState<string | null>(null);
   const [limite, setLimite] = useState(PAGINA);
   const [historico, setHistorico] = useState<Historico | null>(null);
@@ -39,12 +56,21 @@ export function Commits({ repo, inicial }: { repo: Repo; inicial?: string }) {
   const [texto, setTexto] = useState('');
   const [autor, setAutor] = useState<string | null>(null);
   const [semPush, setSemPush] = useState(false);
+  const [semTarefa, setSemTarefa] = useState(false);
   const [ativo, setAtivo] = useState<string | null>(inicial ?? null);
+  const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
+  const [tarefas, setTarefas] = useState<Item[]>([]);
+  const [arrastando, setArrastando] = useState<'tarefa' | 'commits' | null>(null);
+  const [alvo, setAlvo] = useState<string | null>(null);
+  const [criando, setCriando] = useState<{ titulo: string; corpo: string; hash?: string } | null>(null);
+  // O conteúdo do arrasto fica aqui: o motor de tela limita o que passa pelo evento.
+  const arrasto = useRef<Arrasto | null>(null);
+  const ultimoDesfazer = useRef<number | null>(null);
   const [altura, setAltura] = useState(guardada);
   const rolagem = useRef<HTMLDivElement>(null);
   const pedido = useRef(0);
 
-  const filtrando = !!(texto.trim() || autor || semPush);
+  const filtrando = !!(texto.trim() || autor || semPush || semTarefa);
   // Com filtro, carrega tudo: procurar só nos primeiros 200 esconderia resultados.
   const pedir = filtrando ? Math.max(limite, historico?.total ?? 0) : limite;
   // Muda quando o repositório ganha commits ou a lista é revarrida.
@@ -66,6 +92,30 @@ export function Commits({ repo, inicial }: { repo: Repo; inicial?: string }) {
 
   useEffect(() => void carregar(), [carregar, chave]);
 
+  const pedidoTarefas = useRef(0);
+  const carregarTarefas = useCallback(async () => {
+    const meu = ++pedidoTarefas.current;
+    await tentar(async () => {
+      const novas = await api.itens(repo.id, 'tarefa');
+      if (meu === pedidoTarefas.current) setTarefas(novas);
+    });
+  }, [repo.id, tentar]);
+  useEffect(() => void carregarTarefas(), [carregarTarefas, revisao]);
+
+  /** Tarefas ligadas a cada commit do histórico, pelo hash completo. */
+  const porCommit = useMemo(() => {
+    const mapa = new Map<string, Item[]>();
+    const hashes = historico?.commits.map((c) => c.hash) ?? [];
+    const completos = new Set(hashes);
+    for (const t of tarefas) {
+      for (const v of t.commits) {
+        const hash = completos.has(v.hash) ? v.hash : hashes.find((h) => h.startsWith(v.hash));
+        if (hash) mapa.set(hash, [...(mapa.get(hash) ?? []), t]);
+      }
+    }
+    return mapa;
+  }, [historico, tarefas]);
+
   const autores = useMemo(() => [...new Set(historico?.commits.map((c) => c.autor) ?? [])].sort((a, b) => a.localeCompare(b, 'pt-BR')), [historico]);
 
   const lista = useMemo(() => {
@@ -74,9 +124,10 @@ export function Commits({ repo, inicial }: { repo: Repo; inicial?: string }) {
       (c) =>
         (!t || c.titulo.toLowerCase().includes(t) || c.autor.toLowerCase().includes(t) || c.hash.startsWith(t)) &&
         (!autor || c.autor === autor) &&
-        (!semPush || c.semPush),
+        (!semPush || c.semPush) &&
+        (!semTarefa || !porCommit.has(c.hash)),
     );
-  }, [historico, texto, autor, semPush]);
+  }, [historico, texto, autor, semPush, semTarefa, porCommit]);
 
   const virtual = useVirtualizer({ count: lista.length, getScrollElement: () => rolagem.current, estimateSize: () => ALTURA_LINHA, overscan: 10 });
 
@@ -88,7 +139,9 @@ export function Commits({ repo, inicial }: { repo: Repo; inicial?: string }) {
   const mostrar = useCallback(
     (hash: string) => {
       const i = lista.findIndex((c) => c.hash.startsWith(hash));
-      setAtivo(i >= 0 ? lista[i].hash : hash);
+      const escolhido = i >= 0 ? lista[i].hash : hash;
+      setAtivo(escolhido);
+      setSelecionados(new Set([escolhido]));
       if (i >= 0) virtual.scrollToIndex(i);
     },
     [lista, virtual],
@@ -113,9 +166,132 @@ export function Commits({ repo, inicial }: { repo: Repo; inicial?: string }) {
     e.preventDefault();
     const atual = lista.findIndex((c) => c.hash === ativo);
     const i = Math.max(0, Math.min(lista.length - 1, atual + passos[e.key]));
+    if (e.shiftKey) setSelecionados((s) => new Set([...s, ...(ativo ? [ativo] : []), lista[i].hash]));
+    else setSelecionados(new Set([lista[i].hash]));
     setAtivo(lista[i].hash);
     virtual.scrollToIndex(i);
   }
+
+  function clicar(e: MouseEvent, c: Commit) {
+    if (e.shiftKey && ativo) {
+      const [a, b] = [lista.findIndex((x) => x.hash === ativo), lista.findIndex((x) => x.hash === c.hash)].sort((x, y) => x - y);
+      setSelecionados(new Set(lista.slice(Math.max(a, 0), b + 1).map((x) => x.hash)));
+      return;
+    }
+    if (e.ctrlKey || e.metaKey) {
+      setSelecionados((s) => {
+        const novo = new Set(s.size ? s : ativo ? [ativo] : []);
+        if (!novo.delete(c.hash)) novo.add(c.hash);
+        return novo;
+      });
+    } else {
+      setSelecionados(new Set([c.hash]));
+    }
+    setAtivo(c.hash);
+  }
+
+  const trocarTarefa = (item: Item) => setTarefas((l) => l.map((t) => (t.arquivo === item.arquivo ? item : t)));
+
+  /** Se a tarefa mudou no disco, tenta de novo com a versão atual: ligar não apaga nada. */
+  async function comVersaoAtual(tarefa: Item, acao: (versao: string) => Promise<Ligacao>) {
+    try {
+      return await acao(tarefa.versao);
+    } catch (e) {
+      const atual = (e as Falha)?.atual;
+      if (!atual) throw e;
+      return acao(atual.versao);
+    }
+  }
+
+  async function desfazer(numero: number) {
+    if (ultimoDesfazer.current === numero) ultimoDesfazer.current = null;
+    await tentar(async () => {
+      trocarTarefa(await api.desfazer(numero));
+      void atualizar();
+    }, 'Desfeito');
+  }
+
+  function avisarLigacao(titulo: string, texto: string, numero: number, semConcluir?: () => Promise<void>) {
+    ultimoDesfazer.current = numero;
+    const id = `ligacao-${numero}`;
+    const agir = (acao: () => Promise<void>) => () => { dismissToast(id); void acao(); };
+    dispatchToast(
+      <Toast>
+        <ToastTitle>{titulo}</ToastTitle>
+        <ToastBody>{texto}</ToastBody>
+        <ToastFooter>
+          <Link onClick={agir(() => desfazer(numero))}>Desfazer</Link>
+          {semConcluir && <Link onClick={agir(semConcluir)}>Ligar sem concluir</Link>}
+        </ToastFooter>
+      </Toast>,
+      { toastId: id, intent: 'success', timeout: 10_000, pauseOnHover: true },
+    );
+  }
+
+  async function ligar(tarefa: Item, hashes: string[]) {
+    await tentar(async () => {
+      const { item, desfazer: numero } = await comVersaoAtual(tarefa, (v) => api.ligarCommits(repo.id, tarefa.arquivo, v, hashes, true));
+      trocarTarefa(item);
+      const concluiu = tarefa.status !== 'feita';
+      avisarLigacao(
+        concluiu ? 'Tarefa concluída' : 'Commit ligado',
+        `“${item.titulo}” ligada a ${hashes.length > 1 ? `${hashes.length} commits` : `${hashes[0].slice(0, 7)}`}.`,
+        numero,
+        concluiu
+          ? async () => {
+              await tentar(async () => {
+                const antes = await api.desfazer(numero);
+                const nova = await api.ligarCommits(repo.id, antes.arquivo, antes.versao, hashes, false);
+                ultimoDesfazer.current = nova.desfazer;
+                trocarTarefa(nova.item);
+                void atualizar();
+              }, 'Ligada, e continua aberta');
+            }
+          : undefined,
+      );
+      void atualizar();
+    });
+  }
+
+  async function desligar(tarefa: Item, hash: string) {
+    const vinculo = tarefa.commits.find((c) => mesmoCommit(c.hash, hash));
+    if (!vinculo) return;
+    await tentar(async () => {
+      const { item, desfazer: numero } = await comVersaoAtual(tarefa, (v) => api.desligarCommit(repo.id, tarefa.arquivo, v, vinculo.hash));
+      trocarTarefa(item);
+      avisarLigacao('Commit desligado', `“${item.titulo}” continua ${item.status === 'feita' ? 'feita' : 'aberta'}.`, numero);
+    });
+  }
+
+  async function criarTarefa(edicao: Edicao) {
+    const hash = criando?.hash;
+    const ok = await tentar(async () => {
+      let nova = await api.criar(repo.id, 'tarefa', edicao);
+      if (hash) nova = (await api.ligarCommits(repo.id, nova.arquivo, nova.versao, [hash], false)).item;
+      setTarefas((l) => [...l.filter((t) => t.arquivo !== nova.arquivo), nova]);
+      void atualizar();
+    }, 'Tarefa criada');
+    if (ok) setCriando(null);
+  }
+
+  function comecarArrasto(e: DragEvent, conteudo: Arrasto, texto: string) {
+    arrasto.current = conteudo;
+    e.dataTransfer.effectAllowed = 'link';
+    // Sem algum texto o WebKit e o Firefox não começam o arrasto.
+    e.dataTransfer.setData('text/plain', texto);
+    imagemDoArrasto(e, texto);
+    const tipo = 'tarefa' in conteudo ? 'tarefa' : 'commits';
+    // Depois do evento: mudar a tela durante o dragstart cancela o arrasto em alguns motores.
+    setTimeout(() => arrasto.current && setArrastando(tipo));
+  }
+
+  function terminarArrasto() {
+    arrasto.current = null;
+    setArrastando(null);
+    setAlvo(null);
+  }
+
+  const escolhidos = (hash: string) => (selecionados.has(hash) && selecionados.size > 1 ? lista.filter((c) => selecionados.has(c.hash)).map((c) => c.hash) : [hash]);
 
   function arrastarDivisor(e: PointerEvent) {
     const inicio = e.clientY;
@@ -137,18 +313,38 @@ export function Commits({ repo, inicial }: { repo: Repo; inicial?: string }) {
       <span className="titulo-commit">
         <SelosRef refs={c.refs} />
         <span className="corta" title={c.titulo}>{c.titulo}</span>
+        {porCommit.get(c.hash)?.map((t) => (
+          <Badge
+            key={t.arquivo} size="small" className="selo-tarefa" title={t.titulo} appearance="tint" color={t.status === 'feita' ? 'success' : 'informative'}
+            icon={t.status === 'feita' ? <CheckmarkCircle16Regular /> : <Circle16Regular />}
+          >
+            <span className="corta">{t.titulo}</span>
+          </Badge>
+        ))}
       </span>
       {c.semPush ? (
         <Tooltip content="Ainda não foi enviado (sem push)" relationship="label"><span className="marca-push"><CloudArrowUp16Regular /></span></Tooltip>
       ) : <span />}
-      <span className="corta fraco">{c.autor}</span>
+      <span className="corta fraco autor">{c.autor}</span>
       <span className="fraco">{dataHora(c.data)}</span>
       <code className="hash">{c.hash.slice(0, 7)}</code>
     </>
   );
 
+  const alvos = alvo ? escolhidos(alvo) : [];
+  const comTarefa = lista.filter((c) => porCommit.has(c.hash)).length;
+
   return (
-    <div className="commits">
+    <div
+      className="commits"
+      onKeyDown={(e) => {
+        const digitando = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !digitando && ultimoDesfazer.current !== null) {
+          e.preventDefault();
+          void desfazer(ultimoDesfazer.current);
+        }
+      }}
+    >
       <div className="linha-flex filtros">
         <Dropdown
           aria-label="Branch" value={branch ?? 'Todas as branches'} selectedOptions={[branch ?? '']}
@@ -163,54 +359,111 @@ export function Commits({ repo, inicial }: { repo: Repo; inicial?: string }) {
           {autores.map((a) => <Option key={a} value={a}>{a}</Option>)}
         </Dropdown>
         <ToggleButton checked={semPush} onClick={() => setSemPush(!semPush)}>Sem push</ToggleButton>
+        <ToggleButton checked={semTarefa} onClick={() => setSemTarefa(!semTarefa)}>Sem tarefa</ToggleButton>
         <span style={{ flex: 1 }} />
         {carregando && <Spinner size="tiny" aria-label="Lendo o histórico" />}
         {historico && <span className="fraco">{lista.length} de {historico.total} commit(s)</span>}
       </div>
 
-      <div className="commits-principal">
-        <div className="painel commits-lista" style={{ height: altura }}>
-          <div
-            ref={rolagem} className="commits-rolagem" role="listbox" tabIndex={0} aria-label="Commits"
-            aria-activedescendant={ativo ? `commit-${ativo}` : undefined} onKeyDown={teclas}
-          >
-            <div style={{ height: virtual.getTotalSize(), position: 'relative' }}>
-              {virtual.getVirtualItems().map((v) => {
-                const c = lista[v.index];
-                return (
-                  <div
-                    key={c.hash} id={`commit-${c.hash}`} role="option" aria-selected={c.hash === ativo}
-                    className="commit-linha" style={{ transform: `translateY(${v.start}px)` }}
-                    onClick={() => setAtivo(c.hash)}
-                  >
-                    {linha(c)}
-                  </div>
-                );
-              })}
-            </div>
-            {historico && historico.commits.length < historico.total && !filtrando && (
-              <div className="mais-commits">
-                <Button size="small" onClick={() => setLimite((l) => l + PAGINA)}>Carregar mais</Button>
-              </div>
-            )}
+      {historico && historico.total > 0 && (
+        <div className="progresso">
+          <div>
+            <span><b>{comTarefa}</b> de {lista.length} commits com tarefa</span>
+            <ProgressBar aria-label="Commits com tarefa" value={lista.length ? comTarefa / lista.length : 0} />
           </div>
-          {historico && lista.length === 0 && <div className="vazio sobre">{historico.total ? 'Nenhum commit com esse filtro.' : 'Este repositório ainda não tem commits.'}</div>}
+        </div>
+      )}
+
+      <div className="commits-corpo">
+        <div className="commits-principal">
+          <div className="painel commits-lista" style={{ height: altura }}>
+            <div
+              ref={rolagem} className="commits-rolagem" role="listbox" aria-multiselectable tabIndex={0} aria-label="Commits"
+              aria-activedescendant={ativo ? `commit-${ativo}` : undefined} onKeyDown={teclas}
+            >
+              <div style={{ height: virtual.getTotalSize(), position: 'relative' }}>
+                {virtual.getVirtualItems().map((v) => {
+                  const c = lista[v.index];
+                  return (
+                    <div
+                      key={c.hash} id={`commit-${c.hash}`} role="option" draggable
+                      aria-selected={c.hash === ativo || selecionados.has(c.hash)}
+                      className={`commit-linha${c.hash === ativo ? ' ativo' : ''}${alvos.includes(c.hash) ? ' alvo' : ''}`} style={{ transform: `translateY(${v.start}px)` }}
+                      onClick={(e) => clicar(e, c)}
+                      onDragStart={(e) => {
+                        const hashes = escolhidos(c.hash);
+                        comecarArrasto(e, { hashes }, hashes.length > 1 ? `${hashes.length} commits` : c.titulo);
+                      }}
+                      onDragEnd={terminarArrasto}
+                      onDragOver={(e) => {
+                        if (!arrasto.current || !('tarefa' in arrasto.current)) return;
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = 'link';
+                        if (alvo !== c.hash) setAlvo(c.hash);
+                      }}
+                      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setAlvo((a) => (a === c.hash ? null : a)); }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const levado = arrasto.current;
+                        terminarArrasto();
+                        if (levado && 'tarefa' in levado) {
+                          setAtivo(c.hash);
+                          void ligar(levado.tarefa, escolhidos(c.hash));
+                        }
+                      }}
+                    >
+                      {linha(c)}
+                    </div>
+                  );
+                })}
+              </div>
+              {historico && historico.commits.length < historico.total && !filtrando && (
+                <div className="mais-commits">
+                  <Button size="small" onClick={() => setLimite((l) => l + PAGINA)}>Carregar mais</Button>
+                </div>
+              )}
+            </div>
+            {historico && lista.length === 0 && <div className="vazio sobre">{historico.total ? 'Nenhum commit com esse filtro.' : 'Este repositório ainda não tem commits.'}</div>}
+          </div>
+
+          <div
+            className="divisor" role="separator" aria-orientation="horizontal" aria-label="Altura da lista de commits" tabIndex={0}
+            aria-valuenow={altura} aria-valuemin={96} aria-valuemax={600}
+            onPointerDown={arrastarDivisor}
+            onKeyDown={(e) => {
+              const passo = e.key === 'ArrowUp' ? -32 : e.key === 'ArrowDown' ? 32 : 0;
+              if (passo) { e.preventDefault(); setAltura((a) => Math.max(96, Math.min(600, a + passo))); }
+            }}
+          />
+
+          <div className="painel commit-detalhe">
+            {ativo ? (
+              <DetalheCommit
+                projeto={repo.id} hash={ativo} tarefas={tarefas} ligadas={tarefas.filter((t) => t.commits.some((v) => mesmoCommit(v.hash, ativo)))}
+                quantos={escolhidos(ativo).length} irParaCommit={mostrar}
+                aoLigar={(t) => void ligar(t, escolhidos(ativo))}
+                aoDesligar={(t) => void desligar(t, ativo)}
+                aoCriarTarefa={(d) => setCriando({ titulo: `Rever: ${d.titulo}`, corpo: '', hash: d.hash })}
+              />
+            ) : <div className="vazio">Escolha um commit.</div>}
+          </div>
         </div>
 
-        <div
-          className="divisor" role="separator" aria-orientation="horizontal" aria-label="Altura da lista de commits" tabIndex={0}
-          aria-valuenow={altura} aria-valuemin={96} aria-valuemax={600}
-          onPointerDown={arrastarDivisor}
-          onKeyDown={(e) => {
-            const passo = e.key === 'ArrowUp' ? -32 : e.key === 'ArrowDown' ? 32 : 0;
-            if (passo) { e.preventDefault(); setAltura((a) => Math.max(96, Math.min(600, a + passo))); }
+        <TarefasLaterais
+          tarefas={tarefas} recebendo={arrastando === 'commits'} aceita={() => !!arrasto.current && 'hashes' in arrasto.current}
+          aoArrastar={(e, t) => comecarArrasto(e, { tarefa: t }, t.titulo)}
+          aoTerminar={terminarArrasto}
+          aoSoltar={(t) => {
+            const levado = arrasto.current;
+            terminarArrasto();
+            if (levado && 'hashes' in levado) void ligar(t, levado.hashes);
           }}
+          aoAbrir={(t) => ir({ tela: 'projeto', id: repo.id, aba: 'tarefas', arquivo: t.arquivo })}
+          aoCriar={() => setCriando({ titulo: '', corpo: '' })}
         />
-
-        <div className="painel commit-detalhe">
-          {ativo ? <DetalheCommit projeto={repo.id} hash={ativo} irParaCommit={mostrar} /> : <div className="vazio">Escolha um commit.</div>}
-        </div>
       </div>
+
+      {criando && <NovaTarefa titulo={criando.titulo} corpo={criando.corpo} aoFechar={() => setCriando(null)} aoCriar={criarTarefa} />}
     </div>
   );
 }

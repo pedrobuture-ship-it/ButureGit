@@ -54,6 +54,16 @@ impl Tipo {
     }
 }
 
+/// Um commit ligado a uma tarefa.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Vinculo {
+    /// Pode ser um hash curto, quando escrito à mão ou por uma IA.
+    pub hash: String,
+    pub titulo: String,
+    /// Data do autor (RFC 3339). Serve para reencontrar o commit depois de um rebase.
+    pub data: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Item {
@@ -67,6 +77,7 @@ pub struct Item {
     pub branch: Option<String>,
     pub criada: Option<String>,
     pub concluida: Option<String>,
+    pub commits: Vec<Vinculo>,
     pub corpo: String,
     pub versao: String,
     /// Preenchido quando o arquivo está com formato inválido: o app não o sobrescreve.

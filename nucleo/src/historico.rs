@@ -124,7 +124,7 @@ fn ler(dir: &Path, args: &[&str]) -> Resultado<String> {
     }
 }
 
-fn hexadecimal(texto: &str) -> bool {
+pub fn hexadecimal(texto: &str) -> bool {
     (4..=64).contains(&texto.len()) && texto.bytes().all(|b| b.is_ascii_hexdigit())
 }
 

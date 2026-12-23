@@ -6,7 +6,7 @@ use buturegit_nucleo::github::GitHub;
 use buturegit_nucleo::historico::{Detalhe, DiffArquivo, Historico};
 use buturegit_nucleo::modelos::{Edicao, Item, Panorama, Tipo};
 use buturegit_nucleo::remoto::PlanoPush;
-use buturegit_nucleo::servico::{Servico, Tudo};
+use buturegit_nucleo::servico::{Ligacao, Servico, Tudo};
 use buturegit_nucleo::{Erro, Resultado};
 use serde::Serialize;
 use tauri::{AppHandle, State};
@@ -219,4 +219,32 @@ pub async fn diff(
     completo: bool,
 ) -> Resposta<DiffArquivo> {
     em_segundo_plano(estado, move |s| s.diff(&projeto, &hash, &caminho, antigo.as_deref(), completo)).await
+}
+
+#[tauri::command]
+pub async fn ligar_commits(
+    estado: State<'_, Estado>,
+    projeto: String,
+    arquivo: String,
+    versao: String,
+    hashes: Vec<String>,
+    concluir: bool,
+) -> Resposta<Ligacao> {
+    em_segundo_plano(estado, move |s| s.ligar_commits(&projeto, &arquivo, &versao, &hashes, concluir)).await
+}
+
+#[tauri::command]
+pub async fn desligar_commit(
+    estado: State<'_, Estado>,
+    projeto: String,
+    arquivo: String,
+    versao: String,
+    hash: String,
+) -> Resposta<Ligacao> {
+    em_segundo_plano(estado, move |s| s.desligar_commit(&projeto, &arquivo, &versao, &hash)).await
+}
+
+#[tauri::command]
+pub async fn desfazer(estado: State<'_, Estado>, numero: u64) -> Resposta<Item> {
+    em_segundo_plano(estado, move |s| s.desfazer(numero)).await
 }

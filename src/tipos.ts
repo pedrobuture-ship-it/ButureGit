@@ -53,12 +53,24 @@ export interface Edicao {
   corpo: string;
 }
 
+export interface Vinculo {
+  hash: string;
+  titulo: string;
+  data: string | null;
+}
+
+export interface Ligacao {
+  item: Item;
+  desfazer: number;
+}
+
 export interface Item extends Edicao {
   projeto: string;
   tipo: Tipo;
   arquivo: string;
   criada: string | null;
   concluida: string | null;
+  commits: Vinculo[];
   versao: string;
   aviso: string | null;
 }

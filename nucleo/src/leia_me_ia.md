@@ -18,6 +18,8 @@ status: a-fazer
 prazo: 2026-12-30
 branch: main
 criada: 2026-12-23
+commits:
+- "1a2b3c4d"
 ---
 
 Descrição em Markdown.
@@ -27,12 +29,15 @@ Descrição em Markdown.
 
 - `prioridade`: `urgente`, `alta`, `media` ou `baixa`.
 - `status`: `a-fazer`, `fazendo` ou `feita`.
+- `commits` é opcional: a lista dos commits que fizeram a tarefa. Basta o hash, sempre entre
+  aspas. O app também grava cada um com `hash`, `titulo` e `data`; mantenha as duas formas.
 - `prazo` e `branch` são opcionais. Datas no formato AAAA-MM-DD.
 
 ## Regras
 
 1. Ao começar uma tarefa, mude `status` para `fazendo`; ao terminar, para `feita` e
-   acrescente `concluida: AAAA-MM-DD`.
+   acrescente `concluida: AAAA-MM-DD`. Se você fez commits para ela, acrescente os hashes em
+   `commits`, sem tirar os que já estão lá.
 2. Mantenha os campos que você não conhece.
 3. Coloque entre aspas títulos que tenham `:` ou `#`.
 4. Para criar uma tarefa, use o próximo número livre em `tarefas/`.

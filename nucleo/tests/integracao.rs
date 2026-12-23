@@ -471,3 +471,74 @@ fn diff_grande_so_vem_quando_pedido_e_nada_externo_roda() {
     assert_eq!(inteiro.blocos[0].linhas.len(), 1600);
     assert!(!marca.exists(), "o repositório conseguiu executar um programa");
 }
+
+#[test]
+fn ligar_commits_conclui_desfaz_e_preserva_o_arquivo() {
+    let c = Cena::nova();
+    let r = repo(&c.projetos().join("v"), 0);
+    std::fs::write(r.join("a"), "1").unwrap();
+    g(&r, &["add", "."]);
+    g(&r, &["commit", "-q", "-m", "Corrige: login #1", "--date", "2026-11-05T12:00:00"]);
+    let a = g(&r, &["rev-parse", "HEAD"]);
+    std::fs::write(r.join("a"), "2").unwrap();
+    let b = commitar(&r, "outro");
+    let id = c.achar(&r).id;
+    let t = c.servico.criar(&id, Tipo::Tarefa, &tarefa("Login")).unwrap();
+    let arquivo = PathBuf::from(&c.servico.dados().join(&id).join("tarefas").join(&t.arquivo));
+    // Campo desconhecido e corpo sobrevivem.
+    let original = std::fs::read_to_string(&arquivo).unwrap().replace("prioridade:", "extra: fica\nprioridade:") + "\nDescrição.\n";
+    std::fs::write(&arquivo, &original).unwrap();
+    let ler = || c.servico.itens(&id, Tipo::Tarefa).unwrap().remove(0);
+
+    let ligada = c.servico.ligar_commits(&id, &t.arquivo, &ler().versao, &[a[..9].to_string()], true).unwrap();
+    assert_eq!((ligada.item.status.as_str(), ligada.item.concluida.as_deref()), ("feita", Some("2026-11-05")));
+    assert_eq!((ligada.item.commits[0].hash.as_str(), ligada.item.commits[0].titulo.as_str()), (a.as_str(), "Corrige: login #1"));
+    let texto = std::fs::read_to_string(&arquivo).unwrap();
+    assert!(texto.contains("extra: fica") && texto.contains("Descrição."), "{texto}");
+
+    // Desfazer devolve byte a byte; a segunda vez não faz nada.
+    assert_eq!(c.servico.desfazer(ligada.desfazer).unwrap().status, "a-fazer");
+    assert_eq!(std::fs::read_to_string(&arquivo).unwrap(), original);
+    assert!(c.servico.desfazer(ligada.desfazer).is_err());
+
+    // Vários de uma vez, sem concluir e sem repetir.
+    let ligada = c.servico.ligar_commits(&id, &t.arquivo, &ler().versao, &[a.clone(), b.clone()], false).unwrap();
+    assert_eq!((ligada.item.status.as_str(), ligada.item.commits.len()), ("a-fazer", 2));
+    let de_novo = c.servico.ligar_commits(&id, &t.arquivo, &ligada.item.versao, &[a[..7].to_string()], false).unwrap();
+    assert_eq!(de_novo.item.commits.len(), 2);
+    // Salvar pelo editor não perde os vínculos.
+    let salva = c.servico.salvar(&id, Tipo::Tarefa, &t.arquivo, &tarefa("Outro título"), &de_novo.item.versao).unwrap();
+    assert_eq!(salva.commits.len(), 2);
+    let sem = c.servico.desligar_commit(&id, &t.arquivo, &salva.versao, &a).unwrap();
+    assert_eq!(sem.item.commits.iter().map(|v| v.hash.as_str()).collect::<Vec<_>>(), [b.as_str()]);
+
+    // Versão velha é conflito, e desfazer não passa por cima de edição externa.
+    assert!(matches!(c.servico.ligar_commits(&id, &t.arquivo, &salva.versao, std::slice::from_ref(&a), true), Err(Erro::Conflito(_))));
+    std::fs::write(&arquivo, std::fs::read_to_string(&arquivo).unwrap() + "\nda IA\n").unwrap();
+    assert!(c.servico.desfazer(sem.desfazer).is_err());
+    assert!(std::fs::read_to_string(&arquivo).unwrap().contains("da IA"));
+    assert!(c.servico.ligar_commits(&id, &t.arquivo, &ler().versao, &["--all".into()], true).is_err());
+
+    // Formas que uma IA escreve: curta, só dígitos sem aspas e lixo (que fica no arquivo).
+    std::fs::write(&arquivo, "---\ntitulo: X\nstatus: feita\ncommits:\n- \"1a2b3c4\"\n- 1234567\n- nada disso\n---\n").unwrap();
+    let lida = ler();
+    assert_eq!(lida.commits.iter().map(|v| v.hash.as_str()).collect::<Vec<_>>(), ["1a2b3c4", "1234567"]);
+    c.servico.ligar_commits(&id, &t.arquivo, &lida.versao, &[a], false).unwrap();
+    assert!(std::fs::read_to_string(&arquivo).unwrap().contains("nada disso"));
+    std::fs::write(&arquivo, "---\ntitulo: X\ncommits: texto solto\n---\n").unwrap();
+    assert!(c.servico.ligar_commits(&id, &t.arquivo, &ler().versao, &[b], false).is_err());
+}
+
+#[test]
+fn leia_me_so_e_atualizado_se_ninguem_editou() {
+    let c = Cena::nova();
+    repo(&c.projetos().join("l"), 1);
+    let arquivo = c.servico.dados().join("LEIA-ME-IA.md");
+    std::fs::create_dir_all(c.servico.dados()).unwrap();
+    std::fs::write(&arquivo, include_str!("../src/leia_me_ia_v1.md")).unwrap();
+    c.servico.panorama().unwrap();
+    assert_eq!(std::fs::read_to_string(&arquivo).unwrap(), include_str!("../src/leia_me_ia.md"));
+    std::fs::write(&arquivo, "minhas regras").unwrap();
+    c.servico.panorama().unwrap();
+    assert_eq!(std::fs::read_to_string(&arquivo).unwrap(), "minhas regras");
+}

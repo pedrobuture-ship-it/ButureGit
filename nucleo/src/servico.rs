@@ -5,16 +5,20 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use chrono::Local;
+use chrono::{Local, SecondsFormat, TimeZone};
 use serde::Serialize;
 
 use crate::config::{self, Config};
 use crate::dados::{self, anexos, itens, projetos};
 use crate::erro::msg;
-use crate::modelos::{Edicao, Item, Panorama, RepoInfo, Tipo};
+use crate::modelos::{Edicao, Item, Panorama, RepoInfo, Tipo, Vinculo};
 use crate::{busca, git, github, historico, plataforma, remoto, Resultado};
 
 const LEIA_ME: &str = include_str!("leia_me_ia.md");
+/// Versões anteriores: se o arquivo ainda é igual a uma delas, ninguém o editou.
+const LEIA_ME_ANTIGOS: [&str; 1] = [include_str!("leia_me_ia_v1.md")];
+/// Quantas ligações de commits dá para desfazer.
+const DESFAZER_MAXIMO: usize = 30;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -31,6 +35,39 @@ pub struct Tudo {
     pub tarefas: Vec<Item>,
 }
 
+/// Uma ligação feita, com o número que serve para desfazê-la.
+#[derive(Debug, Serialize)]
+pub struct Ligacao {
+    pub item: Item,
+    pub desfazer: u64,
+}
+
+struct Desfazer {
+    numero: u64,
+    projeto: String,
+    arquivo: String,
+    versao_depois: String,
+    anterior: String,
+}
+
+fn data_do_commit(segundos: i64) -> Option<String> {
+    Local.timestamp_opt(segundos, 0).single().map(|d| d.to_rfc3339_opts(SecondsFormat::Secs, false))
+}
+
+/// Cria as instruções para IA, ou as atualiza se a pessoa nunca as editou.
+fn atualizar_leia_me(dados: &Path) -> Resultado<()> {
+    let arquivo = dados.join("LEIA-ME-IA.md");
+    let sem_cr = |t: &str| t.replace("\r\n", "\n");
+    let gravar = match std::fs::read_to_string(&arquivo) {
+        Ok(atual) => LEIA_ME_ANTIGOS.iter().any(|v| sem_cr(v) == sem_cr(&atual)),
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+    };
+    if gravar {
+        dados::gravar_atomico(&arquivo, LEIA_ME.as_bytes())?;
+    }
+    Ok(())
+}
+
 fn trancar<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
@@ -41,6 +78,7 @@ pub struct Servico {
     repos: Mutex<Vec<RepoInfo>>,
     /// Serializa gravações e varreduras na pasta de dados.
     escrita: Mutex<()>,
+    desfazer: Mutex<Vec<Desfazer>>,
 }
 
 impl Default for Servico {
@@ -52,7 +90,7 @@ impl Default for Servico {
 impl Servico {
     pub fn novo(pasta_config: PathBuf) -> Self {
         let config = Config::carregar(&pasta_config);
-        Servico { pasta_config, config: Mutex::new(config), repos: Mutex::new(vec![]), escrita: Mutex::new(()) }
+        Servico { pasta_config, config: Mutex::new(config), repos: Mutex::new(vec![]), escrita: Mutex::new(()), desfazer: Mutex::new(vec![]) }
     }
 
     pub fn config(&self) -> Config {
@@ -82,10 +120,7 @@ impl Servico {
         let mut repos = busca::varrer(&config);
         let _trava = trancar(&self.escrita);
         let orfaos = projetos::sincronizar(&dados, &mut repos)?;
-        let leia_me = dados.join("LEIA-ME-IA.md");
-        if !leia_me.exists() {
-            dados::gravar_atomico(&leia_me, LEIA_ME.as_bytes())?;
-        }
+        atualizar_leia_me(&dados)?;
         for r in &mut repos {
             let tarefas = itens::listar(&dados, &r.id, Tipo::Tarefa);
             r.tarefas_total = tarefas.len() as u32;
@@ -167,7 +202,7 @@ impl Servico {
                 let caminho = itens::caminho(&dados, projeto, tipo, arquivo)?;
                 if tipo == Tipo::Tarefa {
                     texto += &format!(
-                        "Depois leia a tarefa em {}\nO repositório fica em {repo}\nFaça o que a tarefa pede. Quando terminar, mude `status` para `feita` no arquivo da tarefa.\n",
+                        "Depois leia a tarefa em {}\nO repositório fica em {repo}\nFaça o que a tarefa pede. Quando terminar, mude `status` para `feita` no arquivo da tarefa e, se fizer commits, anote os hashes em `commits`.\n",
                         caminho.display()
                     );
                 } else {
@@ -308,6 +343,65 @@ impl Servico {
         completo: bool,
     ) -> Resultado<historico::DiffArquivo> {
         historico::diff(&self.caminho_repo(projeto)?, hash, caminho, antigo, completo)
+    }
+
+    /// Liga commits a uma tarefa. Título e data vêm do git, não da interface.
+    pub fn ligar_commits(
+        &self,
+        projeto: &str,
+        arquivo: &str,
+        versao: &str,
+        hashes: &[String],
+        concluir: bool,
+    ) -> Resultado<Ligacao> {
+        let repo = self.caminho_repo(projeto)?;
+        let vinculos = hashes
+            .iter()
+            .map(|h| {
+                let (hash, data, titulo) = historico::resumo(&repo, h)?;
+                Ok(Vinculo { hash, titulo, data: data_do_commit(data) })
+            })
+            .collect::<Resultado<Vec<_>>>()?;
+        if vinculos.is_empty() {
+            return Err(msg("Nenhum commit escolhido."));
+        }
+        let _trava = trancar(&self.escrita);
+        let (item, anterior) = itens::ligar(&self.dados(), projeto, arquivo, versao, &vinculos, concluir)?;
+        Ok(self.lembrar(item, anterior))
+    }
+
+    pub fn desligar_commit(&self, projeto: &str, arquivo: &str, versao: &str, hash: &str) -> Resultado<Ligacao> {
+        let _trava = trancar(&self.escrita);
+        let (item, anterior) = itens::desligar(&self.dados(), projeto, arquivo, versao, hash)?;
+        Ok(self.lembrar(item, anterior))
+    }
+
+    /// O conteúdo anterior fica aqui: a interface só recebe um número.
+    fn lembrar(&self, item: Item, anterior: String) -> Ligacao {
+        let mut lista = trancar(&self.desfazer);
+        let numero = lista.last().map_or(1, |d| d.numero + 1);
+        lista.push(Desfazer {
+            numero,
+            projeto: item.projeto.clone(),
+            arquivo: item.arquivo.clone(),
+            versao_depois: item.versao.clone(),
+            anterior,
+        });
+        if lista.len() > DESFAZER_MAXIMO {
+            lista.remove(0);
+        }
+        Ligacao { item, desfazer: numero }
+    }
+
+    pub fn desfazer(&self, numero: u64) -> Resultado<Item> {
+        let _trava = trancar(&self.escrita);
+        let mut lista = trancar(&self.desfazer);
+        let i = lista.iter().position(|d| d.numero == numero).ok_or_else(|| msg("Isso já foi desfeito."))?;
+        let d = &lista[i];
+        let item = itens::restaurar(&self.dados(), &d.projeto, &d.arquivo, &d.versao_depois, &d.anterior)?;
+        // Mantém o último número, para não repetir.
+        lista[i].versao_depois = String::new();
+        Ok(item)
     }
 
     pub fn fetch(&self, projeto: &str) -> Resultado<String> {

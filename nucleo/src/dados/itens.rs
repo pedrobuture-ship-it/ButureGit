@@ -6,7 +6,7 @@ use serde_yaml_ng::{Mapping, Value};
 
 use super::{apelido, campo, definir, gravar_atomico, ler_documento, montar_documento, nome_seguro, pasta_projeto, versao};
 use crate::erro::{msg, Erro};
-use crate::modelos::{Edicao, Item, Tipo};
+use crate::modelos::{Edicao, Item, Tipo, Vinculo};
 use crate::{plataforma, Resultado};
 
 pub const PRIORIDADES: [&str; 4] = ["urgente", "alta", "media", "baixa"];
@@ -41,6 +41,7 @@ fn interpretar(projeto: &str, tipo: Tipo, arquivo: &str, conteudo: &str) -> Item
         branch: None,
         criada: None,
         concluida: None,
+        commits: vec![],
         corpo: String::new(),
         versao: versao(conteudo),
         aviso: None,
@@ -91,11 +92,132 @@ fn interpretar(projeto: &str, tipo: Tipo, arquivo: &str, conteudo: &str) -> Item
             }
         }
         item.concluida = campo(&mapa, "concluida");
+        item.commits = vinculos(&mapa);
         if !avisos.is_empty() {
             item.aviso = Some(avisos.join("; "));
         }
     }
     item
+}
+
+fn vinculo(valor: &Value) -> Option<Vinculo> {
+    let (hash, titulo, data) = match valor {
+        Value::Mapping(m) => (campo(m, "hash")?, campo(m, "titulo").unwrap_or_default(), campo(m, "data")),
+        Value::String(s) => (s.trim().to_string(), String::new(), None),
+        // Um hash curto só de dígitos, sem aspas, chega como número.
+        Value::Number(n) => (n.to_string(), String::new(), None),
+        _ => return None,
+    };
+    let hash = hash.to_lowercase();
+    crate::historico::hexadecimal(&hash).then_some(Vinculo { hash, titulo, data })
+}
+
+/// Entradas que não dá para entender são ignoradas aqui e mantidas no arquivo.
+fn vinculos(mapa: &Mapping) -> Vec<Vinculo> {
+    match mapa.get("commits") {
+        Some(Value::Sequence(lista)) => lista.iter().filter_map(vinculo).collect(),
+        _ => vec![],
+    }
+}
+
+/// Um dos hashes pode ser a forma curta do outro.
+pub fn mesmo_commit(a: &str, b: &str) -> bool {
+    a.starts_with(b) || b.starts_with(a)
+}
+
+fn valor_do_vinculo(v: &Vinculo) -> Value {
+    let mut m = Mapping::new();
+    m.insert("hash".into(), Value::String(v.hash.clone()));
+    m.insert("titulo".into(), Value::String(v.titulo.clone()));
+    definir(&mut m, "data", v.data.clone().map(Value::String));
+    Value::Mapping(m)
+}
+
+/// Altera só o cabeçalho de uma tarefa, com a mesma conferência de versão do
+/// editor. Devolve a tarefa nova e o conteúdo que estava no arquivo.
+fn alterar(
+    dados: &Path,
+    projeto: &str,
+    arquivo: &str,
+    versao_lida: &str,
+    mudar: impl FnOnce(&mut Mapping, &Item) -> Resultado<()>,
+) -> Resultado<(Item, String)> {
+    let destino = caminho(dados, projeto, Tipo::Tarefa, arquivo)?;
+    let conteudo = std::fs::read(&destino).map_err(|_| msg("O arquivo não existe mais."))?;
+    let conteudo = String::from_utf8(conteudo).map_err(|_| msg("O arquivo não está em UTF-8; não vou sobrescrever."))?;
+    let atual = interpretar(projeto, Tipo::Tarefa, arquivo, &conteudo);
+    if atual.versao != versao_lida {
+        return Err(Erro::Conflito(Box::new(atual)));
+    }
+    if let Some(aviso) = &atual.aviso {
+        return Err(msg(format!("Corrija o arquivo da tarefa antes: {aviso}")));
+    }
+    let (cabecalho, corpo) = ler_documento(&conteudo).map_err(|e| msg(format!("Não vou sobrescrever: {e}")))?;
+    let mut mapa = cabecalho.unwrap_or_default();
+    if mapa.get("commits").is_some_and(|c| !matches!(c, Value::Sequence(_) | Value::Null)) {
+        return Err(msg("O campo `commits` da tarefa não é uma lista. Corrija-o no arquivo antes."));
+    }
+    mudar(&mut mapa, &atual)?;
+    gravar_atomico(&destino, montar_documento(&mapa, &corpo).as_bytes())?;
+    Ok((ler(dados, projeto, Tipo::Tarefa, arquivo)?, conteudo))
+}
+
+fn lista_de(mapa: &Mapping) -> Vec<Value> {
+    match mapa.get("commits") {
+        Some(Value::Sequence(l)) => l.clone(),
+        _ => vec![],
+    }
+}
+
+fn gravar_lista(mapa: &mut Mapping, lista: Vec<Value>) {
+    definir(mapa, "commits", (!lista.is_empty()).then_some(Value::Sequence(lista)));
+}
+
+/// Liga commits a uma tarefa. Com `concluir`, ela fica feita na data do commit
+/// mais recente dos que foram ligados agora.
+pub fn ligar(
+    dados: &Path,
+    projeto: &str,
+    arquivo: &str,
+    versao_lida: &str,
+    novos: &[Vinculo],
+    concluir: bool,
+) -> Resultado<(Item, String)> {
+    alterar(dados, projeto, arquivo, versao_lida, |mapa, atual| {
+        let mut lista = lista_de(mapa);
+        for novo in novos {
+            if !atual.commits.iter().any(|c| mesmo_commit(&c.hash, &novo.hash)) {
+                lista.push(valor_do_vinculo(novo));
+            }
+        }
+        gravar_lista(mapa, lista);
+        if concluir && atual.status != "feita" {
+            let dia = novos.iter().filter_map(|n| n.data.as_deref()?.get(..10)).max().map_or_else(hoje, str::to_string);
+            definir(mapa, "status", Some(Value::String("feita".into())));
+            definir(mapa, "concluida", Some(Value::String(dia)));
+        }
+        Ok(())
+    })
+}
+
+/// Tira o vínculo. O status da tarefa não muda.
+pub fn desligar(dados: &Path, projeto: &str, arquivo: &str, versao_lida: &str, hash: &str) -> Resultado<(Item, String)> {
+    alterar(dados, projeto, arquivo, versao_lida, |mapa, _| {
+        let mut lista = lista_de(mapa);
+        lista.retain(|v| vinculo(v).is_none_or(|v| v.hash != hash));
+        gravar_lista(mapa, lista);
+        Ok(())
+    })
+}
+
+/// Devolve o arquivo ao que era, se ninguém mexeu nele depois.
+pub fn restaurar(dados: &Path, projeto: &str, arquivo: &str, versao_depois: &str, anterior: &str) -> Resultado<Item> {
+    let atual = ler(dados, projeto, Tipo::Tarefa, arquivo).map_err(|_| msg("O arquivo não existe mais."))?;
+    if atual.versao != versao_depois {
+        return Err(msg("A tarefa mudou depois disso, então não desfiz para não perder a mudança."));
+    }
+    gravar_atomico(&caminho(dados, projeto, Tipo::Tarefa, arquivo)?, anterior.as_bytes())?;
+    ler(dados, projeto, Tipo::Tarefa, arquivo)
 }
 
 pub fn ler(dados: &Path, projeto: &str, tipo: Tipo, arquivo: &str) -> Resultado<Item> {

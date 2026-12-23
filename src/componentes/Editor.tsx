@@ -3,7 +3,7 @@ import {
   Button, Dropdown, Field, Input, MessageBar, MessageBarActions, MessageBarBody, Option, Tab, TabList, Textarea,
 } from '@fluentui/react-components';
 import { DatePicker } from '@fluentui/react-datepicker-compat';
-import { Bot20Regular, Delete20Regular, DocumentText20Regular, Image20Regular, Save20Regular } from '@fluentui/react-icons';
+import { BranchCompare16Regular, Bot20Regular, Delete20Regular, DocumentText20Regular, Image20Regular, Save20Regular } from '@fluentui/react-icons';
 import { api, mensagemDe, type Falha } from '../api';
 import { useApp } from '../contexto';
 import type { Edicao, Item, Prioridade, Repo, Status, Tipo } from '../tipos';
@@ -39,7 +39,7 @@ interface Props {
 }
 
 export function Editor({ repo, tipo, item, sumiu, aoSalvar, aoExcluir }: Props) {
-  const { tentar, avisar, perguntar, marcarSujo, atualizar } = useApp();
+  const { tentar, avisar, perguntar, marcarSujo, atualizar, ir } = useApp();
   const [base, setBase] = useState<Item | null>(item);
   const [rascunho, setRascunho] = useState<Edicao>(() => paraEdicao(item));
   const [conflito, setConflito] = useState<Item | null>(null);
@@ -255,6 +255,24 @@ export function Editor({ repo, tipo, item, sumiu, aoSalvar, aoExcluir }: Props) 
         />
       ) : (
         <Markdown projeto={repo.id} texto={rascunho.corpo} />
+      )}
+
+      {tipo === 'tarefa' && base && (
+        <div className="commits-da-tarefa" role="group" aria-label="Commits desta tarefa">
+          <span className="rotulo-campo">Commits</span>
+          {base.commits.map((c) => (
+            <button key={c.hash} className="commit-ligado" title="Ver as mudanças deste commit" onClick={() => ir({ tela: 'projeto', id: repo.id, aba: 'commits', commit: c.hash })}>
+              <BranchCompare16Regular />
+              <code className="hash">{c.hash.slice(0, 7)}</code>
+              <span className="corta">{c.titulo || 'Ver commit'}</span>
+            </button>
+          ))}
+          {base.commits.length === 0 && (
+            <span className="fraco">
+              Nenhum ainda. <button className="ligacao-texto" onClick={() => ir({ tela: 'projeto', id: repo.id, aba: 'commits' })}>Abra os commits</button> e arraste esta tarefa até o que a resolveu.
+            </span>
+          )}
+        </div>
       )}
 
       <div className="linha-flex">

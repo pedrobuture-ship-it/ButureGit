@@ -70,3 +70,6 @@ export function paraBase64(arquivo: Blob): Promise<string> {
 
 export const dataHora = (segundos: number) =>
   new Date(segundos * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+/** Um dos hashes pode ser a forma curta do outro. */
+export const mesmoCommit = (a: string, b: string) => a.startsWith(b) || b.startsWith(a);
