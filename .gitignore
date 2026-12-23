@@ -1,0 +1,12 @@
+# Suas anotações ficam só neste computador
+/dados/
+
+node_modules/
+/dist/
+/target/
+/src-tauri/gen/
+/test-results/
+/playwright-report/
+/empacotamento/pkg/
+/empacotamento/src/
+*.pkg.tar.zst
