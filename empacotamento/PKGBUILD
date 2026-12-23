@@ -1,0 +1,27 @@
+# Pacote para Arch/CachyOS, compilado a partir desta cópia do código.
+# Uso: cd empacotamento && makepkg -si
+pkgname=buturegit
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Repositórios Git, tarefas e anotações"
+arch=('x86_64')
+license=('custom')
+depends=('webkit2gtk-4.1' 'gtk3' 'git' 'glib2')
+makedepends=('cargo' 'npm')
+optdepends=('kate: editor padrão' 'konsole: terminal padrão' 'dolphin: abrir pastas' 'lazygit' 'github-cli: issues e PRs')
+options=('!debug' '!lto')
+
+build() {
+  cd "$startdir/.."
+  npm ci
+  CARGO_TARGET_DIR="$PWD/target" npx tauri build --no-bundle
+}
+
+package() {
+  cd "$startdir/.."
+  install -Dm755 target/release/buturegit "$pkgdir/usr/bin/buturegit"
+  install -Dm644 empacotamento/buturegit.desktop "$pkgdir/usr/share/applications/buturegit.desktop"
+  install -Dm644 src-tauri/icons/128x128.png "$pkgdir/usr/share/icons/hicolor/128x128/apps/buturegit.png"
+  install -Dm644 src-tauri/icons/icone.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/buturegit.svg"
+  install -Dm644 src/fontes/LICENSE-Selawik.txt "$pkgdir/usr/share/licenses/buturegit/Selawik.txt"
+}

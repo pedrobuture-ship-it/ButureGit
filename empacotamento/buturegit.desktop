@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=ButureGit
+Comment=Repositórios Git, tarefas e anotações
+Exec=buturegit
+Icon=buturegit
+Terminal=false
+Categories=Development;RevisionControl;
+Keywords=git;repositorio;tarefas;notas;
+StartupWMClass=buturegit
