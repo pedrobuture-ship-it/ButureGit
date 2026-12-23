@@ -45,8 +45,11 @@ async fn em_segundo_plano<T: Send + 'static>(
 }
 
 #[tauri::command]
-pub async fn panorama(estado: State<'_, Estado>) -> Resposta<Panorama> {
-    em_segundo_plano(estado, |s| s.panorama()).await
+pub async fn panorama(app: AppHandle, estado: State<'_, Estado>) -> Resposta<Panorama> {
+    let panorama = em_segundo_plano(estado, |s| s.panorama()).await?;
+    // Um projeto recém-ativado tem uma pasta nova para vigiar.
+    crate::ligar_vigia(&app);
+    Ok(panorama)
 }
 
 #[tauri::command]
@@ -56,11 +59,8 @@ pub async fn config_ler(estado: State<'_, Estado>) -> Resposta<Config> {
 
 #[tauri::command]
 pub async fn config_salvar(app: AppHandle, estado: State<'_, Estado>, config: Config) -> Resposta<()> {
-    let antes = estado.servico.dados();
     em_segundo_plano(estado, move |s| s.salvar_config(config)).await?;
-    if tauri::Manager::state::<Estado>(&app).servico.dados() != antes {
-        crate::ligar_vigia(&app);
-    }
+    crate::ligar_vigia(&app);
     Ok(())
 }
 
@@ -280,4 +280,19 @@ pub async fn religar_commit(
     novo: String,
 ) -> Resposta<Ligacao> {
     em_segundo_plano(estado, move |s| s.religar_commit(&projeto, &arquivo, &versao, &antigo, &novo)).await
+}
+
+#[tauri::command]
+pub async fn ativar_notas(estado: State<'_, Estado>, projeto: String) -> Resposta<()> {
+    em_segundo_plano(estado, move |s| s.ativar_notas(&projeto)).await
+}
+
+#[tauri::command]
+pub async fn desativar_notas(estado: State<'_, Estado>, projeto: String) -> Resposta<()> {
+    em_segundo_plano(estado, move |s| s.desativar_notas(&projeto)).await
+}
+
+#[tauri::command]
+pub async fn descartar_copia(estado: State<'_, Estado>, projeto: String) -> Resposta<()> {
+    em_segundo_plano(estado, move |s| s.descartar_copia(&projeto)).await
 }

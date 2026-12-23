@@ -19,6 +19,11 @@ pub fn encontrar(config: &Config) -> Vec<PathBuf> {
         if !vistos.insert(pasta.clone()) || pasta == dados {
             continue;
         }
+        // A ButureGitNotes é uma ligação do próprio app, não um projeto.
+        let notas_do_app = pasta.file_name().is_some_and(|n| n == crate::cofre::PASTA) && pasta.join(".git").is_file();
+        if notas_do_app {
+            continue;
+        }
         if pasta.join(".git").exists() {
             achados.push(pasta.clone());
         }

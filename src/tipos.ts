@@ -30,6 +30,11 @@ export interface Repo {
   tarefasTotal: number;
   notas: number;
   aRevisar: number;
+  notasNoRepo: boolean;
+  notasPendentes: number;
+  notasProblema: string | null;
+  notasNoRemoto: boolean;
+  notasCopia: boolean;
   favorito: boolean;
 }
 
@@ -85,6 +90,8 @@ export interface Config {
   pastaDados: string;
   tema: 'sistema' | 'claro' | 'escuro';
   diasParado: number;
+  gitNome: string;
+  gitEmail: string;
   programas: { editor: string; terminal: string; arquivos: string; lazygit: string };
 }
 

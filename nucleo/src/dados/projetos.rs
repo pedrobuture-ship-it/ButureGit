@@ -4,7 +4,7 @@ use std::path::Path;
 
 use serde_yaml_ng::{Mapping, Value};
 
-use super::{apelido, campo, definir, gravar_atomico, ler_documento, montar_documento, pasta_projeto};
+use super::{apelido, cabecalho_projeto, campo, definir, gravar_atomico, montar_documento, pasta_base};
 use crate::erro::msg;
 use crate::modelos::{Orfao, RepoInfo};
 use crate::{plataforma, Resultado};
@@ -47,11 +47,7 @@ pub fn listar(dados: &Path) -> Vec<Projeto> {
             if id.starts_with('.') {
                 return None;
             }
-            let cabecalho = std::fs::read_to_string(e.path().join("projeto.md"))
-                .ok()
-                .and_then(|c| ler_documento(&c).ok())
-                .and_then(|(m, _)| m)
-                .unwrap_or_default();
+            let cabecalho = cabecalho_projeto(&e.path());
             Some(Projeto {
                 nome: campo(&cabecalho, "nome").unwrap_or_else(|| id.clone()),
                 caminho: campo(&cabecalho, "caminho").unwrap_or_default(),
@@ -90,7 +86,7 @@ fn gravar(dados: &Path, id: &str, mut cabecalho: Mapping, r: &RepoInfo) -> Resul
         }
     }
 
-    let arquivo = pasta_projeto(dados, id)?.join("projeto.md");
+    let arquivo = pasta_base(dados, id)?.join("projeto.md");
     let novo = montar_documento(&cabecalho, &corpo);
     if std::fs::read_to_string(&arquivo).ok().as_deref() != Some(novo.as_str()) {
         gravar_atomico(&arquivo, novo.as_bytes())?;
@@ -99,7 +95,7 @@ fn gravar(dados: &Path, id: &str, mut cabecalho: Mapping, r: &RepoInfo) -> Resul
 }
 
 fn contem_itens(dados: &Path, id: &str) -> bool {
-    dados.join(id).join("revisoes.md").exists() || ["tarefas", "notas", "anexos"].iter().any(|sub| {
+    super::repo_das_notas(dados, id).is_some() || dados.join(id).join("revisoes.md").exists() || ["tarefas", "notas", "anexos"].iter().any(|sub| {
         std::fs::read_dir(dados.join(id).join(sub)).is_ok_and(|mut d| d.next().is_some())
     })
 }
@@ -163,7 +159,7 @@ pub fn sincronizar(dados: &Path, repos: &mut [RepoInfo]) -> Resultado<Vec<Orfao>
 
 /// Religa à mão um projeto órfão a um repositório.
 pub fn religar(dados: &Path, orfao: &str, repo: &RepoInfo) -> Resultado<()> {
-    let pasta = pasta_projeto(dados, orfao)?;
+    let pasta = pasta_base(dados, orfao)?;
     let alvo = listar(dados).into_iter().find(|p| p.id == orfao).ok_or_else(|| msg("Projeto não encontrado."))?;
     if !pasta.is_dir() {
         return Err(msg("Projeto não encontrado."));
@@ -172,10 +168,21 @@ pub fn religar(dados: &Path, orfao: &str, repo: &RepoInfo) -> Resultado<()> {
         if contem_itens(dados, &repo.id) {
             return Err(msg("O repositório escolhido já tem tarefas, notas ou revisões."));
         }
-        let vazio = pasta_projeto(dados, &repo.id)?;
+        let vazio = pasta_base(dados, &repo.id)?;
         if vazio.exists() {
             plataforma::enviar_para_lixeira(&vazio)?;
         }
     }
     gravar(dados, orfao, alvo.cabecalho, repo)
+}
+
+/// Liga ou desliga uma marca (`true`) no cabeçalho do projeto.
+pub fn marcar_campo(dados: &Path, id: &str, chave: &str, valor: bool) -> Resultado<()> {
+    let base = pasta_base(dados, id)?;
+    let arquivo = base.join("projeto.md");
+    let conteudo = std::fs::read_to_string(&arquivo)?;
+    let (cabecalho, corpo) = super::ler_documento(&conteudo).map_err(msg)?;
+    let mut cabecalho = cabecalho.unwrap_or_default();
+    definir(&mut cabecalho, chave, valor.then_some(Value::Bool(true)));
+    gravar_atomico(&arquivo, montar_documento(&cabecalho, &corpo).as_bytes())
 }

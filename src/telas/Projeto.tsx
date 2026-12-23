@@ -9,6 +9,7 @@ import {
 } from '@fluentui/react-icons';
 import { api, mensagemDe } from '../api';
 import { Itens } from '../componentes/Itens';
+import { Notas } from '../componentes/Notas';
 import { useApp } from '../contexto';
 import { Commits } from './Commits';
 import type { Aba, EntradaGitHub, Repo } from '../tipos';
@@ -128,6 +129,7 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
         {repo.semPush > 0 && <Badge appearance="tint" color="warning">{repo.semPush} commit(s) sem push</Badge>}
         {repo.atras > 0 && <Badge appearance="tint" color="informative">{repo.atras} atrás do remoto</Badge>}
         {!repo.remoto && <Badge appearance="tint" color="danger">Sem remoto</Badge>}
+        {repo.notasProblema && <Badge appearance="tint" color="danger">Problema na ButureGitNotes</Badge>}
         <span style={{ flex: 1 }} />
         {ocupado && <Spinner size="tiny" label={`${ocupado}…`} />}
         {repo.remoto && (
@@ -149,6 +151,7 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
         {github && <Tab value="github">GitHub</Tab>}
       </TabList>
 
+      {aba === 'resumo' && <Notas repo={repo} />}
       {aba === 'resumo' && (
         <dl className="painel resumo">
           {repo.erro && <><dt>Erro do git</dt><dd>{repo.erro}</dd></>}
@@ -159,7 +162,7 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
           <dt>Último fetch</dt><dd>{repo.ultimoFetch ? haQuanto(repo.ultimoFetch) : 'nunca'} <span className="fraco">("sem push" é comparado com ele)</span></dd>
           <dt>Tarefas</dt><dd>{repo.tarefasAbertas} abertas de {repo.tarefasTotal}</dd>
           {repo.worktrees.length > 0 && <><dt>Worktrees</dt><dd>{repo.worktrees.map((w) => <div key={w}>{w}</div>)}</dd></>}
-          <dt>Dados do projeto</dt><dd>{`dados/${repo.id}/`}</dd>
+          <dt>Tarefas e notas</dt><dd>{repo.notasNoRepo ? `${repo.caminho}/ButureGitNotes/` : `dados/${repo.id}/`}</dd>
         </dl>
       )}
       {aba === 'commits' && <Commits repo={repo} inicial={commit} revisar={revisar} />}

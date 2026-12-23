@@ -10,8 +10,9 @@ use crate::erro::msg;
 use crate::git;
 use crate::Resultado;
 
-/// Refs que aparecem em "todas as branches" (stash e notas ficam de fora).
-const TODAS: [&str; 3] = ["--branches", "--tags", "--remotes"];
+/// Refs que aparecem em "todas as branches". Stash, git notes e a branch das
+/// notas do ButureGit ficam de fora (o `--exclude` vale para a opção seguinte).
+const TODAS: [&str; 5] = ["--exclude=buturegit-notes", "--branches", "--tags", "--exclude=*/buturegit-notes", "--remotes"];
 /// Arquivos com mais linhas que isto só são mostrados quando pedidos.
 pub const LIMITE_LINHAS: usize = 1500;
 const LIMITE_ABSOLUTO: usize = 30_000;
@@ -152,8 +153,8 @@ fn pontas(dir: &Path, branch: Option<&str>) -> Resultado<Option<Vec<String>>> {
         return Ok(Some(vec![referencia]));
     }
     let head = tem_head(dir);
-    let refs = ler(dir, &["for-each-ref", "--count=1", "refs/heads", "refs/remotes", "refs/tags"])?;
-    if !head && refs.trim().is_empty() {
+    let refs = ler(dir, &["for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes", "refs/tags"])?;
+    if !head && refs.lines().all(|r| r.ends_with(crate::cofre::BRANCH)) {
         return Ok(None);
     }
     let mut args: Vec<String> = TODAS.iter().map(|s| s.to_string()).collect();
@@ -278,7 +279,7 @@ pub fn historico(dir: &Path, branch: Option<&str>, limite: u32, tem_remoto: bool
     let saida = ler(dir, &args)?;
 
     let sem_push: HashSet<String> = if tem_remoto {
-        let mut args = vec!["rev-list", "--branches"];
+        let mut args = vec!["rev-list", "--exclude=buturegit-notes", "--branches"];
         if tem_head(dir) {
             args.push("HEAD");
         }

@@ -235,3 +235,7 @@ pre.saida { white-space: pre-wrap; max-height: 300px; overflow: auto; font-size:
 .tela-cheia > .filtros, .tela-cheia > .progresso, .tela-cheia .commits-lista, .tela-cheia .divisor, .tela-cheia .laterais { display: none; }
 .tela-cheia .commits-corpo { grid-template-columns: minmax(0, 1fr); }
 .tela-cheia .detalhe-corpo { grid-template-columns: minmax(180px, 22%) minmax(0, 1fr); }
+
+.cartao-notas { padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; }
+.cartao-notas h2 { font-size: 16px; margin: 0; }
+.cartao-notas p { margin: 0; }

@@ -15,7 +15,9 @@ App desktop (Tauri 2 + Rust + React 19 + Fluent UI 9). Planos aprovados em `PLAN
 ## Regras
 - A interface se refere a projetos por `id`, nunca por caminho.
 - Arquivos de dados: gravação atômica, campos desconhecidos preservados, arquivo inválido nunca sobrescrito.
-- O app nunca grava nos repositórios por conta própria. `historico.rs` só lê, sempre com as opções que impedem o
+- O app nunca grava nos repositórios por conta própria. A única exceção é a ButureGitNotes, ativada pela pessoa:
+  `cofre.rs` mexe só na pasta, na branch `buturegit-notes` e em `.git/info/exclude`, nunca na branch atual, no
+  índice ou nos arquivos do projeto. Testes comparam `HEAD`, preparados e alterações antes e depois. `historico.rs` só lê, sempre com as opções que impedem o
   repositório de executar programas (`--no-ext-diff`, `--no-textconv`, `--no-show-signature`).
 - Ao mudar `nucleo/src/leia_me_ia.md` depois de uma versão instalada, guarde a anterior e acrescente-a em
   `LEIA_ME_ANTIGOS` (`servico.rs`), para o arquivo das pessoas ser atualizado.

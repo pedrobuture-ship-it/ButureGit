@@ -15,18 +15,23 @@ use tauri::{AppHandle, Emitter, Manager};
 pub struct Estado {
     pub servico: Arc<Servico>,
     pub area: Area,
-    pub vigia: Mutex<Option<Vigia>>,
+    pub vigia: Mutex<Option<(Vec<std::path::PathBuf>, Vigia)>>,
 }
 
 /// (Re)cria o vigia da pasta de dados, por exemplo quando ela muda nas configurações.
 pub fn ligar_vigia(app: &AppHandle) {
     let estado = app.state::<Estado>();
     let destino = app.clone();
-    let novo = vigia::vigiar(&estado.servico.dados(), move || {
+    let pastas = estado.servico.pastas_vigiadas();
+    let mut atual = estado.vigia.lock().unwrap_or_else(|e| e.into_inner());
+    if atual.as_ref().is_some_and(|(p, _)| *p == pastas) {
+        return;
+    }
+    let novo = vigia::vigiar(&pastas, move || {
         let _ = destino.emit("dados-mudaram", ());
     });
     match novo {
-        Ok(v) => *estado.vigia.lock().unwrap_or_else(|e| e.into_inner()) = Some(v),
+        Ok(v) => *atual = Some((pastas, v)),
         Err(e) => eprintln!("{e}"),
     }
 }
@@ -83,6 +88,9 @@ fn main() {
             comandos::revisar,
             comandos::vinculos_perdidos,
             comandos::religar_commit,
+            comandos::ativar_notas,
+            comandos::desativar_notas,
+            comandos::descartar_copia,
         ])
         .run(tauri::generate_context!())
         .expect("não foi possível abrir o ButureGit");

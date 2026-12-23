@@ -18,8 +18,7 @@ fn interessa(caminho: &Path) -> bool {
     !nome.starts_with(".tmp-") && nome != "projeto.md" && nome != "LEIA-ME-IA.md"
 }
 
-pub fn vigiar(dados: &Path, avisar: impl Fn() + Send + 'static) -> Resultado<Vigia> {
-    std::fs::create_dir_all(dados)?;
+pub fn vigiar(pastas: &[std::path::PathBuf], avisar: impl Fn() + Send + 'static) -> Resultado<Vigia> {
     let (envio, recepcao) = mpsc::channel();
     let mut observador = notify::recommended_watcher(move |evento: notify::Result<notify::Event>| {
         let Ok(evento) = evento else { return };
@@ -28,9 +27,12 @@ pub fn vigiar(dados: &Path, avisar: impl Fn() + Send + 'static) -> Resultado<Vig
         }
     })
     .map_err(|e| msg(format!("Não consegui vigiar a pasta de dados: {e}")))?;
-    observador
-        .watch(dados, RecursiveMode::Recursive)
-        .map_err(|e| msg(format!("Não consegui vigiar a pasta de dados: {e}")))?;
+    for pasta in pastas {
+        std::fs::create_dir_all(pasta)?;
+        observador
+            .watch(pasta, RecursiveMode::Recursive)
+            .map_err(|e| msg(format!("Não consegui vigiar a pasta de dados: {e}")))?;
+    }
     std::thread::spawn(move || {
         while recepcao.recv().is_ok() {
             // Junta a rajada de eventos de uma gravação em um aviso só.

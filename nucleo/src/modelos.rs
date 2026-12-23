@@ -34,6 +34,15 @@ pub struct RepoInfo {
     pub notas: u32,
     /// Commits novos ainda não marcados como revisados.
     pub a_revisar: u32,
+    /// As notas ficam na ButureGitNotes do repositório.
+    pub notas_no_repo: bool,
+    /// Mudanças das notas que ainda não saíram deste PC.
+    pub notas_pendentes: u32,
+    pub notas_problema: Option<String>,
+    /// O remoto tem notas que ainda não foram trazidas para este PC.
+    pub notas_no_remoto: bool,
+    /// Ainda há a cópia das notas feita ao ativar.
+    pub notas_copia: bool,
     pub favorito: bool,
     /// Caminho do repositório principal, quando este é um worktree ligado.
     #[serde(skip)]

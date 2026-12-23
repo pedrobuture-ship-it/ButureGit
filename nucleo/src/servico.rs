@@ -13,7 +13,7 @@ use crate::config::{self, Config};
 use crate::dados::{self, anexos, itens, projetos, revisoes};
 use crate::erro::msg;
 use crate::modelos::{Edicao, Item, Panorama, RepoInfo, Tipo, Vinculo};
-use crate::{busca, git, github, historico, plataforma, remoto, Resultado};
+use crate::{busca, cofre, git, github, historico, plataforma, remoto, Resultado};
 
 const LEIA_ME: &str = include_str!("leia_me_ia.md");
 /// Versões anteriores: se o arquivo ainda é igual a uma delas, ninguém o editou.
@@ -65,6 +65,63 @@ pub struct Perdido {
     /// Commit atual com o mesmo título e a mesma data do autor.
     pub sugestao: Option<String>,
 }
+
+/// Estado da ButureGitNotes de um repositório, para a lista.
+fn situar_notas(dados: &Path, r: &mut RepoInfo) {
+    let repo = Path::new(&r.caminho);
+    r.notas_no_repo = dados::repo_das_notas(dados, &r.id).is_some();
+    r.notas_copia = dados::pasta_base(dados, &r.id).is_ok_and(|b| b.join(COPIA).is_dir());
+    if !r.notas_no_repo {
+        r.notas_no_remoto = cofre::ref_remota(repo).is_some();
+        return;
+    }
+    let pasta = repo.join(cofre::PASTA);
+    if !cofre::valida(&pasta) {
+        cofre::reparar(repo);
+    }
+    if !cofre::valida(&pasta) {
+        r.notas_problema = Some("A pasta ButureGitNotes sumiu ou saiu da branch das notas.".into());
+        return;
+    }
+    r.notas_pendentes = cofre::alteracoes(&pasta).map_or(0, |a| a.len() as u32);
+}
+
+/// Copia os arquivos de um projeto entre `dados/` e a ButureGitNotes. Arquivo
+/// diferente com o mesmo nome vira `nome-2`: nada é sobrescrito.
+fn copiar_conteudo(origem: &Path, destino: &Path, juntar_concluidas: bool) -> Resultado<()> {
+    for sub in ["tarefas", "concluidas", "notas", "anexos"] {
+        let para = if juntar_concluidas && sub == "concluidas" { "tarefas" } else { sub };
+        let Ok(entradas) = std::fs::read_dir(origem.join(sub)) else { continue };
+        for entrada in entradas.flatten().filter(|e| e.path().is_file()) {
+            let nome = entrada.file_name().to_string_lossy().into_owned();
+            if nome.starts_with('.') {
+                continue;
+            }
+            copiar_sem_sobrescrever(&entrada.path(), &destino.join(para), &nome)?;
+        }
+    }
+    if origem.join("revisoes.md").is_file() {
+        copiar_sem_sobrescrever(&origem.join("revisoes.md"), destino, "revisoes.md")?;
+    }
+    Ok(())
+}
+
+fn copiar_sem_sobrescrever(arquivo: &Path, pasta: &Path, nome: &str) -> Resultado<()> {
+    let conteudo = std::fs::read(arquivo)?;
+    let (base, extensao) = nome.rsplit_once('.').unwrap_or((nome, "md"));
+    let mut destino = pasta.join(nome);
+    let mut n = 2;
+    while destino.exists() {
+        if std::fs::read(&destino)? == conteudo {
+            return Ok(());
+        }
+        destino = pasta.join(format!("{base}-{n}.{extensao}"));
+        n += 1;
+    }
+    dados::gravar_atomico(&destino, &conteudo)
+}
+
+const COPIA: &str = ".copia-antes-das-notas";
 
 /// Situação da revisão de um projeto.
 #[derive(Debug, Serialize)]
@@ -167,6 +224,10 @@ impl Servico {
         let orfaos = projetos::sincronizar(&dados, &mut repos)?;
         atualizar_leia_me(&dados)?;
         let desde = revisar_desde(&dados)?;
+        for r in &mut repos {
+            situar_notas(&dados, r);
+            itens::organizar(&dados, &r.id);
+        }
         repos.par_iter_mut().for_each(|r| r.a_revisar = quantos_a_revisar(&dados, r, desde));
         for r in &mut repos {
             let tarefas = itens::listar(&dados, &r.id, Tipo::Tarefa);
@@ -208,14 +269,102 @@ impl Servico {
         Tudo { projetos: lista, tarefas }
     }
 
+    fn identidade(&self, repo: &Path) -> Resultado<cofre::Identidade> {
+        if let Some(i) = cofre::identidade_do_repo(repo) {
+            return Ok(i);
+        }
+        let config = self.config();
+        if config.git_nome.trim().is_empty() || config.git_email.trim().is_empty() {
+            return Err(msg("Este repositório não tem nome e e-mail do git. Preencha-os nas Configurações do app."));
+        }
+        Ok(cofre::Identidade { nome: config.git_nome, email: config.git_email })
+    }
+
+    /// Cria a ButureGitNotes (ou traz a que veio do remoto) e leva as notas do
+    /// app para dentro dela. O original fica guardado.
+    pub fn ativar_notas(&self, projeto: &str) -> Resultado<()> {
+        let repo = self.caminho_repo(projeto)?;
+        let identidade = self.identidade(&repo)?;
+        let _trava = trancar(&self.escrita);
+        let dados = self.dados();
+        if dados::repo_das_notas(&dados, projeto).is_some() && cofre::valida(&repo.join(cofre::PASTA)) {
+            return Ok(());
+        }
+        let base = dados::pasta_base(&dados, projeto)?;
+        let pasta = cofre::criar_pasta(&repo, &identidade)?;
+        cofre::preparar(&pasta)?;
+        copiar_conteudo(&base, &pasta, false)?;
+        projetos::marcar_campo(&dados, projeto, "notas_no_repo", true)?;
+        // Só depois de tudo copiado e marcado o original sai do caminho.
+        let copia = base.join(COPIA).join(Local::now().format("%Y%m%d-%H%M%S").to_string());
+        for nome in ["tarefas", "concluidas", "notas", "anexos", "revisoes.md"] {
+            if base.join(nome).exists() {
+                std::fs::create_dir_all(&copia)?;
+                std::fs::rename(base.join(nome), copia.join(nome))?;
+            }
+        }
+        itens::organizar(&dados, projeto);
+        Ok(())
+    }
+
+    /// Traz tudo de volta para `dados/`, grava o que faltava na branch das notas
+    /// e remove a pasta. A branch continua existindo.
+    pub fn desativar_notas(&self, projeto: &str) -> Resultado<()> {
+        let repo = self.caminho_repo(projeto)?;
+        let identidade = self.identidade(&repo)?;
+        let _trava = trancar(&self.escrita);
+        let dados = self.dados();
+        let pasta = repo.join(cofre::PASTA);
+        let base = dados::pasta_base(&dados, projeto)?;
+        if cofre::valida(&pasta) {
+            // Arquivos fora da lista não vão para a branch e sumiriam com a pasta.
+            for entrada in std::fs::read_dir(&pasta)?.flatten() {
+                let nome = entrada.file_name().to_string_lossy().into_owned();
+                if !nome.starts_with('.') && !cofre::permitido(&nome) {
+                    return Err(msg(format!("Há \"{nome}\" dentro da ButureGitNotes, que o app não sabe guardar. Tire-o de lá antes.")));
+                }
+            }
+            copiar_conteudo(&pasta, &base, true)?;
+            cofre::commitar(&pasta, &identidade, "Notas antes de desativar")?;
+            cofre::remover(&repo)?;
+        }
+        projetos::marcar_campo(&dados, projeto, "notas_no_repo", false)
+    }
+
+    /// Manda para a lixeira a cópia feita ao ativar as notas.
+    pub fn descartar_copia(&self, projeto: &str) -> Resultado<()> {
+        let _trava = trancar(&self.escrita);
+        let copia = dados::pasta_base(&self.dados(), projeto)?.join(COPIA);
+        plataforma::enviar_para_lixeira(&copia)
+    }
+
+    /// Pastas que o app precisa vigiar.
+    pub fn pastas_vigiadas(&self) -> Vec<PathBuf> {
+        let mut pastas = vec![self.dados()];
+        pastas.extend(
+            trancar(&self.repos)
+                .iter()
+                .filter(|r| r.notas_no_repo)
+                .map(|r| Path::new(&r.caminho).join(cofre::PASTA))
+                .filter(|p| p.is_dir()),
+        );
+        pastas
+    }
+
     pub fn criar(&self, projeto: &str, tipo: Tipo, edicao: &Edicao) -> Resultado<Item> {
         let _trava = trancar(&self.escrita);
-        itens::criar(&self.dados(), projeto, tipo, edicao)
+        let dados = self.dados();
+        let item = itens::criar(&dados, projeto, tipo, edicao)?;
+        itens::organizar(&dados, projeto);
+        Ok(item)
     }
 
     pub fn salvar(&self, projeto: &str, tipo: Tipo, arquivo: &str, edicao: &Edicao, versao: &str) -> Resultado<Item> {
         let _trava = trancar(&self.escrita);
-        itens::salvar(&self.dados(), projeto, tipo, arquivo, edicao, versao)
+        let dados = self.dados();
+        let item = itens::salvar(&dados, projeto, tipo, arquivo, edicao, versao)?;
+        itens::organizar(&dados, projeto);
+        Ok(item)
     }
 
     pub fn excluir(&self, projeto: &str, tipo: Tipo, arquivo: &str) -> Resultado<()> {
@@ -241,7 +390,8 @@ impl Servico {
             .find(|p| p.id == projeto)
             .map(|p| p.caminho)
             .unwrap_or_default();
-        let instrucoes = dados.join("LEIA-ME-IA.md");
+        let no_repo = dados::repo_das_notas(&dados, projeto).is_some();
+        let instrucoes = if no_repo { pasta.join("README.md") } else { dados.join("LEIA-ME-IA.md") };
         let mut texto = format!("Leia primeiro as instruções em {}\n", instrucoes.display());
         match item {
             Some((tipo, arquivo)) => {
@@ -257,7 +407,7 @@ impl Servico {
             }
             None => {
                 texto += &format!(
-                    "Depois leia a pasta do projeto {} (projeto.md, tarefas/ e notas/).\nO repositório fica em {repo}\n",
+                    "Depois leia a pasta do projeto {} (tarefas/ e notas/).\nO repositório fica em {repo}\n",
                     pasta.display()
                 );
             }
@@ -353,16 +503,27 @@ impl Servico {
         let erro_zip = |e: zip::result::ZipError| msg(format!("Falha ao criar o zip: {e}"));
         let mut zip = zip::ZipWriter::new(std::fs::File::create_new(&destino)?);
         let opcoes = zip::write::SimpleFileOptions::default();
-        let mut fila = vec![dados.clone()];
-        while let Some(pasta) = fila.pop() {
+        let mut fila = vec![(dados.clone(), "dados".to_string())];
+        for p in projetos::listar(&dados) {
+            if dados::repo_das_notas(&dados, &p.id).is_some()
+                && let Ok(pasta) = dados::pasta_projeto(&dados, &p.id)
+            {
+                fila.push((pasta, format!("dados/{}", p.id)));
+            }
+        }
+        while let Some((pasta, prefixo)) = fila.pop() {
             for entrada in std::fs::read_dir(pasta)? {
                 let entrada = entrada?;
                 let tipo = entrada.file_type()?;
+                let nome = entrada.file_name().to_string_lossy().into_owned();
+                if nome == ".git" {
+                    continue;
+                }
+                let relativo = format!("{prefixo}/{nome}");
                 if tipo.is_dir() {
-                    fila.push(entrada.path());
+                    fila.push((entrada.path(), relativo));
                 } else if tipo.is_file() {
-                    let relativo = entrada.path().strip_prefix(&dados).expect("está dentro").to_string_lossy().replace('\\', "/");
-                    zip.start_file(format!("dados/{relativo}"), opcoes).map_err(erro_zip)?;
+                    zip.start_file(relativo, opcoes).map_err(erro_zip)?;
                     zip.write_all(&std::fs::read(entrada.path())?)?;
                 }
             }
@@ -460,6 +621,7 @@ impl Servico {
 
     /// O conteúdo anterior fica aqui: a interface só recebe um número.
     fn lembrar(&self, item: Item, anterior: String) -> Ligacao {
+        itens::organizar(&self.dados(), &item.projeto);
         let mut lista = trancar(&self.desfazer);
         let numero = lista.last().map_or(1, |d| d.numero + 1);
         lista.push(Desfazer {
@@ -509,6 +671,7 @@ impl Servico {
         let i = lista.iter().position(|d| d.numero == numero).ok_or_else(|| msg("Isso já foi desfeito."))?;
         let d = &lista[i];
         let item = itens::restaurar(&self.dados(), &d.projeto, &d.arquivo, &d.versao_depois, &d.anterior)?;
+        itens::organizar(&self.dados(), &d.projeto);
         // Mantém o último número, para não repetir.
         lista[i].versao_depois = String::new();
         Ok(item)

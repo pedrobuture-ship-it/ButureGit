@@ -87,6 +87,12 @@ export function Configuracoes() {
 
       <section className="painel formulario">
         <h2>Seus dados</h2>
+        <Field label="Nome para os commits das notas" hint="Só é usado quando o repositório não tem nome e e-mail do git.">
+          <Input value={rascunho.gitNome} onChange={(_, d) => mudar({ gitNome: d.value })} />
+        </Field>
+        <Field label="E-mail para os commits das notas">
+          <Input type="email" value={rascunho.gitEmail} onChange={(_, d) => mudar({ gitEmail: d.value })} />
+        </Field>
         <Field label="Pasta de dados" hint="Mudar a pasta não move o que já existe.">
           <Input value={rascunho.pastaDados} onChange={(_, d) => mudar({ pastaDados: d.value })} />
         </Field>

@@ -31,6 +31,9 @@ pub struct Config {
     pub tema: String,
     pub dias_parado: u32,
     pub programas: Programas,
+    /// Usados nos commits das notas quando o repositório não tem nome e e-mail.
+    pub git_nome: String,
+    pub git_email: String,
 }
 
 impl Default for Config {
@@ -45,6 +48,8 @@ impl Default for Config {
             tema: "sistema".into(),
             dias_parado: 30,
             programas: Programas::default(),
+            git_nome: String::new(),
+            git_email: String::new(),
         }
     }
 }

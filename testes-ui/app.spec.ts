@@ -15,7 +15,8 @@ async function abrir(page: Page) {
       id, nome: id, caminho: `/repos/${id}`, branch: 'main', commits: 10, ultimoCommit: Date.now() / 1000 - 3600,
       alteracoes: 0, semPush: 0, atras: 0, remoto: 'https://github.com/a/b.git', pagina: 'https://github.com/a/b',
       branches: [{ nome: 'main', ultimoCommit: 1, upstream: 'origin/main', situacao: '' }], worktrees: [],
-      ultimoFetch: null, primeiroCommit: 'abc', erro: null, tarefasAbertas: 0, tarefasTotal: 0, notas: 0, aRevisar: 0, favorito: false, ...extra,
+      ultimoFetch: null, primeiroCommit: 'abc', erro: null, tarefasAbertas: 0, tarefasTotal: 0, notas: 0, aRevisar: 0, favorito: false, notasNoRepo: false, notasPendentes: 0, notasProblema: null,
+      notasNoRemoto: false, notasCopia: false, ...extra,
     });
     const tarefa = (arquivo: string, titulo: string, prazo: string | null, prioridade = 'media') => ({
       projeto: 'alfa', tipo: 'tarefa', arquivo, titulo, prioridade, status: 'a-fazer', prazo, branch: 'sumida',
@@ -54,8 +55,10 @@ async function abrir(page: Page) {
     const comandos: Record<string, (a: any) => unknown> = {
       config_ler: () => ({
         pastas: ['/repos'], incluirOcultas: false, profundidade: 6, ocultos: [], favoritos: [], pastaDados: '/dados',
-        tema: 'sistema', diasParado: 30, programas: { editor: 'kate', terminal: 'konsole', arquivos: 'dolphin', lazygit: 'lazygit' },
+        tema: 'sistema', diasParado: 30, gitNome: '', gitEmail: '', programas: { editor: 'kate', terminal: 'konsole', arquivos: 'dolphin', lazygit: 'lazygit' },
       }),
+      ativar_notas: (a) => Object.assign(estado.repos.find((r: any) => r.id === a.projeto)!, { notasNoRepo: true, notasPendentes: 3, notasCopia: true }) && null,
+      desativar_notas: (a) => Object.assign(estado.repos.find((r: any) => r.id === a.projeto)!, { notasNoRepo: false, notasPendentes: 0 }) && null,
       panorama: () => ({ repos: estado.repos, orfaos: [], varridoEm: 0 }),
       itens: (a) => (a.tipo === 'tarefa' && a.projeto === 'alfa' ? estado.tarefas : []),
       todas_tarefas: () => ({ projetos: [{ id: 'alfa', nome: 'alfa', caminho: '/repos/alfa' }], tarefas: estado.tarefas }),
@@ -418,4 +421,25 @@ test('um filtro não faz os botões agirem sobre commits escondidos', async ({ p
   await expect(linhaCommit(page, 'Corrige o login')).toHaveCount(0);
   await page.getByRole('button', { name: 'Marcar como revisado', exact: true }).last().click();
   expect((await chamadas(page, 'revisar'))[0].args.hashes).toEqual(['2'.repeat(40)]);
+});
+
+test('cria a ButureGitNotes só depois de confirmar, e desativa', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('cell', { name: /repos\/alfa/ }).click();
+  const cartao = page.getByRole('region', { name: 'ButureGitNotes' });
+  await cartao.getByRole('button', { name: 'Criar ButureGitNotes' }).click();
+  const dialogo = page.getByRole('dialog');
+  await expect(dialogo).toContainText('nada é enviado');
+  await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+  expect(await chamadas(page, 'ativar_notas')).toHaveLength(0);
+
+  await cartao.getByRole('button', { name: 'Criar ButureGitNotes' }).click();
+  await dialogo.getByRole('button', { name: 'Criar ButureGitNotes' }).click();
+  await expect(cartao).toContainText('3 arquivo(s) das notas mudaram');
+  await expect(page.getByText('/repos/alfa/ButureGitNotes/')).toBeVisible();
+
+  await cartao.getByRole('button', { name: 'Desativar' }).click();
+  await dialogo.getByRole('button', { name: 'Desativar' }).click();
+  await expect(cartao.getByRole('button', { name: 'Criar ButureGitNotes' })).toBeVisible();
+  expect(erros).toEqual([]);
 });

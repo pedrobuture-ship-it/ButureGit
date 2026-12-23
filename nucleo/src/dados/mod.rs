@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use serde_yaml_ng::{Mapping, Value};
 
 use crate::erro::msg;
-use crate::Resultado;
+use crate::{cofre, Resultado};
 
 /// Grava em um temporário na mesma pasta e troca de uma vez.
 pub fn gravar_atomico(destino: &Path, conteudo: &[u8]) -> Resultado<()> {
@@ -82,8 +82,41 @@ pub fn nome_seguro(nome: &str) -> Resultado<&str> {
     Ok(nome)
 }
 
-pub fn pasta_projeto(dados: &Path, projeto: &str) -> Resultado<PathBuf> {
+/// A pasta do app para o projeto (`projeto.md` sempre fica aqui).
+pub fn pasta_base(dados: &Path, projeto: &str) -> Resultado<PathBuf> {
     Ok(dados.join(nome_seguro(projeto)?))
+}
+
+/// O cabeçalho de `projeto.md`; vazio se não der para ler.
+pub fn cabecalho_projeto(base: &Path) -> Mapping {
+    std::fs::read_to_string(base.join("projeto.md"))
+        .ok()
+        .and_then(|c| ler_documento(&c).ok())
+        .and_then(|(m, _)| m)
+        .unwrap_or_default()
+}
+
+/// Caminho do repositório, quando as notas dele ficam em ButureGitNotes.
+pub fn repo_das_notas(dados: &Path, projeto: &str) -> Option<PathBuf> {
+    let mapa = cabecalho_projeto(&pasta_base(dados, projeto).ok()?);
+    (campo(&mapa, "notas_no_repo").as_deref() == Some("true"))
+        .then(|| campo(&mapa, "caminho"))
+        .flatten()
+        .map(PathBuf::from)
+}
+
+/// Onde ficam tarefas, notas, anexos e revisões: em `dados/<projeto>` ou, se o
+/// projeto foi ativado, na ButureGitNotes dele.
+pub fn pasta_projeto(dados: &Path, projeto: &str) -> Resultado<PathBuf> {
+    let base = pasta_base(dados, projeto)?;
+    let Some(repo) = repo_das_notas(dados, projeto) else { return Ok(base) };
+    let pasta = repo.join(cofre::PASTA);
+    if cofre::valida(&pasta) {
+        Ok(pasta)
+    } else {
+        // Nunca cair de volta em `dados/`: a pessoa passaria a escrever no lugar errado.
+        Err(msg("A pasta ButureGitNotes deste projeto sumiu ou saiu da branch das notas."))
+    }
 }
 
 /// Separa o cabeçalho YAML do corpo. `Err` quando o cabeçalho é inválido.

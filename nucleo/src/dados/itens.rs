@@ -21,7 +21,38 @@ pub fn caminho(dados: &Path, projeto: &str, tipo: Tipo, arquivo: &str) -> Result
     if !arquivo.ends_with(".md") {
         return Err(msg("Só arquivos .md."));
     }
-    Ok(pasta_projeto(dados, projeto)?.join(tipo.pasta()).join(arquivo))
+    let pasta = pasta_projeto(dados, projeto)?;
+    let direto = pasta.join(tipo.pasta()).join(arquivo);
+    let concluida = pasta.join(CONCLUIDAS).join(arquivo);
+    Ok(if tipo == Tipo::Tarefa && !direto.is_file() && concluida.is_file() { concluida } else { direto })
+}
+
+const CONCLUIDAS: &str = "concluidas";
+
+/// Na ButureGitNotes, tarefa feita mora em `concluidas/`. Move o que estiver
+/// fora do lugar (inclusive o que uma IA marcou direto no arquivo).
+pub fn organizar(dados: &Path, projeto: &str) {
+    if super::repo_das_notas(dados, projeto).is_none() {
+        return;
+    }
+    let Ok(pasta) = pasta_projeto(dados, projeto) else { return };
+    for (origem, destino, deve_sair) in [("tarefas", CONCLUIDAS, true), (CONCLUIDAS, "tarefas", false)] {
+        let Ok(entradas) = std::fs::read_dir(pasta.join(origem)) else { continue };
+        for entrada in entradas.flatten() {
+            let nome = entrada.file_name().to_string_lossy().into_owned();
+            if !nome.ends_with(".md") || nome.starts_with('.') {
+                continue;
+            }
+            let Ok(conteudo) = std::fs::read_to_string(entrada.path()) else { continue };
+            let item = interpretar(projeto, Tipo::Tarefa, &nome, &conteudo);
+            let alvo = pasta.join(destino).join(&nome);
+            // Arquivo com aviso fica onde está; nunca passa por cima de outro.
+            if item.aviso.is_none() && (item.status == "feita") == deve_sair && !alvo.exists() {
+                let _ = std::fs::create_dir_all(pasta.join(destino));
+                let _ = std::fs::rename(entrada.path(), alvo);
+            }
+        }
+    }
 }
 
 fn normalizar(valor: &str) -> String {
@@ -250,18 +281,18 @@ pub fn ler(dados: &Path, projeto: &str, tipo: Tipo, arquivo: &str) -> Resultado<
 
 pub fn listar(dados: &Path, projeto: &str, tipo: Tipo) -> Vec<Item> {
     let Ok(pasta) = pasta_projeto(dados, projeto) else { return vec![] };
-    let Ok(entradas) = std::fs::read_dir(pasta.join(tipo.pasta())) else { return vec![] };
-    let mut itens: Vec<Item> = entradas
-        .flatten()
-        .filter_map(|e| {
-            let nome = e.file_name().to_string_lossy().into_owned();
-            (nome.ends_with(".md") && !nome.starts_with('.') && e.path().is_file())
-                .then(|| ler(dados, projeto, tipo, &nome).ok())
-                .flatten()
-        })
+    let subpastas: &[&str] = if tipo == Tipo::Tarefa { &["tarefas", CONCLUIDAS] } else { &["notas"] };
+    let mut nomes: Vec<String> = subpastas
+        .iter()
+        .filter_map(|s| std::fs::read_dir(pasta.join(s)).ok())
+        .flat_map(|d| d.flatten())
+        .filter(|e| e.path().is_file())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".md") && !n.starts_with('.'))
         .collect();
-    itens.sort_by(|a, b| a.arquivo.cmp(&b.arquivo));
-    itens
+    nomes.sort();
+    nomes.dedup();
+    nomes.iter().filter_map(|n| ler(dados, projeto, tipo, n).ok()).collect()
 }
 
 fn validar(tipo: Tipo, e: &Edicao) -> Resultado<()> {
@@ -316,7 +347,7 @@ pub fn criar(dados: &Path, projeto: &str, tipo: Tipo, edicao: &Edicao) -> Result
         mapa.insert("id".into(), Value::Number(numero.into()));
         let mut arquivo = format!("{numero:04}-{slug}.md");
         let mut n = 2;
-        while pasta.join(&arquivo).exists() {
+        while caminho(dados, projeto, tipo, &arquivo)?.exists() {
             arquivo = format!("{numero:04}-{slug}-{n}.md");
             n += 1;
         }

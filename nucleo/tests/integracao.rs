@@ -325,7 +325,7 @@ fn busca_exporta_e_gera_pedido() {
 fn vigia_percebe_edicao_externa() {
     let tmp = TempDir::new().unwrap();
     let (envio, recepcao) = std::sync::mpsc::channel();
-    let _vigia = buturegit_nucleo::vigia::vigiar(tmp.path(), move || {
+    let _vigia = buturegit_nucleo::vigia::vigiar(&[tmp.path().to_path_buf()], move || {
         let _ = envio.send(());
     })
     .unwrap();

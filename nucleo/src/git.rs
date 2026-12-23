@@ -122,7 +122,8 @@ pub fn ler(caminho: &Path) -> RepoInfo {
         for linha in refs.lines() {
             let mut p = linha.split('\t');
             let nome = p.next().unwrap_or("").to_string();
-            if nome.is_empty() {
+            // A branch das notas do app não é uma branch do projeto.
+            if nome.is_empty() || nome == crate::cofre::BRANCH {
                 continue;
             }
             let ultimo_commit = p.next().and_then(|v| v.parse().ok()).unwrap_or(0);
@@ -137,7 +138,7 @@ pub fn ler(caminho: &Path) -> RepoInfo {
         info.pagina = pagina_web(&url);
         info.remoto = Some(limpar_url(&url));
         if tem_commits {
-            info.sem_push = ler_saida(caminho, &["rev-list", "--count", "--branches", "--not", "--remotes"])
+            info.sem_push = ler_saida(caminho, &["rev-list", "--count", "--exclude=buturegit-notes", "--branches", "--not", "--remotes"])
                 .ok()
                 .and_then(|s| s.parse().ok())
                 .unwrap_or(0);
@@ -163,7 +164,7 @@ pub fn ler(caminho: &Path) -> RepoInfo {
             .lines()
             .filter_map(|l| l.strip_prefix("worktree "))
             .map(caminho_nativo)
-            .filter(|p| p != caminho)
+            .filter(|p| p != caminho && *p != caminho.join(crate::cofre::PASTA))
             .map(|p| p.to_string_lossy().into_owned())
             .collect();
     }

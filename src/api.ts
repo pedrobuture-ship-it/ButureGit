@@ -56,6 +56,9 @@ export const api = {
   vinculosPerdidos: (projeto: string) => invoke<Perdido[]>('vinculos_perdidos', { projeto }),
   religarCommit: (projeto: string, arquivo: string, versao: string, antigo: string, novo: string) =>
     invoke<Ligacao>('religar_commit', { projeto, arquivo, versao, antigo, novo }),
+  ativarNotas: (projeto: string) => invoke<void>('ativar_notas', { projeto }),
+  desativarNotas: (projeto: string) => invoke<void>('desativar_notas', { projeto }),
+  descartarCopia: (projeto: string) => invoke<void>('descartar_copia', { projeto }),
   desfazer: (numero: number) => invoke<Item>('desfazer', { numero }),
   github: (projeto: string) => invoke<{ issues: EntradaGitHub[]; prs: EntradaGitHub[] }>('github', { projeto }),
 };
