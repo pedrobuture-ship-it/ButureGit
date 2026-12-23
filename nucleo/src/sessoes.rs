@@ -150,7 +150,8 @@ pub fn do_claude(json: &str) -> Resultado<Vec<Sessao>> {
                 chave: format!("claude:{sessao}"),
                 ferramenta: Ferramenta::Claude,
                 ferramenta_nome: Ferramenta::Claude.nome(),
-                nome: texto("name").map(str::to_string),
+                // Sem nome ainda, o Claude repete o identificador.
+                nome: texto("name").filter(|n| Some(*n) != texto("id")).map(str::to_string),
                 pasta,
                 projeto: None,
                 situacao,

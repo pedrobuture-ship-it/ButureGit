@@ -531,6 +531,12 @@ test('sessões: lista, abre ao lado do app, envia tarefa sem Enter e troca de wo
   await expect(page.getByRole('heading', { name: 'alfa' })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'alfa', exact: true })).toBeVisible();
 
+  // Abrir de novo leva ao mesmo terminal, com o cursor nele.
+  await page.getByRole('button', { name: 'Sessões', exact: true }).click();
+  await page.getByRole('article', { name: 'em segundo plano' }).getByRole('button', { name: 'Abrir' }).click();
+  await expect(painel.locator('.xterm-helper-textarea')).toBeFocused();
+  expect(await chamadas(page, 'abrir_sessao')).toHaveLength(1);
+
   // Meio a meio: a tarefa vai para o terminal pelo botão, sem Enter.
   await page.getByRole('button', { name: /Velha/ }).click();
   await page.getByRole('button', { name: 'Enviar para a sessão' }).click();

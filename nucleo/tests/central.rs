@@ -139,6 +139,13 @@ fn lista_conecta_e_nao_abre_duas_vezes() {
     let painel = c.servico.painel_sessoes();
     assert_eq!(painel.sessoes.iter().find(|s| s.chave == "claude:s-fundo").unwrap().terminal, Some(t.id));
     c.servico.fechar_terminal(t.id);
+
+    // Aberta pela chave de sessão recém-criada, a mesma conversa não abre de novo pela outra.
+    let chave = c.servico.registrar_criada(&c.id, "backgrounded · abc12345").unwrap();
+    let t = c.servico.abrir_sessao(&chave, 80, 24, |_| {}).unwrap();
+    let erro = c.servico.abrir_sessao("claude:s-fundo", 80, 24, |_| {}).unwrap_err();
+    assert!(erro.to_string().contains("já está aberta"), "{erro}");
+    c.servico.fechar_terminal(t.id);
 }
 
 #[test]

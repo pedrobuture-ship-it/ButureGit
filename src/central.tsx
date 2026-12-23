@@ -79,13 +79,18 @@ export function useCriarCentral({ rota, ir, contexto }: {
     };
   }, [atualizarPainel]);
 
+  // O terminal que está na frente da pessoa agora, se houver.
+  const naTela = useRef<number | null>(null);
+  naTela.current = atual && cheio !== 'app' ? (telas().find((t) => t.ref === atual.tela)?.id ?? null) : null;
+
   // Avisa quando uma sessão passa a esperar a pessoa.
   const antes = useRef<Map<string, string> | null>(null);
   useEffect(() => {
     if (painel === VAZIO) return;
     if (antes.current) {
       for (const s of painel.sessoes) {
-        if (s.situacao === 'esperando' && antes.current.get(s.chave) !== 'esperando') {
+        const olhando = document.hasFocus() && s.terminal !== null && s.terminal === naTela.current;
+        if (s.situacao === 'esperando' && antes.current.get(s.chave) !== 'esperando' && !olhando) {
           const nome = s.nome ?? s.ferramentaNome;
           avisar(`${nome} está esperando você`, 'info');
           if (avisarSistema && !document.hasFocus()) void api.avisarSistema('Uma sessão de IA espera você', nome).catch(() => {});
@@ -113,6 +118,8 @@ export function useCriarCentral({ rota, ir, contexto }: {
         : [...lista, { projeto, rota: destino, tela: t.ref, cheio: 'nada', proporcao: Number(localStorage.getItem('proporcao')) || 0.5 }],
     );
     setAtivo(projeto);
+    // Um terminal que já estava na tela não é montado de novo: devolve o cursor a ele.
+    requestAnimationFrame(() => t.xterm.focus());
   }, [espacos, ir]);
 
   const abrirTela = useCallback(

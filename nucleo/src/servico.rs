@@ -477,6 +477,11 @@ impl Servico {
             let titulo = s.nome.clone().unwrap_or_else(|| s.ferramenta_nome.to_string());
             (id, s.projeto.clone(), PathBuf::from(&s.pasta), titulo)
         };
+        // A sessão criada aqui também é listada por outra chave: compara o identificador.
+        let criada = format!("claude-id:{id}");
+        if let Some(t) = self.terminais.lista().into_iter().find(|t| t.chave.as_deref() == Some(criada.as_str())) {
+            return Err(msg(format!("\"{}\" já está aberta em um terminal.", t.titulo)));
+        }
         let comando = self.comando_da(Ferramenta::Claude, vec!["attach".into(), id], pasta)?;
         let info = terminal::Info { chave: Some(chave.to_string()), projeto, titulo, ..Default::default() };
         self.terminais.abrir(&comando, info, colunas, linhas, receber)
