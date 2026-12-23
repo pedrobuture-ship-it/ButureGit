@@ -1,6 +1,6 @@
 //! Operações do app. A interface só se refere a projetos pelo `id`,
 //! nunca por caminho, e por isso não alcança arquivos fora da lista.
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
@@ -13,7 +13,7 @@ use serde::Serialize;
 use crate::config::{self, Config};
 use crate::dados::{self, anexos, itens, projetos, revisoes};
 use crate::erro::msg;
-use crate::modelos::{Edicao, Item, Panorama, RepoInfo, Tipo, Vinculo};
+use crate::modelos::{Edicao, Excluido, Item, Panorama, RepoInfo, Tipo, Vinculo};
 use crate::sessoes::{self, Ferramenta, Painel, Sessao};
 use crate::terminal::{self, Comando, Evento, Terminais};
 use crate::{lateral, busca, cofre, envio, git, github, historico, plataforma, remoto, Resultado};
@@ -201,6 +201,12 @@ pub struct Lateral {
     pub grupos: Vec<GrupoLateral>,
     pub recentes: Vec<String>,
     pub conversas: Vec<ConversaLateral>,
+    /// Nome do ícone de cada projeto que tem um.
+    pub icones: BTreeMap<String, String>,
+    /// Ordem escolhida pela pessoa, por seção. Quem não está aqui vem depois.
+    pub ordens: BTreeMap<String, Vec<String>>,
+    pub secoes: Vec<String>,
+    pub menu: Vec<String>,
     pub aviso: Option<String>,
 }
 
@@ -516,6 +522,10 @@ impl Servico {
                 .map(|g| GrupoLateral { nome: g.nome.clone(), recolhido: g.recolhido, projetos: g.projetos.iter().filter_map(id).collect() })
                 .collect(),
             recentes: arquivo.recentes.iter().filter_map(id).collect(),
+            icones: arquivo.icones.iter().filter_map(|(c, i)| Some((id(c)?, i.clone()))).collect(),
+            ordens: arquivo.ordens.iter().map(|(s, l)| (s.clone(), l.iter().filter_map(id).collect())).collect(),
+            secoes: lateral::completar(&arquivo.secoes, &lateral::SECOES),
+            menu: lateral::completar(&arquivo.menu, &lateral::MENU),
             conversas: arquivo
                 .conversas
                 .into_iter()
@@ -780,6 +790,18 @@ impl Servico {
     pub fn excluir(&self, projeto: &str, tipo: Tipo, arquivo: &str) -> Resultado<()> {
         let _trava = trancar(&self.escrita);
         itens::excluir(&self.dados(), projeto, tipo, arquivo)
+    }
+
+    pub fn lixeira(&self, projeto: &str, tipo: Tipo) -> Resultado<Vec<Excluido>> {
+        itens::lixeira(&self.dados(), projeto, tipo)
+    }
+
+    pub fn recuperar(&self, projeto: &str, tipo: Tipo, chave: &str) -> Resultado<Item> {
+        let _trava = trancar(&self.escrita);
+        let dados = self.dados();
+        let item = itens::recuperar(&dados, projeto, tipo, chave)?;
+        itens::organizar(&dados, projeto);
+        Ok(item)
     }
 
     pub fn anexar(&self, projeto: &str, nome: &str, bytes: &[u8]) -> Resultado<String> {

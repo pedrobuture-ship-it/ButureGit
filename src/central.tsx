@@ -28,7 +28,10 @@ export interface Anterior {
 }
 
 const VAZIO: Painel = { sessoes: [], apps: [], ferramentas: [], aviso: null };
-const SEM_LATERAL: Lateral = { grupos: [], recentes: [], conversas: [], aviso: null };
+const SEM_LATERAL: Lateral = {
+  grupos: [], recentes: [], conversas: [], icones: {}, ordens: {}, secoes: ['abertos', 'favoritos', 'recentes', 'grupos', 'todos'],
+  menu: ['geral', 'tarefas', 'busca', 'sessoes'], aviso: null,
+};
 
 export function ler<T>(chave: string, padrao: T): T {
   try {

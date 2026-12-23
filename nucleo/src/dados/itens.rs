@@ -6,7 +6,7 @@ use serde_yaml_ng::{Mapping, Value};
 
 use super::{apelido, campo, definir, gravar_atomico, ler_documento, montar_documento, nome_seguro, pasta_projeto, versao};
 use crate::erro::{msg, Erro};
-use crate::modelos::{Edicao, Item, Tipo, Vinculo};
+use crate::modelos::{Edicao, Excluido, Item, Tipo, Vinculo};
 use crate::{plataforma, Resultado};
 
 pub const PRIORIDADES: [&str; 4] = ["urgente", "alta", "media", "baixa"];
@@ -445,4 +445,81 @@ pub fn entregar(dados: &Path, projeto: &str, arquivo: &str, sessao: &str) -> Res
 
 pub fn excluir(dados: &Path, projeto: &str, tipo: Tipo, arquivo: &str) -> Resultado<()> {
     plataforma::enviar_para_lixeira(&caminho(dados, projeto, tipo, arquivo)?)
+}
+
+/// Todas as pastas em que itens deste projeto já moraram: a da ButureGitNotes e a de dados.
+fn pastas_do_projeto(dados: &Path, projeto: &str, tipo: Tipo) -> Resultado<Vec<PathBuf>> {
+    let subpastas: &[&str] = if tipo == Tipo::Tarefa { &["tarefas", CONCLUIDAS] } else { &["notas"] };
+    let bases = [pasta_projeto(dados, projeto)?, super::pasta_base(dados, projeto)?];
+    let mut pastas: Vec<PathBuf> = bases.iter().flat_map(|b| subpastas.iter().map(move |s| b.join(s))).collect();
+    pastas.sort();
+    pastas.dedup();
+    Ok(pastas)
+}
+
+fn da_lixeira(dados: &Path, projeto: &str, tipo: Tipo) -> Resultado<Vec<plataforma::NaLixeira>> {
+    let mut achados = plataforma::listar_lixeira(&pastas_do_projeto(dados, projeto, tipo)?)?;
+    achados.retain(|a| a.original.extension().is_some_and(|e| e == "md") && a.conteudo.is_file());
+    achados.sort_by_key(|a| std::cmp::Reverse(a.quando));
+    Ok(achados)
+}
+
+/// O que foi excluído deste projeto e ainda está na lixeira do sistema.
+pub fn lixeira(dados: &Path, projeto: &str, tipo: Tipo) -> Resultado<Vec<Excluido>> {
+    Ok(da_lixeira(dados, projeto, tipo)?
+        .into_iter()
+        .filter_map(|a| {
+            let conteudo = std::fs::read(&a.conteudo).ok()?;
+            let nome = a.original.file_name()?.to_string_lossy().into_owned();
+            Some(Excluido {
+                chave: versao(&a.id()),
+                quando: a.quando,
+                item: interpretar(projeto, tipo, &nome, &String::from_utf8_lossy(&conteudo)),
+            })
+        })
+        .collect())
+}
+
+/// Traz de volta da lixeira, sem nunca passar por cima do que existe: se o nome
+/// ou o número da tarefa já foi reaproveitado, o que volta ganha outro.
+pub fn recuperar(dados: &Path, projeto: &str, tipo: Tipo, chave: &str) -> Resultado<Item> {
+    let achado = da_lixeira(dados, projeto, tipo)?
+        .into_iter()
+        .find(|a| versao(&a.id()) == chave)
+        .ok_or_else(|| msg("Este item não está mais na lixeira."))?;
+    let nome = achado.original.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let mut conteudo = std::fs::read(&achado.conteudo)?;
+    let mut arquivo = nome_seguro(&nome)?.to_string();
+
+    let numeros: Vec<u32> = listar(dados, projeto, tipo).iter().filter_map(|i| numero(&i.arquivo)).collect();
+    if tipo == Tipo::Tarefa && numero(&arquivo).is_some_and(|n| numeros.contains(&n)) {
+        let proximo = numeros.iter().max().unwrap_or(&0) + 1;
+        let resto = arquivo.split_once('-').map_or(arquivo.as_str(), |(_, r)| r);
+        arquivo = format!("{proximo:04}-{resto}");
+        // Um arquivo com problema volta como estava.
+        if let Some((mut mapa, corpo)) = std::str::from_utf8(&conteudo)
+            .ok()
+            .and_then(|t| ler_documento(t).ok())
+            .and_then(|(m, c)| Some((m?, c)))
+        {
+            mapa.insert("id".into(), Value::Number(proximo.into()));
+            conteudo = montar_documento(&mapa, &corpo).into_bytes();
+        }
+    }
+    let base = arquivo.trim_end_matches(".md").to_string();
+    let mut n = 2;
+    while caminho(dados, projeto, tipo, &arquivo)?.exists() {
+        arquivo = format!("{base}-{n}.md");
+        n += 1;
+    }
+    let destino = pasta_projeto(dados, projeto)?.join(tipo.pasta());
+    std::fs::create_dir_all(&destino)?;
+    let destino = destino.join(&arquivo);
+    gravar_atomico(&destino, &conteudo)?;
+    if std::fs::read(&destino)? != conteudo {
+        return Err(msg("Não consegui restaurar. O item continua na lixeira."));
+    }
+    // Já está salvo: se não sair da lixeira, sobra só uma cópia lá.
+    let _ = achado.descartar();
+    ler(dados, projeto, tipo, &arquivo)
 }

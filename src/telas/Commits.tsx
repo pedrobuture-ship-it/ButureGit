@@ -8,9 +8,11 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { api, mensagemDe, type Falha } from '../api';
 import { DetalheCommit } from '../componentes/DetalheCommit';
 import { ALTURA_LINHA, Grafo, larguraGrafo } from '../componentes/Grafo';
-import { NovaTarefa, TarefasLaterais } from '../componentes/TarefasLaterais';
+import { JanelaTarefa } from '../componentes/JanelaItem';
+import { TarefasLaterais } from '../componentes/TarefasLaterais';
+import { useCentral } from '../central';
 import { useApp } from '../contexto';
-import type { Commit, Edicao, Historico, Item, Ligacao, Perdido, Referencia, Repo, Revisao, Revisoes } from '../tipos';
+import type { Commit, Historico, Item, Ligacao, Perdido, Referencia, Repo, Revisao, Revisoes, Status } from '../tipos';
 import { dataHora, mesmoCommit } from '../util';
 
 const PAGINA = 200;
@@ -25,7 +27,7 @@ export function SelosRef({ refs }: { refs: Referencia[] }) {
           color={r.tipo === 'tag' ? 'success' : r.tipo === 'remota' ? 'informative' : 'brand'}
           icon={r.tipo === 'tag' ? <Tag16Regular /> : undefined}
         >
-          {r.nome}
+          <span className="corta" title={r.nome}>{r.nome}</span>
         </Badge>
       ))}
     </>
@@ -47,7 +49,8 @@ function imagemDoArrasto(e: DragEvent, texto: string) {
 const guardada = () => Number(localStorage.getItem('altura-lista')) || 220;
 
 export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: string; revisar?: boolean }) {
-  const { panorama, revisao, avisar, tentar, ir, atualizar } = useApp();
+  const { panorama, revisao, avisar, tentar, perguntar, atualizar } = useApp();
+  const central = useCentral();
   const { dispatchToast, dismissToast } = useToastController('avisos');
   const [branch, setBranch] = useState<string | null>(null);
   const [limite, setLimite] = useState(PAGINA);
@@ -67,7 +70,8 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
   const [tarefas, setTarefas] = useState<Item[]>([]);
   const [arrastando, setArrastando] = useState<'tarefa' | 'commits' | null>(null);
   const [alvo, setAlvo] = useState<string | null>(null);
-  const [criando, setCriando] = useState<{ titulo: string; corpo: string; hash?: string } | null>(null);
+  // A janela da tarefa: uma que existe (`arquivo`) ou uma nova, talvez já para ligar a um commit.
+  const [janela, setJanela] = useState<{ arquivo: string } | { titulo: string; corpo: string; hash?: string } | null>(null);
   // O conteúdo do arrasto fica aqui: o motor de tela limita o que passa pelo evento.
   const arrasto = useRef<Arrasto | null>(null);
   const ultimoDesfazer = useRef<number | null>(null);
@@ -341,20 +345,33 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
     });
   }
 
-  async function criarTarefa(edicao: Edicao) {
-    const hash = criando?.hash;
-    const ok = await tentar(async () => {
-      let nova = await api.criar(repo.id, 'tarefa', edicao);
-      if (hash) nova = (await api.ligarCommits(repo.id, nova.arquivo, nova.versao, [hash], false)).item;
-      setTarefas((l) => [...l.filter((t) => t.arquivo !== nova.arquivo), nova]);
+  async function aoSalvarTarefa(salva: Item) {
+    const hash = janela && 'hash' in janela ? janela.hash : undefined;
+    setTarefas((l) => [...l.filter((t) => t.arquivo !== salva.arquivo), salva]);
+    if (hash) await tentar(async () => trocarTarefa((await api.ligarCommits(repo.id, salva.arquivo, salva.versao, [hash], false)).item));
+    void carregarTarefas();
+  }
+
+  async function mudarStatus(t: Item, status: Status) {
+    await tentar(async () => {
+      const { titulo, prioridade, prazo, branch: b, corpo } = t;
+      trocarTarefa(await api.salvar(repo.id, 'tarefa', t.arquivo, { titulo, prioridade, prazo, branch: b, corpo: corpo.replace(/\n+$/, ''), status }, t.versao));
       void atualizar();
-    }, 'Tarefa criada');
-    if (ok) setCriando(null);
+    });
+  }
+
+  async function excluirTarefa(t: Item) {
+    if (!(await perguntar({ titulo: 'Excluir tarefa?', texto: `"${t.titulo}" vai para a lixeira.`, confirmar: 'Excluir' }))) return;
+    if (await tentar(() => api.excluir(repo.id, 'tarefa', t.arquivo), 'Movido para a lixeira')) {
+      void carregarTarefas();
+      void atualizar();
+    }
   }
 
   function comecarArrasto(e: DragEvent, conteudo: Arrasto, texto: string) {
     arrasto.current = conteudo;
-    e.dataTransfer.effectAllowed = 'link';
+    // Ligar a um commit, ou escrever no terminal ao lado.
+    e.dataTransfer.effectAllowed = 'copyLink';
     // Sem algum texto o WebKit e o Firefox não começam o arrasto.
     e.dataTransfer.setData('text/plain', texto);
     imagemDoArrasto(e, texto);
@@ -365,6 +382,7 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
 
   function terminarArrasto() {
     arrasto.current = null;
+    central.setArrasto(null);
     setArrastando(null);
     setAlvo(null);
   }
@@ -435,6 +453,8 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
     <div
       className={telaCheia ? 'commits tela-cheia' : 'commits'}
       onKeyDown={(e) => {
+        // Teclas da janela da tarefa também passam por aqui.
+        if (!e.currentTarget.contains(e.target as Node)) return;
         if (e.key === 'Escape' && telaCheia && !e.defaultPrevented) setTelaCheia(false);
         const digitando = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !digitando && ultimoDesfazer.current !== null) {
@@ -566,27 +586,44 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
                 aoRevisar={(v) => void marcarRevisado(escolhidos(ativo), v)}
               aoComentar={(texto) => marcarRevisado([ativo], !!revisaoDe.get(ativo)?.revisado, texto)}
               telaCheia={telaCheia} aoTelaCheia={() => setTelaCheia(!telaCheia)}
-              aoCriarTarefa={(d) => setCriando({ titulo: `Rever: ${d.titulo}`, corpo: revisaoDe.get(d.hash)?.comentario ?? '', hash: d.hash })}
+              aoCriarTarefa={(d) => setJanela({ titulo: `Rever: ${d.titulo}`, corpo: revisaoDe.get(d.hash)?.comentario ?? '', hash: d.hash })}
               />
             ) : <div className="vazio">Escolha um commit.</div>}
           </div>
         </div>
 
         <TarefasLaterais
-          tarefas={tarefas} recebendo={arrastando === 'commits'} aceita={() => !!arrasto.current && 'hashes' in arrasto.current}
-          aoArrastar={(e, t) => comecarArrasto(e, { tarefa: t }, t.titulo)}
+          repo={repo} tarefas={tarefas} recebendo={arrastando === 'commits'} aceita={() => !!arrasto.current && 'hashes' in arrasto.current}
+          aoArrastar={(e, t) => {
+            comecarArrasto(e, { tarefa: t }, t.titulo);
+            // Sem terminal deste projeto à vista, não há onde soltar.
+            if (central.atual?.projeto === repo.id) central.setArrasto({ projeto: repo.id, arquivo: t.arquivo, titulo: t.titulo });
+          }}
           aoTerminar={terminarArrasto}
           aoSoltar={(t) => {
             const levado = arrasto.current;
             terminarArrasto();
             if (levado && 'hashes' in levado) void ligar(t, levado.hashes);
           }}
-          aoAbrir={(t) => ir({ tela: 'projeto', id: repo.id, aba: 'tarefas', arquivo: t.arquivo })}
-          aoCriar={() => setCriando({ titulo: '', corpo: '' })}
+          aoAbrir={(t) => setJanela({ arquivo: t.arquivo })}
+          aoCriar={() => setJanela({ titulo: '', corpo: '' })}
+          aoMudarStatus={(t, s) => void mudarStatus(t, s)}
+          aoCopiar={(t) => void tentar(() => api.copiarParaIa(repo.id, 'tarefa', t.arquivo), 'Pedido copiado')}
+          aoAbrirArquivo={(t) => void tentar(() => api.abrirItem(repo.id, 'tarefa', t.arquivo))}
+          aoExcluir={(t) => void excluirTarefa(t)}
+          aoRestaurar={() => void carregarTarefas()}
         />
       </div>
 
-      {criando && <NovaTarefa titulo={criando.titulo} corpo={criando.corpo} aoFechar={() => setCriando(null)} aoCriar={criarTarefa} />}
+      {janela && (
+        <JanelaTarefa
+          key={'arquivo' in janela ? janela.arquivo : 'nova'} repo={repo}
+          item={'arquivo' in janela ? (tarefas.find((t) => t.arquivo === janela.arquivo) ?? null) : null}
+          inicial={'arquivo' in janela ? undefined : { titulo: janela.titulo, corpo: janela.corpo }}
+          aoSalvar={(t) => void aoSalvarTarefa(t)} aoFechar={() => setJanela(null)}
+          aoVerCommit={(hash) => { setJanela(null); if (hash) mostrar(hash); }}
+        />
+      )}
     </div>
   );
 }

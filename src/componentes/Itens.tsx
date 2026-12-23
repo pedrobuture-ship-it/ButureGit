@@ -3,16 +3,19 @@ import { Button } from '@fluentui/react-components';
 import { Add20Regular } from '@fluentui/react-icons';
 import { api } from '../api';
 import { useCentral } from '../central';
-import { ContextoApp, useApp } from '../contexto';
+import { useApp } from '../contexto';
 import type { Item, Repo, Tipo } from '../tipos';
 import { ordenarTarefas } from '../util';
-import { Editor } from './Editor';
+import { AcoesDeSessao, useEntrega } from './AcoesDeSessao';
+import { EditorIsolado } from './JanelaItem';
+import { BotaoLixeira } from './Lixeira';
 import { SelosTarefa } from './Selos';
 
 /** Lista de tarefas ou notas de um projeto, com o editor ao lado. */
 export function Itens({ repo, tipo, abrir }: { repo: Repo; tipo: Tipo; abrir?: string }) {
   const { revisao, tentar, marcarSujo, perguntar } = useApp();
   const central = useCentral();
+  const { destino } = useEntrega(repo);
   const [itens, setItens] = useState<Item[] | null>(null);
   // `''` é um item novo; `null`, nada aberto.
   const [aberto, setAberto] = useState<string | null>(abrir ?? null);
@@ -54,8 +57,6 @@ export function Itens({ repo, tipo, abrir }: { repo: Repo; tipo: Tipo; abrir?: s
   if (!itens) return null;
   const item = aberto ? (selecionado ?? (ultimo?.arquivo === aberto ? ultimo : null)) : null;
   const nome = tipo === 'tarefa' ? 'tarefa' : 'nota';
-  // O terminal em primeiro plano, se for deste projeto.
-  const destino = central.atual && central.atual.projeto === repo.id && !central.atual.saiu ? central.atual : undefined;
 
   return (
     <>
@@ -63,11 +64,9 @@ export function Itens({ repo, tipo, abrir }: { repo: Repo; tipo: Tipo; abrir?: s
         <Button appearance="primary" icon={<Add20Regular />} onClick={() => void escolher('')}>
           {tipo === 'tarefa' ? 'Nova tarefa' : 'Nova nota'}
         </Button>
-        {tipo === 'tarefa' && item && !item.aviso && (
-          destino
-            ? <Button disabled={sujo} onClick={() => void central.entregar(destino, repo.id, item.arquivo)}>Enviar para a sessão</Button>
-            : <Button disabled={sujo} onClick={() => central.setNova({ projeto: repo.id, tarefa: item.arquivo })}>Começar sessão com ela</Button>
-        )}
+        {tipo === 'tarefa' && item && <AcoesDeSessao repo={repo} tarefa={item} sujo={sujo} />}
+        <span style={{ flex: 1 }} />
+        <BotaoLixeira repo={repo} tipo={tipo} aoRestaurar={() => void carregar()} />
       </div>
       {itens.length === 0 && aberto === null ? (
         <div className="painel vazio">Nenhuma {nome} ainda.</div>
@@ -110,14 +109,5 @@ export function Itens({ repo, tipo, abrir }: { repo: Repo; tipo: Tipo; abrir?: s
         </div>
       )}
     </>
-  );
-}
-
-function EditorIsolado({ aoSujar, ...props }: Parameters<typeof Editor>[0] & { aoSujar: (v: boolean) => void }) {
-  const contexto = useApp();
-  return (
-    <ContextoApp.Provider value={{ ...contexto, marcarSujo: aoSujar }}>
-      <Editor {...props} />
-    </ContextoApp.Provider>
   );
 }

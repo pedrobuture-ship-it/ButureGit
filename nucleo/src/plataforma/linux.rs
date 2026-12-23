@@ -57,4 +57,10 @@ pub fn enviar_para_lixeira(caminho: &Path) -> Resultado<()> {
     )))
 }
 
+/// O sistema guarda `info/x.trashinfo` e, ao lado, o arquivo em `files/x`.
+pub fn conteudo_na_lixeira(id: &Path) -> PathBuf {
+    let nome = id.file_stem().unwrap_or_default();
+    id.parent().and_then(Path::parent).unwrap_or(id).join("files").join(nome)
+}
+
 pub fn preparar_comando(_comando: &mut Command) {}

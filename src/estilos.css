@@ -60,10 +60,14 @@ html, body, #raiz { height: 100%; margin: 0; overflow: hidden; }
 .fraco { color: var(--colorNeutralForeground3); font-size: 12px; }
 .linha-flex { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-.cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
-.cartao { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; text-align: left; font: inherit; color: inherit; background: var(--colorNeutralBackground1); border: 1px solid var(--colorNeutralStroke2); border-radius: 8px; }
-.cartao .valor { font-size: 28px; line-height: 36px; font-weight: 600; }
-.cartao .nome { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--colorNeutralForeground2); }
+.totais { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 0; }
+.totais > div { display: flex; flex-direction: row-reverse; align-items: baseline; gap: 6px; }
+.totais dt { font-size: 13px; color: var(--colorNeutralForeground3); }
+.totais dd { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cartoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.cartao { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; font: inherit; font-size: 13px; color: inherit; background: var(--colorNeutralBackground1); border: 1px solid var(--colorNeutralStroke1); border-radius: 4px; }
+.cartao .valor { font-weight: 600; font-variant-numeric: tabular-nums; }
+.cartao .nome { display: flex; align-items: center; gap: 6px; }
 button.cartao:hover { background: var(--colorNeutralBackground1Hover); }
 button.cartao[aria-pressed='true'] { border-color: var(--colorCompoundBrandStroke); box-shadow: inset 0 0 0 1px var(--colorCompoundBrandStroke); }
 .icone-alerta { color: var(--colorPaletteDarkOrangeForeground1); }
@@ -74,6 +78,9 @@ button.cartao[aria-pressed='true'] { border-color: var(--colorCompoundBrandStrok
 .tabela .num { text-align: right; justify-content: flex-end; font-variant-numeric: tabular-nums; }
 .linha { cursor: pointer; }
 .nome-repo { display: flex; flex-direction: column; min-width: 0; padding: 4px 0; }
+.nome-e-ia { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.selo-ia { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; white-space: nowrap; color: var(--colorBrandForeground1); }
+.selo-ia.esperando { color: var(--colorPaletteYellowForeground1); font-weight: 600; }
 .corta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .vazio { padding: 40px; text-align: center; color: var(--colorNeutralForeground3); }
@@ -87,7 +94,7 @@ button.cartao[aria-pressed='true'] { border-color: var(--colorCompoundBrandStrok
 .lista .item[aria-current='true'] { background: var(--colorSubtleBackgroundSelected); box-shadow: inset 3px 0 0 var(--colorCompoundBrandStroke); }
 .lista .feita .nome-item { text-decoration: line-through; color: var(--colorNeutralForeground3); }
 .editor { padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: start; }
 .campos .fui-Dropdown, .campos .fui-Input { min-width: 0; }
 .editor textarea { min-height: 260px; font-family: ui-monospace, 'Cascadia Code', monospace; }
 .soltando { outline: 2px dashed var(--colorCompoundBrandStroke); outline-offset: 2px; }
@@ -151,9 +158,9 @@ pre.saida { white-space: pre-wrap; max-height: 300px; overflow: auto; font-size:
 .commit-detalhe { flex: 1; min-height: 0; overflow: hidden; }
 .detalhe { height: 100%; display: flex; flex-direction: column; }
 .detalhe-topo { flex: none; max-height: 60%; overflow: auto; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-bottom: 1px solid var(--colorNeutralStroke2); user-select: text; }
-.detalhe-titulo { display: flex; align-items: flex-start; gap: 12px; }
-.detalhe-titulo h2 { flex: 1; min-width: 0; margin: 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.acoes-commit { flex: none; }
+.detalhe-titulo { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 12px; }
+.detalhe-titulo h2 { flex: 1 1 200px; min-width: 0; margin: 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.acoes-commit { flex: 0 1 auto; }
 .detalhe-corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(180px, 30%) minmax(0, 1fr); }
 .etiqueta-tarefa { max-width: 280px; min-width: 0; }
 .icone-feita { color: var(--soma-mais); }
@@ -275,8 +282,12 @@ pre.saida { white-space: pre-wrap; max-height: 300px; overflow: auto; font-size:
 .lado-terminal { min-width: 0; display: flex; }
 .divisoria { flex: none; width: 6px; cursor: col-resize; background: var(--colorNeutralBackground3); }
 .divisoria:hover, .divisoria:focus-visible { background: var(--colorCompoundBrandStroke); }
-.abas-terminal { display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; }
-.aba { display: flex; align-items: center; border-radius: 4px; flex: none; }
+/* Sem a barra de rolagem: ela ficava por cima das abas e pegava o clique. A roda do mouse continua rolando. */
+.abas-terminal { display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.abas-terminal::-webkit-scrollbar { display: none; }
+.aba { display: flex; align-items: center; border-radius: 4px; flex: 0 1 auto; min-width: 132px; max-width: 260px; }
+.aba [role='tab'] { flex: 1; min-width: 0; }
+.aba button svg { flex: none; }
 .aba button { display: flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--colorNeutralForeground2); font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 4px; white-space: nowrap; }
 .aba button:hover { background: var(--colorSubtleBackgroundHover); }
 .aba.ativa { background: var(--colorNeutralBackground1); box-shadow: inset 0 -2px 0 var(--colorCompoundBrandStroke); }
@@ -315,7 +326,8 @@ html:not(:has(.escuro)) .area-terminal { background: #fafafa; }
 .cabecalho.projeto h1 { flex: 0 1 auto; min-width: 3ch; }
 .cabecalho.projeto button { flex: none; }
 .linha-flex.selos:empty { display: none; }
-.abas-projeto { min-width: 0; overflow: hidden; flex-wrap: nowrap; }
+/* A folga é para o contorno do foco não ser cortado. */
+.abas-projeto { min-width: 0; overflow: hidden; flex-wrap: nowrap; padding: 3px; margin: -3px; }
 @container conteudo (max-width: 700px) {
   .cabecalho.projeto .rotulo-botao { display: none; }
   .cabecalho.projeto button { min-width: 32px; padding-left: 6px; padding-right: 6px; }
@@ -378,3 +390,22 @@ html:not(:has(.escuro)) .area-terminal { background: #fafafa; }
   .mascote, .mascote * { animation: none !important; transition: none !important; }
   .mascote .confete { display: none; }
 }
+
+/* Tarefa em uma janela por cima, e a lixeira */
+.janela-tarefa.fui-DialogSurface { max-width: min(860px, calc(100vw - 48px)); }
+.janela-lixeira.fui-DialogSurface { max-width: min(820px, calc(100vw - 48px)); }
+.janela-tarefa .editor { padding: 4px 2px 2px; border: 0; background: transparent; }
+.lixeira { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); gap: 12px; height: min(420px, 55vh); }
+.lixeira .lista { overflow: auto; }
+.lixeira .lista .item { flex: none; }
+.lixeira .previa { padding: 14px 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-height: 0; }
+.lixeira .texto-previa { flex: 1; min-height: 0; width: 100%; overflow: auto; }
+.lixeira .markdown { min-height: 0; }
+
+/* Escolha do ícone do projeto */
+.grade-icones { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; }
+.grade-icones button { height: 40px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 4px; background: transparent; color: inherit; }
+.grade-icones button:hover { background: var(--colorSubtleBackgroundHover); }
+.grade-icones button[aria-pressed='true'] { border-color: var(--colorCompoundBrandStroke); background: var(--colorSubtleBackgroundSelected); }
+.grade-icones button:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
+.menu div.rotulo { cursor: default; }

@@ -278,7 +278,19 @@ export interface Lateral {
   grupos: GrupoLateral[];
   recentes: string[];
   conversas: Conversa[];
+  /** Ícone escolhido, por projeto. */
+  icones: Record<string, string>;
+  /** Ordem escolhida, por seção. */
+  ordens: Record<string, string[]>;
+  secoes: string[];
+  menu: string[];
   aviso: string | null;
+}
+/** Um item que está na lixeira do sistema. */
+export interface Excluido {
+  chave: string;
+  quando: number;
+  item: Item;
 }
 export type AcaoLateral =
   | { acao: 'visitar'; projeto: string }
@@ -286,7 +298,12 @@ export type AcaoLateral =
   | { acao: 'renomearGrupo'; grupo: string; nome: string }
   | { acao: 'excluirGrupo'; grupo: string }
   | { acao: 'recolher'; grupo: string; recolhido: boolean }
-  | { acao: 'mover'; projeto: string; grupo: string | null };
+  | { acao: 'mover'; projeto: string; grupo: string | null }
+  | { acao: 'icone'; projeto: string; icone: string | null }
+  | { acao: 'ordenarProjetos'; secao: string; grupo: string | null; projetos: string[] }
+  | { acao: 'ordenarGrupos'; grupos: string[] }
+  | { acao: 'ordenarSecoes'; secoes: string[] }
+  | { acao: 'ordenarMenu'; menu: string[] };
 export interface Painel {
   sessoes: Sessao[];
   apps: string[];

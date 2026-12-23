@@ -1,5 +1,5 @@
 import { invoke, type Channel } from '@tauri-apps/api/core';
-import type { Config, Detalhe, DiffArquivo, Edicao, Historico, Ligacao, EntradaGitHub, Item, Panorama, Perdido, PlanoPush, Revisoes, Tipo, Tudo, Destino, Escolha, PlanoEnvio, Recebimento, Ferramenta, InfoTerminal, Mensagem, Painel, Lateral, AcaoLateral } from './tipos';
+import type { Config, Detalhe, DiffArquivo, Edicao, Historico, Ligacao, EntradaGitHub, Item, Panorama, Perdido, PlanoPush, Revisoes, Tipo, Tudo, Destino, Escolha, PlanoEnvio, Recebimento, Ferramenta, InfoTerminal, Mensagem, Painel, Lateral, AcaoLateral, Excluido } from './tipos';
 
 export interface Falha {
   mensagem: string;
@@ -22,6 +22,8 @@ export const api = {
   salvar: (projeto: string, tipo: Tipo, arquivo: string, edicao: Edicao, versao: string) =>
     invoke<Item>('salvar_item', { projeto, tipo, arquivo, edicao, versao }),
   excluir: (projeto: string, tipo: Tipo, arquivo: string) => invoke<void>('excluir_item', { projeto, tipo, arquivo }),
+  lixeira: (projeto: string, tipo: Tipo) => invoke<Excluido[]>('lixeira', { projeto, tipo }),
+  recuperar: (projeto: string, tipo: Tipo, chave: string) => invoke<Item>('recuperar_item', { projeto, tipo, chave }),
   anexar: (projeto: string, nome: string, base64: string) => invoke<string>('anexar', { projeto, nome, base64 }),
   colarImagem: (projeto: string) => invoke<string>('colar_imagem', { projeto }),
   lerAnexo: (projeto: string, link: string) => invoke<string>('ler_anexo', { projeto, link }),

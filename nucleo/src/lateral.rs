@@ -1,6 +1,7 @@
 //! Organização da barra lateral (grupos e recentes) e conversas que dá para
 //! retomar. Fica em um arquivo próprio na pasta de configuração, para a tela de
 //! Configurações não sobrescrever. Das conversas guarda só nome, pasta e data.
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -42,6 +43,12 @@ pub struct Arquivo {
     pub grupos: Vec<Grupo>,
     pub recentes: Vec<String>,
     pub conversas: Vec<Conversa>,
+    /// Caminho do projeto e nome do ícone.
+    pub icones: BTreeMap<String, String>,
+    /// Ordem escolhida em cada seção de projetos.
+    pub ordens: BTreeMap<String, Vec<String>>,
+    pub secoes: Vec<String>,
+    pub menu: Vec<String>,
     #[serde(flatten)]
     pub outros: Map<String, Value>,
 }
@@ -57,6 +64,42 @@ pub enum Acao {
     Recolher { grupo: String, recolhido: bool },
     /// Sem `grupo`, tira o projeto de onde estiver.
     Mover { projeto: String, grupo: Option<String> },
+    /// Sem `icone`, volta ao padrão.
+    Icone { projeto: String, icone: Option<String> },
+    /// Nova ordem do que a pessoa vê em uma seção (`secao`) ou grupo.
+    OrdenarProjetos { secao: String, grupo: Option<String>, projetos: Vec<String> },
+    OrdenarGrupos { grupos: Vec<String> },
+    OrdenarSecoes { secoes: Vec<String> },
+    OrdenarMenu { menu: Vec<String> },
+}
+
+pub const SECOES: [&str; 5] = ["abertos", "favoritos", "recentes", "grupos", "todos"];
+pub const MENU: [&str; 4] = ["geral", "tarefas", "busca", "sessoes"];
+
+/// Põe `nova` nos lugares que esses itens já ocupavam. O que a pessoa não via
+/// (um projeto oculto ou fechado) fica onde estava; o que é novo vai para o fim.
+fn reordenar(atual: &[String], nova: &[String]) -> Vec<String> {
+    let mut fila = nova.iter();
+    let mut saida: Vec<String> =
+        atual.iter().filter_map(|a| if nova.contains(a) { fila.next().cloned() } else { Some(a.clone()) }).collect();
+    saida.extend(fila.cloned());
+    saida
+}
+
+/// A ordem guardada, só com o que existe e sem faltar nada.
+pub fn completar(guardada: &[String], todos: &[&str]) -> Vec<String> {
+    let mut saida: Vec<String> = Vec::new();
+    for item in guardada.iter().map(String::as_str).filter(|i| todos.contains(i)).chain(todos.iter().copied()) {
+        if !saida.iter().any(|s| s == item) {
+            saida.push(item.to_string());
+        }
+    }
+    saida
+}
+
+fn sem_repetir(lista: Vec<String>) -> Resultado<Vec<String>> {
+    let unicos: std::collections::HashSet<&String> = lista.iter().collect();
+    if unicos.len() == lista.len() { Ok(lista) } else { Err(msg("Ordem inválida.")) }
 }
 
 impl Arquivo {
@@ -123,6 +166,42 @@ impl Arquivo {
                 if let Some(g) = grupo {
                     self.grupo(&g)?.projetos.push(c);
                 }
+            }
+            Acao::Icone { projeto, icone } => {
+                let c = caminho(&projeto)?;
+                match icone {
+                    None => drop(self.icones.remove(&c)),
+                    Some(i) if !i.is_empty() && i.len() <= 24 && i.bytes().all(|b| b.is_ascii_lowercase()) => {
+                        self.icones.insert(c, i);
+                    }
+                    Some(_) => return Err(msg("Ícone desconhecido.")),
+                }
+            }
+            Acao::OrdenarProjetos { secao, grupo, projetos } => {
+                let nova = sem_repetir(projetos.iter().map(|p| caminho(p)).collect::<Resultado<Vec<_>>>()?)?;
+                if let Some(g) = grupo {
+                    let g = self.grupo(&g)?;
+                    // Ordenar não põe ninguém no grupo.
+                    let nova: Vec<String> = nova.into_iter().filter(|p| g.projetos.contains(p)).collect();
+                    g.projetos = reordenar(&g.projetos, &nova);
+                } else if SECOES.contains(&secao.as_str()) {
+                    let ordem = self.ordens.entry(secao).or_default();
+                    *ordem = reordenar(ordem, &nova);
+                } else {
+                    return Err(msg("Seção desconhecida."));
+                }
+            }
+            Acao::OrdenarGrupos { grupos } => {
+                let nomes: Vec<String> = self.grupos.iter().map(|g| g.nome.clone()).collect();
+                let nova: Vec<String> = sem_repetir(grupos)?.into_iter().filter(|g| nomes.contains(g)).collect();
+                let ordem = reordenar(&nomes, &nova);
+                self.grupos.sort_by_key(|g| ordem.iter().position(|n| n == &g.nome));
+            }
+            Acao::OrdenarSecoes { secoes } => {
+                self.secoes = completar(&reordenar(&completar(&self.secoes, &SECOES), &sem_repetir(secoes)?), &SECOES);
+            }
+            Acao::OrdenarMenu { menu } => {
+                self.menu = completar(&reordenar(&completar(&self.menu, &MENU), &sem_repetir(menu)?), &MENU);
             }
         }
         Ok(())

@@ -36,6 +36,11 @@ export function PainelSessoes() {
   const central = useCentral();
   const [sobre, setSobre] = useState(false);
   const atual = central.atual;
+  const abas = useRef<HTMLDivElement>(null);
+  // Sem barra de rolagem, a aba escolhida vem sozinha para a vista.
+  useEffect(() => {
+    abas.current?.querySelector('.ativa')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [atual?.ref, central.grupo.length]);
   if (!atual) return null;
   const repo = panorama.repos.find((r) => r.id === atual.projeto);
   const cheio = central.cheio === 'terminal';
@@ -44,17 +49,17 @@ export function PainelSessoes() {
   return (
     <section className="painel-sessoes" aria-label="Sessões abertas">
       <div className="barra-sessoes">
-        <div role="tablist" aria-label="Terminais" className="abas-terminal">
+        <div ref={abas} role="tablist" aria-label="Terminais" className="abas-terminal" onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY; }}>
           {central.grupo.map((t) => {
             // A aba mostra a conversa que está rodando nela, se houver.
             const sessao = t.saiu ? undefined : central.painel.sessoes.find((s) => s.viva && s.terminal !== null && s.terminal === t.id);
             const nome = sessao?.nome ?? t.titulo;
             return (
               <div key={t.ref} className={t === atual ? 'aba ativa' : 'aba'}>
-                <button role="tab" aria-selected={t === atual} title={t.titulo} onClick={() => central.escolherTela(t)}>
+                <button role="tab" aria-selected={t === atual} title={nome} onClick={() => central.escolherTela(t)}>
                   {sessao?.situacao === 'esperando' && <span className="ponto" title="Esperando você" />}
                   {central.fixado === t.ref && <Pin16Filled aria-label="Fixado" />}
-                  {nome}{t.saiu ? ' (encerrada)' : ''}
+                  <span className="corta">{nome}{t.saiu ? ' (encerrada)' : ''}</span>
                 </button>
                 <button aria-label={`Fechar ${nome}`} title="Fechar" onClick={() => void central.fecharTerminal(t)}><Dismiss16Regular /></button>
               </div>

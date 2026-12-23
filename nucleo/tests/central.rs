@@ -301,3 +301,36 @@ fn conversa_vista_so_e_retomada_depois_de_fechada() {
     assert!(c.servico.retomar_conversa("abc-1", 80, 24, |_| {}).is_err(), "não abre duas vezes");
     c.servico.fechar_terminal(t.id);
 }
+
+#[test]
+fn lateral_guarda_icone_e_ordem() {
+    let c = cena();
+    let id = c.id.clone();
+    let l = c.servico.lateral();
+    assert_eq!(l.secoes, ["abertos", "favoritos", "recentes", "grupos", "todos"]);
+    let l = c.servico.mudar_lateral(Acao::Icone { projeto: id.clone(), icone: Some("foguete".into()) }).unwrap();
+    assert_eq!(l.icones[&id], "foguete");
+    assert!(c.servico.mudar_lateral(Acao::Icone { projeto: id.clone(), icone: Some("../x".into()) }).is_err());
+
+    // Só os visíveis trocam entre si; "recentes", que não estava na tela, fica no lugar.
+    let nova = ["favoritos", "abertos", "grupos", "todos"].map(String::from).to_vec();
+    let l = c.servico.mudar_lateral(Acao::OrdenarSecoes { secoes: nova }).unwrap();
+    assert_eq!(l.secoes, ["favoritos", "abertos", "recentes", "grupos", "todos"]);
+    assert!(c.servico.mudar_lateral(Acao::OrdenarMenu { menu: vec!["busca".into(), "busca".into()] }).is_err());
+
+    for nome in ["A", "B", "C"] {
+        c.servico.mudar_lateral(Acao::CriarGrupo { nome: nome.into() }).unwrap();
+    }
+    let l = c.servico.mudar_lateral(Acao::OrdenarGrupos { grupos: vec!["B".into(), "A".into(), "C".into()] }).unwrap();
+    assert_eq!(l.grupos.iter().map(|g| g.nome.as_str()).collect::<Vec<_>>(), ["B", "A", "C"]);
+
+    // Ordenar um grupo não põe ninguém nele, e só vale para projetos conhecidos.
+    let ordenar = |grupo: Option<String>, p: &str| Acao::OrdenarProjetos { secao: "todos".into(), grupo, projetos: vec![p.into()] };
+    let l = c.servico.mudar_lateral(ordenar(Some("A".into()), &id)).unwrap();
+    assert!(l.grupos.iter().all(|g| g.projetos.is_empty()));
+    let l = c.servico.mudar_lateral(ordenar(None, &id)).unwrap();
+    assert_eq!(l.ordens["todos"], std::slice::from_ref(&id));
+    assert!(c.servico.mudar_lateral(ordenar(None, "inventado")).is_err());
+    let l = c.servico.mudar_lateral(Acao::Icone { projeto: id, icone: None }).unwrap();
+    assert!(l.icones.is_empty());
+}

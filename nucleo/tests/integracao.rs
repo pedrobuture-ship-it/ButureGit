@@ -345,6 +345,22 @@ fn excluir_manda_para_a_lixeira() {
     let item = c.servico.criar("p", Tipo::Tarefa, &tarefa("Apagar")).unwrap();
     c.servico.excluir("p", Tipo::Tarefa, &item.arquivo).unwrap();
     assert!(c.servico.itens("p", Tipo::Tarefa).unwrap().is_empty());
+
+    // Só aparece no próprio projeto e no próprio tipo.
+    let na_lixeira = c.servico.lixeira("p", Tipo::Tarefa).unwrap();
+    assert_eq!((na_lixeira.len(), na_lixeira[0].item.titulo.as_str()), (1, "Apagar"));
+    assert!(na_lixeira[0].quando > 1_700_000_000);
+    assert!(c.servico.lixeira("outro", Tipo::Tarefa).unwrap().is_empty());
+    assert!(c.servico.lixeira("p", Tipo::Nota).unwrap().is_empty());
+
+    // O número foi reaproveitado enquanto ela estava lá: a que volta ganha outro, e nada é sobrescrito.
+    let nova = c.servico.criar("p", Tipo::Tarefa, &tarefa("Apagar")).unwrap();
+    assert_eq!(nova.arquivo, item.arquivo);
+    assert!(c.servico.recuperar("p", Tipo::Tarefa, "inventada").is_err());
+    let volta = c.servico.recuperar("p", Tipo::Tarefa, &na_lixeira[0].chave).unwrap();
+    assert_eq!(volta.arquivo, "0002-apagar.md");
+    assert_eq!(c.servico.itens("p", Tipo::Tarefa).unwrap().len(), 2);
+    assert!(c.servico.lixeira("p", Tipo::Tarefa).unwrap().is_empty());
 }
 
 #[cfg(unix)]

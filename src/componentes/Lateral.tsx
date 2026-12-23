@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent, type ReactElement, type ReactNode } from 'react';
 import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Input, Menu, MenuDivider, MenuItem,
   MenuList, MenuPopover, MenuTrigger,
 } from '@fluentui/react-components';
 import {
-  Add16Regular, Bot20Regular, ChevronDown16Regular, ChevronRight16Regular, Folder20Regular, Home20Regular, Navigation20Regular,
-  Search20Regular, Settings20Regular, Star20Regular, TaskListSquareLtr20Regular, WindowConsole20Regular,
+  Add16Regular, Bot20Regular, ChevronDown16Regular, ChevronRight16Regular, Home20Regular, Navigation20Regular,
+  ArrowDown20Regular, ArrowUp20Regular, Search20Regular, Settings20Regular, Star20Regular, TaskListSquareLtr20Regular, WindowConsole20Regular,
 } from '@fluentui/react-icons';
 import { api } from '../api';
+import { ICONES, IconeProjeto } from '../icones';
 import { ler, useCentral } from '../central';
 import { useApp } from '../contexto';
 import { AO_TROCAR, FRASES, reagir, sortear, useHumor, useReacoesDosProjetos, type Modo } from '../mascote';
@@ -17,6 +18,32 @@ import type { Repo, Rota } from '../tipos';
 
 const semAcento = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
+/** A mesma lista com um item trocado de lugar com o vizinho. */
+function trocar(lista: string[], item: string, passo: -1 | 1): string[] {
+  const nova = [...lista];
+  const i = nova.indexOf(item);
+  [nova[i], nova[i + passo]] = [nova[i + passo], nova[i]];
+  return nova;
+}
+
+/** "Mover para cima" e "para baixo", desligados nas pontas. */
+function ItensDeOrdem({ lista, item, salvar }: { lista: string[]; item: string; salvar: (nova: string[]) => void }) {
+  const i = lista.indexOf(item);
+  return (
+    <>
+      <MenuItem icon={<ArrowUp20Regular />} disabled={i <= 0} onClick={() => salvar(trocar(lista, item, -1))}>Mover para cima</MenuItem>
+      <MenuItem icon={<ArrowDown20Regular />} disabled={i < 0 || i >= lista.length - 1} onClick={() => salvar(trocar(lista, item, 1))}>Mover para baixo</MenuItem>
+    </>
+  );
+}
+
+const BotaoDireito = ({ children, itens }: { children: ReactElement; itens: ReactNode }) => (
+  <Menu openOnContext>
+    <MenuTrigger disableButtonEnhancement>{children}</MenuTrigger>
+    <MenuPopover><MenuList>{itens}</MenuList></MenuPopover>
+  </Menu>
+);
+
 export function Lateral({ rota }: { rota: Rota }) {
   const { ir, panorama, tentar, atualizar, config } = useApp();
   const central = useCentral();
@@ -24,6 +51,7 @@ export function Lateral({ rota }: { rota: Rota }) {
   const [filtro, setFiltro] = useState('');
   const [todos, setTodos] = useState(() => ler('lateral-todos', false));
   const [pedirNome, setPedirNome] = useState<{ grupo?: string; mover?: string } | null>(null);
+  const [trocarIcone, setTrocarIcone] = useState<Repo | null>(null);
   // O `ref` decide quem está sendo arrastado.
   const arrastado = useRef<string | null>(null);
 
@@ -40,8 +68,15 @@ export function Lateral({ rota }: { rota: Rota }) {
     return null;
   };
 
-  const abertos = repos.filter((r) => situacao(r.id));
-  const favoritos = repos.filter((r) => r.favorito);
+  const { icones, ordens, secoes: ordemSecoes, menu: ordemMenu } = central.lateral;
+  /** Primeiro na ordem da pessoa; quem ela nunca moveu vem depois, por nome. */
+  const naOrdem = (lista: Repo[], secao: string) => {
+    const lugar = (r: Repo) => { const i = ordens[secao]?.indexOf(r.id) ?? -1; return i < 0 ? Infinity : i; };
+    return [...lista].sort((a, b) => (lugar(a) === lugar(b) ? 0 : lugar(a) - lugar(b)));
+  };
+  const abertos = naOrdem(repos.filter((r) => situacao(r.id)), 'abertos');
+  const favoritos = naOrdem(repos.filter((r) => r.favorito), 'favoritos');
+  const todosNaOrdem = naOrdem(repos, 'todos');
   const recentes = porId(central.lateral.recentes).filter((r) => !abertos.includes(r) && !favoritos.includes(r)).slice(0, 5);
   const esperando = sessoes.filter((s) => s.situacao === 'esperando').length;
   const modo: Modo = config?.mascote ?? 'animado';
@@ -74,7 +109,8 @@ export function Lateral({ rota }: { rota: Rota }) {
     },
   });
 
-  const projeto = (r: Repo, secao: string) => {
+  /** `irmaos` são os projetos da mesma lista, quando dá para mudar a ordem dela. */
+  const projeto = (r: Repo, secao: string, irmaos?: Repo[], grupo: string | null = null) => {
     const s = situacao(r.id);
     const atualAqui = rota.tela === 'projeto' && rota.id === r.id;
     const temTerminal = comTerminal.has(r.id);
@@ -93,13 +129,13 @@ export function Lateral({ rota }: { rota: Rota }) {
             onDragEnd={() => (arrastado.current = null)}
             onClick={() => void ir(central.rotaDe(r.id))}
           >
-            {secao === 'favoritos' ? <Star20Regular /> : <Folder20Regular />}
+            {secao === 'favoritos' && !icones[r.id] ? <Star20Regular /> : <IconeProjeto nome={icones[r.id]} />}
             {!recolhido && <span>{r.nome}</span>}
             {s && <i className={`situacao ${s.classe}`} aria-hidden />}
           </button>
         </MenuTrigger>
         <MenuPopover>
-          <MenuList>
+          <MenuList hasIcons>
             <MenuItem icon={<WindowConsole20Regular />} onClick={() => void central.abrirShell(r.id, r.nome)}>Abrir terminal</MenuItem>
             <MenuItem icon={<Bot20Regular />} onClick={() => central.setNova({ projeto: r.id })}>Nova sessão de IA…</MenuItem>
             {temTerminal && <MenuItem onClick={() => void central.fecharProjeto(r.id)}>Fechar os terminais</MenuItem>}
@@ -107,6 +143,13 @@ export function Lateral({ rota }: { rota: Rota }) {
             <MenuItem onClick={() => void tentar(async () => { await api.marcar(r.id, 'favorito', !r.favorito); await atualizar(); })}>
               {r.favorito ? 'Tirar dos favoritos' : 'Favoritar'}
             </MenuItem>
+            <MenuItem icon={<IconeProjeto nome={icones[r.id]} />} onClick={() => setTrocarIcone(r)}>Trocar o ícone…</MenuItem>
+            {irmaos && (
+              <ItensDeOrdem
+                lista={irmaos.map((x) => x.id)} item={r.id}
+                salvar={(projetos) => void central.mudarLateral({ acao: 'ordenarProjetos', secao, grupo, projetos })}
+              />
+            )}
             <Menu>
               <MenuTrigger disableButtonEnhancement><MenuItem>Mover para o grupo</MenuItem></MenuTrigger>
               <MenuPopover>
@@ -128,20 +171,101 @@ export function Lateral({ rota }: { rota: Rota }) {
     );
   };
 
-  const secao = (nome: string, itens: Repo[], chave: string) =>
+  const secao = (nome: string, itens: Repo[], chave: string, ordenavel = true) =>
     itens.length > 0 && (
       <div role="group" aria-label={nome}>
-        {!recolhido && <div className="rotulo">{nome}</div>}
-        {itens.map((r) => projeto(r, chave))}
+        {!recolhido && <BotaoDireito itens={moverSecao(chave)}><div className="rotulo">{nome}</div></BotaoDireito>}
+        {itens.map((r) => projeto(r, chave, ordenavel ? itens : undefined))}
       </div>
     );
 
-  const item = (nome: string, icone: ReactNode, tela: 'geral' | 'tarefas' | 'busca' | 'config') => (
-    <button title={nome} aria-label={nome} aria-current={rota.tela === tela ? 'page' : undefined} onClick={() => void ir({ tela })}>
-      {icone}
-      {!recolhido && <span>{nome}</span>}
-    </button>
+  const visiveis = ordemSecoes.filter((s) => (s === 'abertos' ? abertos.length : s === 'favoritos' ? favoritos.length : s === 'recentes' ? recentes.length : true));
+  const moverSecao = (chave: string) => (
+    <ItensDeOrdem lista={visiveis} item={chave} salvar={(secoes) => void central.mudarLateral({ acao: 'ordenarSecoes', secoes })} />
   );
+  const nomesDosGrupos = central.lateral.grupos.map((g) => g.nome);
+
+  const item = (nome: string, icone: ReactNode, tela: 'geral' | 'tarefas' | 'busca' | 'config' | 'sessoes', extra?: { rotulo?: string; fim?: ReactNode }) => {
+    const botao = (
+      <button key={tela} title={nome} aria-label={extra?.rotulo ?? nome} aria-current={rota.tela === tela ? 'page' : undefined} onClick={() => void ir({ tela })}>
+        {icone}
+        {!recolhido && <span>{nome}</span>}
+        {extra?.fim}
+      </button>
+    );
+    if (tela === 'config') return botao;
+    return (
+      <BotaoDireito key={tela} itens={<ItensDeOrdem lista={ordemMenu} item={tela} salvar={(menu) => void central.mudarLateral({ acao: 'ordenarMenu', menu })} />}>
+        {botao}
+      </BotaoDireito>
+    );
+  };
+  const telasDoMenu: Record<string, ReactNode> = {
+    geral: item('Visão geral', <Home20Regular />, 'geral'),
+    tarefas: item('Tarefas', <TaskListSquareLtr20Regular />, 'tarefas'),
+    busca: item('Busca', <Search20Regular />, 'busca'),
+    sessoes: item('Sessões', <Bot20Regular />, 'sessoes', {
+      rotulo: esperando ? `Sessões, ${esperando} esperando você` : 'Sessões',
+      fim: esperando > 0 && <b className="contador">{esperando}</b>,
+    }),
+  };
+
+  const secoes: Record<string, ReactNode> = {
+    abertos: secao('Abertos agora', abertos, 'abertos'),
+    favoritos: secao('Favoritos', favoritos, 'favoritos'),
+    // Esta segue o uso: não tem ordem própria.
+    recentes: !recolhido && secao('Recentes', recentes, 'recentes', false),
+    grupos: !recolhido && (
+      <>
+        <BotaoDireito itens={moverSecao('grupos')}>
+          <div className="rotulo linha">
+            <span>Grupos</span>
+            <Button size="small" appearance="subtle" icon={<Add16Regular />} aria-label="Novo grupo" title="Novo grupo" onClick={() => setPedirNome({})} />
+          </div>
+        </BotaoDireito>
+        {central.lateral.grupos.length === 0 && <div className="dica-lateral">Crie um grupo e arraste projetos para ele.</div>}
+        {central.lateral.grupos.map((g) => (
+          <div key={g.nome} role="group" aria-label={`Grupo ${g.nome}`}>
+            <Menu openOnContext>
+              <MenuTrigger disableButtonEnhancement>
+                <button
+                  className="cabeca-grupo" aria-expanded={!g.recolhido} {...soltar(g.nome)}
+                  onClick={() => void central.mudarLateral({ acao: 'recolher', grupo: g.nome, recolhido: !g.recolhido })}
+                >
+                  {g.recolhido ? <ChevronRight16Regular /> : <ChevronDown16Regular />}
+                  <span>{g.nome}</span>
+                  <small>{porId(g.projetos).length}</small>
+                </button>
+              </MenuTrigger>
+              <MenuPopover>
+                <MenuList hasIcons>
+                  <ItensDeOrdem lista={nomesDosGrupos} item={g.nome} salvar={(grupos) => void central.mudarLateral({ acao: 'ordenarGrupos', grupos })} />
+                  <MenuItem onClick={() => setPedirNome({ grupo: g.nome })}>Renomear…</MenuItem>
+                  <MenuItem onClick={() => void central.mudarLateral({ acao: 'excluirGrupo', grupo: g.nome })}>Excluir o grupo (os projetos ficam)</MenuItem>
+                </MenuList>
+              </MenuPopover>
+            </Menu>
+            {!g.recolhido && <div className="do-grupo">{porId(g.projetos).map((r, _, lista) => projeto(r, `g-${g.nome}`, lista, g.nome))}</div>}
+          </div>
+        ))}
+      </>
+    ),
+    todos: !recolhido && (
+      <div role="group" aria-label="Todos os projetos">
+        <BotaoDireito itens={moverSecao('todos')}>
+          <button
+            className="cabeca-grupo" aria-expanded={todos} {...soltar(null)}
+            onClick={() => { localStorage.setItem('lateral-todos', JSON.stringify(!todos)); setTodos(!todos); }}
+          >
+            {todos ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
+            <span>Todos os projetos</span>
+            <small>{repos.length}</small>
+          </button>
+        </BotaoDireito>
+        {todos && todosNaOrdem.map((r) => projeto(r, 'todos', todosNaOrdem))}
+      </div>
+    ),
+  };
 
   return (
     <nav className={recolhido ? 'menu recolhido' : 'menu'} aria-label="Principal">
@@ -164,14 +288,7 @@ export function Lateral({ rota }: { rota: Rota }) {
         )}
         <button className="sanduiche" aria-label="Recolher ou expandir o menu" onClick={() => setRecolhido(!recolhido)}><Navigation20Regular /></button>
       </div>
-      {item('Visão geral', <Home20Regular />, 'geral')}
-      {item('Tarefas', <TaskListSquareLtr20Regular />, 'tarefas')}
-      {item('Busca', <Search20Regular />, 'busca')}
-      <button title="Sessões de IA" aria-label={esperando ? `Sessões, ${esperando} esperando você` : 'Sessões'} aria-current={rota.tela === 'sessoes' ? 'page' : undefined} onClick={() => void ir({ tela: 'sessoes' })}>
-        <Bot20Regular />
-        {!recolhido && <span>Sessões</span>}
-        {esperando > 0 && <b className="contador">{esperando}</b>}
-      </button>
+      {ordemMenu.map((m) => telasDoMenu[m])}
       {!recolhido && (
         <Input
           className="filtro-lateral" contentBefore={<Search20Regular />} placeholder="Filtrar projetos" aria-label="Filtrar projetos"
@@ -193,59 +310,18 @@ export function Lateral({ rota }: { rota: Rota }) {
           </>
         ) : (
           <>
-            {secao('Abertos agora', abertos, 'abertos')}
-            {secao('Favoritos', favoritos, 'favoritos')}
-            {!recolhido && secao('Recentes', recentes, 'recentes')}
-            {!recolhido && (
-              <>
-                <div className="rotulo linha">
-                  <span>Grupos</span>
-                  <Button size="small" appearance="subtle" icon={<Add16Regular />} aria-label="Novo grupo" title="Novo grupo" onClick={() => setPedirNome({})} />
-                </div>
-                {central.lateral.grupos.length === 0 && <div className="dica-lateral">Crie um grupo e arraste projetos para ele.</div>}
-                {central.lateral.grupos.map((g) => (
-                  <div key={g.nome} role="group" aria-label={`Grupo ${g.nome}`}>
-                    <Menu openOnContext>
-                      <MenuTrigger disableButtonEnhancement>
-                        <button
-                          className="cabeca-grupo" aria-expanded={!g.recolhido} {...soltar(g.nome)}
-                          onClick={() => void central.mudarLateral({ acao: 'recolher', grupo: g.nome, recolhido: !g.recolhido })}
-                        >
-                          {g.recolhido ? <ChevronRight16Regular /> : <ChevronDown16Regular />}
-                          <span>{g.nome}</span>
-                          <small>{porId(g.projetos).length}</small>
-                        </button>
-                      </MenuTrigger>
-                      <MenuPopover>
-                        <MenuList>
-                          <MenuItem onClick={() => setPedirNome({ grupo: g.nome })}>Renomear…</MenuItem>
-                          <MenuItem onClick={() => void central.mudarLateral({ acao: 'excluirGrupo', grupo: g.nome })}>Excluir o grupo (os projetos ficam)</MenuItem>
-                        </MenuList>
-                      </MenuPopover>
-                    </Menu>
-                    {!g.recolhido && <div className="do-grupo">{porId(g.projetos).map((r) => projeto(r, `g-${g.nome}`))}</div>}
-                  </div>
-                ))}
-              </>
-            )}
-            {!recolhido && (
-              <div role="group" aria-label="Todos os projetos">
-                <button
-                  className="cabeca-grupo" aria-expanded={todos} {...soltar(null)}
-                  onClick={() => { localStorage.setItem('lateral-todos', JSON.stringify(!todos)); setTodos(!todos); }}
-                >
-                  {todos ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
-                  <span>Todos os projetos</span>
-                  <small>{repos.length}</small>
-                </button>
-                {todos && repos.map((r) => projeto(r, 'todos'))}
-              </div>
-            )}
+            {ordemSecoes.map((s) => <Fragment key={s}>{secoes[s]}</Fragment>)}
             {central.lateral.aviso && !recolhido && <div className="dica-lateral">{central.lateral.aviso}</div>}
           </>
         )}
       </div>
       {item('Configurações', <Settings20Regular />, 'config')}
+      {trocarIcone && (
+        <EscolherIcone
+          repo={trocarIcone} atual={icones[trocarIcone.id]} fechar={() => setTrocarIcone(null)}
+          escolher={async (icone) => { if (await central.mudarLateral({ acao: 'icone', projeto: trocarIcone.id, icone })) setTrocarIcone(null); }}
+        />
+      )}
       {pedirNome && (
         <NomeDoGrupo
           atual={pedirNome.grupo ?? ''}
@@ -281,6 +357,29 @@ function NomeDoGrupo({ atual, salvar, fechar }: { atual: string; salvar: (nome: 
             </DialogActions>
           </DialogBody>
         </form>
+      </DialogSurface>
+    </Dialog>
+  );
+}
+
+function EscolherIcone({ repo, atual, escolher, fechar }: { repo: Repo; atual?: string; escolher: (icone: string | null) => Promise<void>; fechar: () => void }) {
+  return (
+    <Dialog open onOpenChange={(_, d) => !d.open && fechar()}>
+      <DialogSurface style={{ maxWidth: 440 }}>
+        <DialogBody>
+          <DialogTitle>Ícone de {repo.nome}</DialogTitle>
+          <DialogContent>
+            <div className="grade-icones" role="group" aria-label="Ícones">
+              {Object.entries(ICONES).map(([chave, { nome, Icone }]) => (
+                <button key={chave} title={nome} aria-label={nome} aria-pressed={chave === atual} onClick={() => void escolher(chave)}><Icone /></button>
+              ))}
+            </div>
+          </DialogContent>
+          <DialogActions>
+            {atual && <Button onClick={() => void escolher(null)}>Voltar ao padrão</Button>}
+            <Button onClick={fechar}>Cancelar</Button>
+          </DialogActions>
+        </DialogBody>
       </DialogSurface>
     </Dialog>
   );

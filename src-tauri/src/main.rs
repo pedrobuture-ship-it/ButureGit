@@ -61,6 +61,8 @@ fn main() {
             comandos::criar_item,
             comandos::salvar_item,
             comandos::excluir_item,
+            comandos::lixeira,
+            comandos::recuperar_item,
             comandos::anexar,
             comandos::colar_imagem,
             comandos::ler_anexo,

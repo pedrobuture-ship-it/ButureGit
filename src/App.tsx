@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, FluentProvider, Spinner,
+  Button, FluentProvider, Spinner,
   Toast, ToastTitle, Toaster, useToastController,
 } from '@fluentui/react-components';
 import { listen } from '@tauri-apps/api/event';
@@ -12,6 +12,7 @@ import { NovaSessao } from './componentes/NovaSessao';
 import { Lateral } from './componentes/Lateral';
 import { PainelSessoes } from './componentes/PainelSessoes';
 import { Paleta } from './componentes/Paleta';
+import { Confirmacao } from './componentes/Confirmacao';
 import { ContextoApp, type Contexto, type Pergunta } from './contexto';
 import { reagir } from './mascote';
 import { claro, escuro } from './tema';
@@ -263,18 +264,7 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
         <div className="vazio">{erroInicial ? erroInicial : <Spinner label="Procurando seus repositórios..." />}</div>
       )}
       <Toaster toasterId="avisos" position="bottom-end" />
-      <Dialog open={!!pergunta} onOpenChange={(_, d) => !d.open && responder(false)}>
-        <DialogSurface>
-          <DialogBody>
-            <DialogTitle>{pergunta?.titulo}</DialogTitle>
-            <DialogContent>{pergunta?.texto}</DialogContent>
-            <DialogActions>
-              <Button onClick={() => responder(false)}>Cancelar</Button>
-              <Button appearance="primary" onClick={() => responder(true)}>{pergunta?.confirmar}</Button>
-            </DialogActions>
-          </DialogBody>
-        </DialogSurface>
-      </Dialog>
+      <Confirmacao pergunta={pergunta} responder={responder} />
     </div>
   );
 }

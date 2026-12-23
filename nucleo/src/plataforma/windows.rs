@@ -71,6 +71,11 @@ pub fn enviar_para_lixeira(caminho: &Path) -> Resultado<()> {
     Err(msg("Não foi possível mover para a Lixeira."))
 }
 
+/// No Windows o identificador já é o caminho do arquivo dentro da Lixeira.
+pub fn conteudo_na_lixeira(id: &Path) -> PathBuf {
+    id.to_path_buf()
+}
+
 pub fn preparar_comando(comando: &mut Command) {
     comando.creation_flags(CREATE_NO_WINDOW);
 }

@@ -15,6 +15,46 @@ pub use windows::*;
 use crate::erro::msg;
 use crate::Resultado;
 
+/// Um arquivo que está na lixeira do sistema.
+pub struct NaLixeira {
+    item: trash::TrashItem,
+    /// Onde ele estava.
+    pub original: PathBuf,
+    /// Segundos desde 1970.
+    pub quando: i64,
+    /// Onde está o conteúdo agora.
+    pub conteudo: PathBuf,
+}
+
+/// O que saiu de uma destas pastas e continua na lixeira.
+pub fn listar_lixeira(pastas: &[PathBuf]) -> Resultado<Vec<NaLixeira>> {
+    // O caminho anotado pode ter passado por um link simbólico.
+    let real = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let pastas: Vec<PathBuf> = pastas.iter().map(|p| real(p)).collect();
+    let itens = trash::os_limited::list().map_err(|e| msg(format!("Não consegui ler a lixeira: {e}")))?;
+    Ok(itens
+        .into_iter()
+        .filter(|i| pastas.contains(&real(&i.original_parent)))
+        .map(|item| NaLixeira {
+            original: item.original_path(),
+            quando: item.time_deleted,
+            conteudo: conteudo_na_lixeira(Path::new(&item.id)),
+            item,
+        })
+        .collect())
+}
+
+impl NaLixeira {
+    pub fn id(&self) -> String {
+        self.item.id.to_string_lossy().into_owned()
+    }
+
+    /// Tira da lixeira de vez. Só depois de o conteúdo estar salvo em outro lugar.
+    pub fn descartar(self) -> Resultado<()> {
+        trash::os_limited::purge_all([self.item]).map_err(|e| msg(format!("Não consegui tirar da lixeira: {e}")))
+    }
+}
+
 /// Divide um comando em argumentos, respeitando aspas. Não passa por shell.
 pub fn dividir_comando(comando: &str) -> Vec<String> {
     let mut partes = Vec::new();

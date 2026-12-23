@@ -20,9 +20,13 @@ cd empacotamento && makepkg -si
   sem tarefa e não revisados.
   - Arraste uma tarefa até o commit que a resolveu (ou o commit até a tarefa; Ctrl+clique leva vários): ela é ligada e
     marcada como feita. O aviso tem **Desfazer** (também Ctrl+Z) e **Ligar sem concluir**.
+  - As tarefas ficam ao lado e abrem em uma janela por cima, com todos os campos. Botão direito em uma tarefa: marcar
+    como feita ou fazendo, mandar para a sessão, copiar para IA, abrir o arquivo ou excluir.
   - **Marcar como revisado** (tecla `R` na lista) e **Comentar**. A coluna "A revisar" da Visão geral conta só os commits
     feitos depois que você passou a usar este recurso.
   - Depois de um rebase ou amend, o app avisa que o commit ligado sumiu e sugere o novo. Só troca se você pedir.
+- **Lixeira**: o que você exclui vai para a lixeira do sistema. O botão nas abas Tarefas, Notas e Commits mostra o que
+  saiu daquele projeto e restaura, sem passar por cima de nada. Se você esvaziar a lixeira do sistema, some daqui também.
 - **ButureGitNotes** (opcional, por projeto): as tarefas e notas passam a morar na pasta `ButureGitNotes/` na raiz do
   repositório, em uma branch só delas (`buturegit-notes`). Veja abaixo.
 - **Copiar para IA**: um pedido pronto apontando para os arquivos.
@@ -30,7 +34,8 @@ cd empacotamento && makepkg -si
 - Fetch, pull (só avanço direto) e push (sem `--force`), com confirmação em pull e push.
 - Issues e PRs pelo GitHub CLI (`gh`), quando o remoto é do GitHub.
 - Barra lateral com **Abertos agora**, **Favoritos**, **Recentes** e **grupos** seus (crie, arraste os projetos,
-  botão direito para as ações) e filtro por nome.
+  botão direito para as ações) e filtro por nome. No botão direito também dá para **trocar o ícone** do projeto e
+  **mover para cima ou para baixo** projetos, grupos, seções e telas. "Recentes" segue o uso.
 - **Mascote** no canto de cima: muda de cara com o que você faz (tarefa criada ou concluída, commit, push, erro,
   troca de tela), fica concentrado com uma IA trabalhando, chama quando uma espera você (o clique leva até ela) e dorme
   quando o app fica parado. Em Configurações: Animado, Calmo ou Desligado. É só desenho: não chama modelo nenhum.

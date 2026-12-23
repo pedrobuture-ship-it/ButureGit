@@ -21,7 +21,7 @@ export function SeloSituacao({ situacao }: { situacao: Situacao }) {
   return <Badge appearance="tint" color={cor} icon={<Icone />}>{nome}</Badge>;
 }
 
-/** IAs abertas em um projeto, para a lista e o cabeçalho. */
+/** IAs abertas em um projeto, para a lista e o cabeçalho. É só informação: não parece um botão. */
 export function SelosIA({ projeto }: { projeto: string }) {
   const { painel } = useCentral();
   const vivas = painel.sessoes.filter((s) => s.viva && s.projeto === projeto);
@@ -29,8 +29,9 @@ export function SelosIA({ projeto }: { projeto: string }) {
   const esperando = vivas.some((s) => s.situacao === 'esperando');
   const nomes = [...new Set(vivas.map((s) => s.ferramentaNome))].join(', ');
   return (
-    <Badge appearance="tint" color={esperando ? 'warning' : 'brand'} icon={<Bot16Regular />} title={esperando ? `${nomes}: esperando você` : nomes}>
+    <span className={esperando ? 'selo-ia esperando' : 'selo-ia'} title={esperando ? `${nomes}: esperando você` : nomes}>
+      <Bot16Regular />
       {vivas.length} IA{esperando ? ' · espera você' : ''}
-    </Badge>
+    </span>
   );
 }

@@ -25,6 +25,11 @@ App desktop (Tauri 2 + Rust + React 19 + Fluent UI 9). Planos aprovados em `PLAN
   não lê nem guarda conversas (só identificador, nome, pasta e data, em `lateral.json`, para retomar), não encerra sessões que não abriu e não abre a mesma conversa duas vezes. O padrão é o programa comum, sem gasto extra; segundo plano (`--bg`) só se a
   pessoa marcar. No terminal comum o app nunca aperta Enter, e só escreve pedidos se houver uma IA rodando nele. Testes usam
   ferramentas falsas; com o `claude` real, só com o ok da pessoa.
+- Lixeira: excluir sempre pela lixeira do sistema. Restaurar grava uma cópia nova (nunca por cima de um arquivo) e só
+  depois tira da lixeira. A interface recebe uma chave, nunca o caminho. O app não apaga nada de vez por conta própria.
+- `src/icones.tsx`: o nome do ícone fica gravado em `lateral.json`; não renomear os que já existem.
+- Pergunta de confirmação dentro de uma janela abre dentro dela (`JanelaItem.tsx`): vinda de fora, a janela fica
+  inacessível para o teclado ao fechar a pergunta.
 - Arrastar e soltar: decidir pelo `ref`, não pelo estado do React, que chega um desenho atrasado.
 - Testar só com repositórios temporários. Nunca rodar pull ou push nos repos reais em testes.
 - Antes de concluir: `./scripts/testar.sh`, `npx playwright test` e `cargo clippy --all-targets`.

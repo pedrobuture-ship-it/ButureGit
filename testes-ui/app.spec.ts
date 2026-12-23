@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Locator } from '@playwright/test';
 
 /** Troca o lado Rust por um simulado, direto no ponto por onde o Tauri conversa. */
 async function abrir(page: Page) {
@@ -38,7 +38,11 @@ async function abrir(page: Page) {
       antes: [] as any[],
       revisoes: [] as any[],
       perdidos: [] as any[],
-      lateral: { grupos: [] as any[], recentes: [] as string[], conversas: [] as any[], aviso: null },
+      lateral: {
+        grupos: [] as any[], recentes: [] as string[], conversas: [] as any[], aviso: null, icones: {} as Record<string, string>, ordens: {} as Record<string, string[]>,
+        secoes: ['abertos', 'favoritos', 'recentes', 'grupos', 'todos'], menu: ['geral', 'tarefas', 'busca', 'sessoes'],
+      },
+      lixeira: [] as any[],
     };
     const agora = Math.floor(Date.now() / 1000);
     const commit = (n: number, titulo: string, pais: number[], coluna: number, extra: object = {}) => ({
@@ -103,6 +107,12 @@ async function abrir(page: Page) {
           for (const g of l.grupos) g.projetos = g.projetos.filter((p: string) => p !== a.projeto);
           if (a.grupo) grupo(a.grupo).projetos.push(a.projeto);
         }
+        if (a.acao === 'icone') a.icone ? (l.icones[a.projeto] = a.icone) : delete l.icones[a.projeto];
+        if (a.acao === 'ordenarProjetos') a.grupo ? (grupo(a.grupo).projetos = a.projetos) : (l.ordens[a.secao] = a.projetos);
+        if (a.acao === 'ordenarGrupos') l.grupos = a.grupos.map(grupo);
+        // A tela só manda o que está à vista; o resto fica no lugar.
+        if (a.acao === 'ordenarSecoes') { const fila = [...a.secoes]; l.secoes = l.secoes.map((s) => (a.secoes.includes(s) ? fila.shift() : s)); }
+        if (a.acao === 'ordenarMenu') l.menu = a.menu;
         return l;
       },
       marcar: (a) => void Object.assign(estado.repos.find((r: any) => r.id === a.projeto)!, a.marca === 'favorito' ? { favorito: a.valor } : {}),
@@ -172,6 +182,19 @@ async function abrir(page: Page) {
         estado.tarefas = estado.tarefas.map((t) => (t.arquivo === antes.arquivo ? { ...antes, versao: antes.versao + 'U' } : t));
         return estado.tarefas.find((t) => t.arquivo === antes.arquivo);
       },
+      excluir_item: (a) => {
+        const t = estado.tarefas.find((x) => x.arquivo === a.arquivo)!;
+        estado.tarefas = estado.tarefas.filter((x) => x !== t);
+        estado.lixeira.unshift({ chave: `k-${t.arquivo}`, quando: agora - 60, item: t });
+      },
+      lixeira: () => estado.lixeira,
+      recuperar_item: (a) => {
+        const e = estado.lixeira.find((x) => x.chave === a.chave);
+        estado.lixeira = estado.lixeira.filter((x) => x !== e);
+        estado.tarefas = [...estado.tarefas, e.item];
+        return e.item;
+      },
+      copiar_para_ia: () => null,
       criar_item: (a) => {
         const t = { ...tarefa('0004-nova.md', a.edicao.titulo, null), ...a.edicao };
         estado.tarefas.push(t);
@@ -240,7 +263,7 @@ const abrirTarefas = async (page: Page) => {
 
 test('totais e filtro por alerta', async ({ page }) => {
   const erros = await abrir(page);
-  await expect(page.locator('.cartao', { hasText: 'Commits' })).toContainText('15');
+  await expect(page.locator('.totais > div', { hasText: 'Commits' })).toContainText('15');
   await page.getByRole('button', { name: /Sem remoto/ }).click();
   await expect(page.getByText('1 de 2')).toBeVisible();
   await expect(page.getByRole('cell', { name: /repos\/alfa/ })).toHaveCount(0);
@@ -363,6 +386,84 @@ test('arrastar a tarefa até o commit conclui, com desfazer e ligar sem concluir
   expect(erros).toEqual([]);
 });
 
+test('commits: a tarefa abre em uma janela, com tudo da aba Tarefas', async ({ page }) => {
+  const erros = await abrir(page);
+  await abrirCommits(page);
+  await cartao(page, 'Velha').getByRole('button').click();
+  const janela = page.getByRole('dialog', { name: 'Tarefa' });
+  await expect(janela.getByRole('button', { name: 'Começar sessão com ela' })).toBeVisible();
+  await janela.getByLabel('Título').fill('Velha revista');
+  await expect(janela.getByRole('button', { name: 'Começar sessão com ela' })).toBeDisabled();
+
+  // Fechar com alterações pergunta; cancelar mantém o que foi escrito.
+  await janela.getByRole('button', { name: 'Fechar a janela' }).click();
+  await page.getByRole('dialog', { name: 'Descartar alterações?' }).getByRole('button', { name: 'Cancelar' }).click();
+  await expect(janela.getByLabel('Título')).toHaveValue('Velha revista');
+  await janela.getByRole('button', { name: 'Salvar' }).click();
+  await expect(janela).toHaveCount(0);
+  await expect(cartao(page, 'Velha revista')).toBeVisible();
+  await expect(page.getByRole('listbox', { name: 'Commits' })).toBeVisible();
+
+  // Nova tarefa, com todos os campos.
+  await page.getByRole('button', { name: 'Nova', exact: true }).click();
+  const nova = page.getByRole('dialog', { name: 'Nova tarefa' });
+  await nova.getByLabel('Título').fill('Criada aqui');
+  await expect(nova.getByText('Prazo')).toBeVisible();
+  await nova.getByRole('button', { name: 'Criar', exact: true }).click();
+  await expect(nova).toHaveCount(0);
+  await expect(cartao(page, 'Criada aqui')).toBeVisible();
+
+  // Botão direito no cartão.
+  await cartao(page, 'De hoje').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Marcar como feita' }).click();
+  await expect(cartao(page, 'De hoje')).toHaveCount(0);
+  expect(await statusDe(page, '0002-hoje.md')).toBe('feita');
+  expect(erros).toEqual([]);
+});
+
+test('commits: arrastar a tarefa até o terminal só escreve o pedido', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Sessões', exact: true }).click();
+  await page.getByRole('article', { name: 'em segundo plano' }).getByRole('button', { name: 'Abrir' }).click();
+  await page.getByRole('button', { name: 'alfa', exact: true }).click();
+  await page.getByRole('tab', { name: /Commits/ }).click();
+  await expect(page.locator('.area-terminal')).toContainText('sessao falsa pronta');
+  await cartao(page, 'Velha').hover();
+  await page.mouse.down();
+  await page.locator('.area-terminal').hover();
+  await page.locator('.area-terminal').hover({ position: { x: 60, y: 60 } });
+  await expect(page.getByText('Solte para escrever')).toBeVisible();
+  await page.mouse.up();
+  await expect.poll(async () => (await chamadas(page, 'entregar_tarefa')).length).toBe(1);
+  expect(await chamadas(page, 'ligar_commits')).toHaveLength(0);
+  await expect(page.locator('.solte')).toHaveCount(0);
+  expect(erros).toEqual([]);
+});
+
+test('lixeira: excluir pela aba Commits, ver o conteúdo e restaurar', async ({ page }) => {
+  const erros = await abrir(page);
+  await abrirCommits(page);
+  await cartao(page, 'Solta').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Excluir' }).click();
+  await page.getByRole('dialog', { name: 'Excluir tarefa?' }).getByRole('button', { name: 'Excluir' }).click();
+  await expect(cartao(page, 'Solta')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Lixeira' }).click();
+  const lixeira = page.getByRole('dialog', { name: 'Lixeira' });
+  await expect(lixeira.getByRole('button', { name: /Solta/ })).toBeVisible();
+  await expect(lixeira.getByRole('region', { name: 'Conteúdo do item' })).toContainText('texto');
+  await lixeira.getByRole('button', { name: 'Restaurar' }).click();
+  await expect(lixeira.getByText('Nada na lixeira.')).toBeVisible();
+  await lixeira.getByRole('button', { name: 'Fechar a lixeira' }).click();
+  await expect(cartao(page, 'Solta')).toBeVisible();
+
+  // Também na aba Tarefas.
+  await page.getByRole('tab', { name: /Tarefas/ }).click();
+  await page.getByRole('button', { name: 'Lixeira' }).click();
+  await expect(lixeira.getByText('Nada na lixeira.')).toBeVisible();
+  expect(erros).toEqual([]);
+});
+
 test('arrastar vários commits até a tarefa, e abrir o diff pela tarefa', async ({ page }) => {
   const erros = await abrir(page);
   await abrirCommits(page);
@@ -435,7 +536,9 @@ test('revisão: da visão geral ao último commit, com comentário guardado', as
   await expect(page.getByText('1 de 3 commits revisados')).toBeVisible();
   await page.getByRole('button', { name: 'Criar tarefa' }).click();
   await expect(page.getByLabel('Descrição')).toHaveValue('Falta teste');
-  await page.getByRole('button', { name: 'Cancelar' }).click();
+  // Nada foi mudado: fecha sem perguntar.
+  await page.getByRole('button', { name: 'Fechar a janela' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await linhaCommit(page, 'Corrige o login').getByRole('button', { name: 'A revisar' }).click();
   await expect(page.getByText('2 de 3 commits revisados')).toBeVisible();
   expect(erros).toEqual([]);
@@ -621,6 +724,65 @@ test('sessões: abre ao lado da lista, o terminal segue o projeto, fixa e muda d
   await expect(painel).toHaveCount(0);
   expect(await chamadas(page, 'fechar_terminal')).toHaveLength(1);
   expect(erros).toEqual([]);
+});
+
+test('lateral: ícone do projeto e ordem pelo botão direito', async ({ page }) => {
+  const erros = await abrir(page);
+  const lateral = page.getByRole('navigation', { name: 'Principal' });
+  await lateral.getByRole('button', { name: /Todos os projetos/ }).click();
+  const todos = lateral.getByRole('group', { name: 'Todos os projetos' });
+  const pasta = await todos.getByRole('button', { name: 'beta' }).locator('svg').innerHTML();
+  await todos.getByRole('button', { name: 'beta' }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Trocar o ícone…' }).click();
+  await page.getByRole('button', { name: 'Foguete' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await todos.getByRole('button', { name: 'beta' }).locator('svg').innerHTML()).not.toBe(pasta);
+
+  const nomes = () => todos.getByRole('button', { name: /^(alfa|beta)$/ }).allTextContents();
+  expect(await nomes()).toEqual(['alfa', 'beta']);
+  await todos.getByRole('button', { name: 'beta' }).click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: 'Mover para baixo' })).toBeDisabled();
+  await page.getByRole('menuitem', { name: 'Mover para cima' }).click();
+  await expect.poll(nomes).toEqual(['beta', 'alfa']);
+
+  // Seções e itens do menu também.
+  await lateral.getByText('Grupos', { exact: true }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Mover para cima' }).click();
+  await expect.poll(async () => {
+    const y = async (l: Locator) => (await l.boundingBox())!.y;
+    return (await y(lateral.getByText('Grupos', { exact: true }))) < (await y(lateral.getByText('Abertos agora')));
+  }).toBe(true);
+  await lateral.getByRole('button', { name: 'Tarefas', exact: true }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Mover para cima' }).click();
+  await expect(lateral.locator(':scope > button').first()).toHaveAttribute('title', 'Tarefas');
+  expect(erros).toEqual([]);
+});
+
+test('o selo da IA tem sempre a mesma largura; as abas do terminal não têm barra por cima', async ({ page }) => {
+  await abrir(page);
+  await page.evaluate(() => {
+    const { estado } = (window as any).__simulado;
+    estado.painel.sessoes.push({ ...estado.painel.sessoes[0], chave: 'outra', projeto: 'beta' }, { ...estado.painel.sessoes[1], chave: 'mais uma', projeto: 'beta' });
+    window.dispatchEvent(new Event('focus'));
+  });
+  const selos = page.locator('.tabela .selo-ia');
+  await expect(selos).toHaveCount(2);
+  const larguras = await selos.evaluateAll((l) => l.map((x) => Math.round(x.getBoundingClientRect().width)));
+  expect(larguras[0]).toBe(larguras[1]);
+  expect(larguras[0]).toBeLessThan(60);
+
+  await page.getByRole('navigation', { name: 'Principal' }).getByRole('group', { name: 'Abertos agora' }).getByRole('button', { name: 'alfa' }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Abrir terminal' }).click();
+  const abas = page.locator('.abas-terminal');
+  await expect(abas).toBeVisible();
+  expect(await abas.evaluate((e: HTMLElement) => e.offsetHeight - e.clientHeight)).toBe(0);
+  expect(await abas.evaluate((e) => getComputedStyle(e).scrollbarWidth)).toBe('none');
+  // Com muitas abas, a que acabou de abrir fica à vista e o clique funciona.
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Novo terminal neste projeto' }).click();
+  await expect(abas.getByRole('tab')).toHaveCount(6);
+  await expect(abas.getByRole('tab', { selected: true })).toBeInViewport({ ratio: 0.9 });
+  await abas.getByRole('tab').first().click();
+  await expect(abas.getByRole('tab').first()).toHaveAttribute('aria-selected', 'true');
 });
 
 test('lateral: filtro, grupos pelo menu e arrastando, favoritos e recentes', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode } from 'react';
 import {
   Button, Dropdown, Field, Input, MessageBar, MessageBarActions, MessageBarBody, Option, Tab, TabList, Textarea,
 } from '@fluentui/react-components';
@@ -36,12 +36,20 @@ interface Props {
   sumiu: boolean;
   aoSalvar: (item: Item) => void;
   aoExcluir: () => void;
+  /** Como um item novo já começa preenchido. */
+  inicial?: Partial<Edicao>;
+  /** Mais botões ao lado de Salvar. */
+  acoes?: ReactNode;
+  /** Troca o jeito de ir a um commit (sem `hash`, à lista). */
+  aoVerCommit?: (hash?: string) => void;
 }
 
-export function Editor({ repo, tipo, item, sumiu, aoSalvar, aoExcluir }: Props) {
+export function Editor({ repo, tipo, item, sumiu, aoSalvar, aoExcluir, inicial, acoes, aoVerCommit }: Props) {
   const { tentar, avisar, perguntar, marcarSujo, atualizar, ir } = useApp();
   const [base, setBase] = useState<Item | null>(item);
-  const [rascunho, setRascunho] = useState<Edicao>(() => paraEdicao(item));
+  const [rascunho, setRascunho] = useState<Edicao>(() => ({ ...paraEdicao(item), ...(item ? undefined : inicial) }));
+  const vazia = useRef(rascunho).current;
+  const verCommit = aoVerCommit ?? ((commit?: string) => void ir({ tela: 'projeto', id: repo.id, aba: 'commits', commit }));
   const [conflito, setConflito] = useState<Item | null>(null);
   const [modo, setModo] = useState<'editar' | 'ver'>(item?.corpo.trim() ? 'ver' : 'editar');
   const [soltando, setSoltando] = useState(false);
@@ -49,7 +57,7 @@ export function Editor({ repo, tipo, item, sumiu, aoSalvar, aoExcluir }: Props) 
   const area = useRef<HTMLTextAreaElement>(null);
   const arquivos = useRef<HTMLInputElement>(null);
 
-  const sujo = JSON.stringify(rascunho) !== JSON.stringify(paraEdicao(base));
+  const sujo = JSON.stringify(rascunho) !== JSON.stringify(base ? paraEdicao(base) : vazia);
   const invalido = !!base?.aviso;
 
   useEffect(() => marcarSujo(sujo), [sujo, marcarSujo]);
@@ -261,7 +269,7 @@ export function Editor({ repo, tipo, item, sumiu, aoSalvar, aoExcluir }: Props) 
         <div className="commits-da-tarefa" role="group" aria-label="Commits desta tarefa">
           <span className="rotulo-campo">Commits</span>
           {base.commits.map((c) => (
-            <button key={c.hash} className="commit-ligado" title="Ver as mudanças deste commit" onClick={() => ir({ tela: 'projeto', id: repo.id, aba: 'commits', commit: c.hash })}>
+            <button key={c.hash} className="commit-ligado" title="Ver as mudanças deste commit" onClick={() => verCommit(c.hash)}>
               <BranchCompare16Regular />
               <code className="hash">{c.hash.slice(0, 7)}</code>
               <span className="corta">{c.titulo || 'Ver commit'}</span>
@@ -269,7 +277,7 @@ export function Editor({ repo, tipo, item, sumiu, aoSalvar, aoExcluir }: Props) 
           ))}
           {base.commits.length === 0 && (
             <span className="fraco">
-              Nenhum ainda. <button className="ligacao-texto" onClick={() => ir({ tela: 'projeto', id: repo.id, aba: 'commits' })}>Abra os commits</button> e arraste esta tarefa até o que a resolveu.
+              Nenhum ainda. <button className="ligacao-texto" onClick={() => verCommit()}>Abra os commits</button> e arraste esta tarefa até o que a resolveu.
             </span>
           )}
         </div>
@@ -279,6 +287,7 @@ export function Editor({ repo, tipo, item, sumiu, aoSalvar, aoExcluir }: Props) 
         <Button appearance="primary" icon={<Save20Regular />} disabled={invalido || ocupado || !rascunho.titulo.trim() || (!!base && !sujo)} onClick={() => void salvar()}>
           {base ? 'Salvar' : 'Criar'}
         </Button>
+        {acoes}
         {base && (
           <>
             <Button icon={<Bot20Regular />} disabled={sujo} title={sujo ? 'Salve antes de copiar' : 'Copia um pedido pronto para a sua IA'}

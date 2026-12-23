@@ -97,6 +97,16 @@ pub struct Item {
     pub aviso: Option<String>,
 }
 
+/// Um item que está na lixeira do sistema.
+#[derive(Debug, Clone, Serialize)]
+pub struct Excluido {
+    /// Identifica o item na lixeira, sem expor o caminho.
+    pub chave: String,
+    /// Segundos desde 1970.
+    pub quando: i64,
+    pub item: Item,
+}
+
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Edicao {

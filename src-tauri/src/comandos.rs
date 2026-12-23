@@ -4,7 +4,7 @@ use std::sync::Arc;
 use buturegit_nucleo::config::Config;
 use buturegit_nucleo::github::GitHub;
 use buturegit_nucleo::historico::{Detalhe, DiffArquivo, Historico};
-use buturegit_nucleo::modelos::{Edicao, Item, Panorama, Tipo};
+use buturegit_nucleo::modelos::{Edicao, Excluido, Item, Panorama, Tipo};
 use buturegit_nucleo::remoto::PlanoPush;
 use buturegit_nucleo::servico::{Ligacao, Perdido, Revisoes, Servico, Tudo};
 use buturegit_nucleo::{Erro, Resultado};
@@ -100,6 +100,16 @@ pub async fn salvar_item(
 #[tauri::command]
 pub async fn excluir_item(estado: State<'_, Estado>, projeto: String, tipo: Tipo, arquivo: String) -> Resposta<()> {
     em_segundo_plano(estado, move |s| s.excluir(&projeto, tipo, &arquivo)).await
+}
+
+#[tauri::command]
+pub async fn lixeira(estado: State<'_, Estado>, projeto: String, tipo: Tipo) -> Resposta<Vec<Excluido>> {
+    em_segundo_plano(estado, move |s| s.lixeira(&projeto, tipo)).await
+}
+
+#[tauri::command]
+pub async fn recuperar_item(estado: State<'_, Estado>, projeto: String, tipo: Tipo, chave: String) -> Resposta<Item> {
+    em_segundo_plano(estado, move |s| s.recuperar(&projeto, tipo, &chave)).await
 }
 
 #[tauri::command]

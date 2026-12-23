@@ -111,20 +111,20 @@ export function VisaoGeral() {
       <div className="cabecalho">
         <h1>Visão geral</h1>
         {(carregando || buscando) && <Spinner size="tiny" aria-label="Atualizando" />}
-        <Button icon={<ArrowDownload20Regular />} disabled={buscando} title="Baixa as novidades dos remotos, sem mexer nos seus arquivos" onClick={() => void fetchTodos()}>
+        <Button appearance="subtle" icon={<ArrowDownload20Regular />} disabled={buscando} title="Baixa as novidades dos remotos, sem mexer nos seus arquivos" onClick={() => void fetchTodos()}>
           Fetch em todos
         </Button>
-        <Button icon={<ArrowSync20Regular />} disabled={carregando} onClick={() => void atualizar()}>Atualizar</Button>
+        <Button appearance="subtle" icon={<ArrowSync20Regular />} disabled={carregando} onClick={() => void atualizar()}>Atualizar</Button>
       </div>
 
-      <div className="cartoes">
+      <dl className="totais">
         {totais.map(([nome, valor]) => (
-          <div className="cartao" key={nome}>
-            <span className="nome">{nome}</span>
-            <span className="valor">{numero(valor)}</span>
+          <div key={nome}>
+            <dt>{nome}</dt>
+            <dd>{numero(valor)}</dd>
           </div>
         ))}
-      </div>
+      </dl>
 
       <div className="cartoes" role="group" aria-label="Filtrar por alerta">
         {alertas.map(([chave, nome, Icone]) => {
@@ -176,8 +176,7 @@ export function VisaoGeral() {
                       onClick={(e) => { e.stopPropagation(); void tentar(async () => { await api.marcar(r.id, 'favorito', !r.favorito); await atualizar(); }); }}
                     />
                     <span className="nome-repo">
-                      <span className="corta">{r.nome}</span>
-                      <SelosIA projeto={r.id} />
+                      <span className="nome-e-ia"><span className="corta">{r.nome}</span><SelosIA projeto={r.id} /></span>
                       <span className="fraco corta" title={r.caminho}>{r.caminho}</span>
                     </span>
                   </div>
