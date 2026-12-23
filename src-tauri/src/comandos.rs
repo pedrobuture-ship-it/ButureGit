@@ -375,15 +375,16 @@ pub async fn nova_sessao(
     ferramenta: Ferramenta,
     tarefa: Option<String>,
     worktree: bool,
+    fundo: bool,
     colunas: u16,
     linhas: u16,
     canal: Channel<Mensagem>,
 ) -> Resposta<Info> {
     em_segundo_plano(estado, move |s| {
-        // Só o Claude nasce em segundo plano e pede uma conexão em seguida.
-        let continuar = (ferramenta == Ferramenta::Claude).then(|| projeto.clone());
+        // Em segundo plano o Claude só cria a sessão; o app se conecta em seguida.
+        let continuar = (fundo && ferramenta == Ferramenta::Claude).then(|| projeto.clone());
         let receber = repassar(s.clone(), continuar, canal);
-        s.nova_sessao(&projeto, ferramenta, tarefa.as_deref(), worktree, colunas, linhas, receber)
+        s.nova_sessao(&projeto, ferramenta, tarefa.as_deref(), worktree, fundo, colunas, linhas, receber)
     })
     .await
 }
@@ -402,6 +403,26 @@ pub async fn retomar_sessao(
         s.retomar_sessao(&projeto, ferramenta, colunas, linhas, receber)
     })
     .await
+}
+
+#[tauri::command]
+pub async fn abrir_shell(
+    estado: State<'_, Estado>,
+    projeto: String,
+    colunas: u16,
+    linhas: u16,
+    canal: Channel<Mensagem>,
+) -> Resposta<Info> {
+    em_segundo_plano(estado, move |s| {
+        let receber = repassar(s.clone(), None, canal);
+        s.abrir_shell(&projeto, colunas, linhas, receber)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn terminais_ocupados(estado: State<'_, Estado>) -> Resposta<Vec<u32>> {
+    em_segundo_plano(estado, |s| Ok(s.terminais_ocupados())).await
 }
 
 // Estes três não bloqueiam e rodam em ordem, para as teclas não se embaralharem.

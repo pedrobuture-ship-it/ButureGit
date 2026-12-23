@@ -33,7 +33,13 @@ pub fn programas_padrao() -> Programas {
         codex: "codex".into(),
         gemini: "gemini".into(),
         opencode: "opencode".into(),
+        shell: String::new(),
     }
+}
+
+/// O shell de login da pessoa, o mesmo que o terminal do sistema abre.
+pub fn shell_padrao() -> String {
+    std::env::var("SHELL").ok().filter(|s| Path::new(s).is_file()).unwrap_or_else(|| "/bin/sh".into())
 }
 
 pub fn abrir_url(url: &str) -> Resultado<()> {

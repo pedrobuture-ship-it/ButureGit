@@ -17,6 +17,8 @@ pub struct Programas {
     pub codex: String,
     pub gemini: String,
     pub opencode: String,
+    /// Shell do terminal embutido. Vazio usa o do sistema.
+    pub shell: String,
 }
 
 impl Default for Programas {

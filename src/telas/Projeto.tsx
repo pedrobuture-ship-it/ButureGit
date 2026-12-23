@@ -144,6 +144,7 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
           </>
         )}
         <Button size="small" icon={<Bot20Regular />} onClick={() => void tentar(() => api.copiarParaIa(repo.id), 'Pedido copiado')}>Copiar para IA</Button>
+        <Button size="small" icon={<WindowConsole20Regular />} onClick={() => void central.abrirShell(repo.id, repo.nome)}>Terminal no app</Button>
         <Button size="small" appearance="primary" onClick={() => central.setNova({ projeto: repo.id })}>Nova sessão</Button>
       </div>
 

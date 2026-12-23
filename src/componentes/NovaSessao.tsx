@@ -24,6 +24,7 @@ function Formulario({ inicial }: { inicial: { projeto?: string; tarefa?: string 
   const [tarefa, setTarefa] = useState(inicial.tarefa ?? '');
   const [tarefas, setTarefas] = useState<Item[]>([]);
   const [worktree, setWorktree] = useState<boolean | null>(null);
+  const [fundo, setFundo] = useState(false);
   const ferramenta = escolhida || instaladas[0]?.ferramenta;
 
   useEffect(() => {
@@ -68,18 +69,23 @@ function Formulario({ inicial }: { inicial: { projeto?: string; tarefa?: string 
               </MessageBar>
             )}
             {ferramenta === 'claude' && (
-              <Checkbox checked={separar} onChange={(_, d) => setWorktree(!!d.checked)} label="Trabalhar em um worktree separado" />
+              <>
+                <Checkbox checked={separar} onChange={(_, d) => setWorktree(!!d.checked)} label="Trabalhar em um worktree separado" />
+                <Field hint="Gasta um pouco mais do seu plano. Desmarcado, custa o mesmo que no terminal do sistema.">
+                  <Checkbox checked={fundo} onChange={(_, d) => setFundo(!!d.checked)} label="Continuar em segundo plano se eu fechar o app" />
+                </Field>
+              </>
             )}
           </DialogContent>
           <DialogActions>
             <Button
               appearance="primary" disabled={!repo || !ferramenta}
-              onClick={() => { fechar(); void central.comecar(projeto, repo!.nome, ferramenta!, tarefa || null, separar); }}
+              onClick={() => { fechar(); void central.comecar(projeto, repo!.nome, ferramenta!, tarefa || null, separar, ferramenta === 'claude' && fundo); }}
             >
               Começar
             </Button>
-            <Button disabled={!repo || !ferramenta} onClick={() => { fechar(); void central.retomar(projeto, repo!.nome, ferramenta!); }}>
-              Retomar a última conversa
+            <Button style={{ whiteSpace: 'nowrap' }} disabled={!repo || !ferramenta} onClick={() => { fechar(); void central.retomar(projeto, repo!.nome, ferramenta!); }}>
+              Retomar a última
             </Button>
             <Button appearance="subtle" onClick={fechar}>Cancelar</Button>
           </DialogActions>

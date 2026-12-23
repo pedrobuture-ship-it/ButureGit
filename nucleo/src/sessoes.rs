@@ -1,5 +1,6 @@
 //! Quais IAs estão abertas, em que projeto, e que comando abre cada uma.
 //! Só lê pasta, situação e nome: nunca o conteúdo das conversas.
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
@@ -108,6 +109,23 @@ pub struct Painel {
     pub apps: Vec<String>,
     pub ferramentas: Vec<Instalada>,
     pub aviso: Option<String>,
+    /// Pai de cada processo, para achar o terminal em que uma sessão roda.
+    #[serde(skip)]
+    pub pais: HashMap<u32, u32>,
+}
+
+/// `pid` é `ancestral` ou descende dele.
+pub fn descende(pid: u32, ancestral: u32, pais: &HashMap<u32, u32>) -> bool {
+    let mut atual = Some(pid);
+    // O limite evita girar para sempre se um pid for reaproveitado no meio da leitura.
+    for _ in 0..64 {
+        match atual {
+            Some(p) if p == ancestral => return true,
+            Some(p) => atual = pais.get(&p).copied(),
+            None => return false,
+        }
+    }
+    false
 }
 
 #[derive(Debug, Clone, Default)]
@@ -161,7 +179,7 @@ pub fn do_claude(json: &str) -> Resultado<Vec<Sessao>> {
                 conectavel: id_anexo.is_some(),
                 instrucao: id_anexo
                     .is_none()
-                    .then(|| "Para abrir aqui, digite /bg nessa sessão: ela vai para segundo plano sem perder nada.".to_string()),
+                    .then(|| "Aberta em outro terminal. Para continuar aqui, saia dela com /exit e use Nova sessão > Retomar a última. Ou digite /bg nela, que gasta um pouco mais.".to_string()),
                 id_anexo,
                 pid,
                 terminal: None,
@@ -323,17 +341,20 @@ pub fn detectar(programas: &Programas, repos: &[(String, String)]) -> Painel {
         mortas += usize::from(!s.viva);
         s.viva || mortas <= 10
     });
-    Painel { sessoes, apps: apps(&lista), ferramentas, aviso }
+    let pais = lista.iter().filter_map(|p| Some((p.pid, p.pai?))).collect();
+    Painel { sessoes, apps: apps(&lista), ferramentas, aviso, pais }
 }
 
 /// Argumentos para começar uma conversa nova, com um pedido opcional.
-pub fn args_nova(f: Ferramenta, pedido: Option<&str>, worktree: bool) -> Vec<String> {
+/// `fundo` só existe no Claude: a sessão sobrevive ao app, mas gasta um pouco mais.
+pub fn args_nova(f: Ferramenta, pedido: Option<&str>, worktree: bool, fundo: bool) -> Vec<String> {
     let mut args: Vec<String> = Vec::new();
     let mut juntar = |a: &[&str]| args.extend(a.iter().map(|s| s.to_string()));
     match f {
-        // Nasce em segundo plano (continua se o app fechar); depois o app se conecta.
         Ferramenta::Claude => {
-            juntar(&["--bg"]);
+            if fundo {
+                juntar(&["--bg"]);
+            }
             juntar(&pedido.into_iter().collect::<Vec<_>>());
             if worktree {
                 juntar(&["--worktree"]);

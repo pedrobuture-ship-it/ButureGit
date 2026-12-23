@@ -283,3 +283,6 @@ html:not(:has(.escuro)) .area-terminal { background: #fafafa; }
   .commits-corpo { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 210px; }
   .pagina.cheia { min-height: 940px; }
 }
+@container conteudo (max-width: 480px) {
+  .pagina > .fui-TabList { flex-wrap: wrap; }
+}

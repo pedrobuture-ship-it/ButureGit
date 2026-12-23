@@ -49,6 +49,8 @@ pub struct Info {
     pub pid: Option<u32>,
     /// Fechar o app encerra o que está aqui (uma conexão a segundo plano, não).
     pub encerra_ao_fechar: bool,
+    /// Terminal comum, com o shell da pessoa.
+    pub shell: bool,
 }
 
 pub enum Evento {
@@ -92,6 +94,17 @@ fn trancar<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 fn tamanho(colunas: u16, linhas: u16) -> PtySize {
     PtySize { cols: colunas.clamp(2, 1000), rows: linhas.clamp(2, 1000), pixel_width: 0, pixel_height: 0 }
+}
+
+/// Quem está recebendo as teclas. Vê até programas de outro usuário (`sudo`).
+#[cfg(unix)]
+fn em_primeiro_plano(master: &(dyn MasterPty + Send)) -> Option<u32> {
+    master.process_group_leader().and_then(|p| u32::try_from(p).ok())
+}
+
+#[cfg(not(unix))]
+fn em_primeiro_plano(_: &(dyn MasterPty + Send)) -> Option<u32> {
+    None
 }
 
 impl Terminais {
@@ -183,6 +196,20 @@ impl Terminais {
         if let Some(mut t) = trancar(&self.mapa).remove(&id) {
             let _ = t.matar.kill();
         }
+    }
+
+    /// Terminais em que algo se perde ao fechar. Um shell parado no prompt não conta.
+    pub fn ocupados(&self, pais: &HashMap<u32, u32>) -> Vec<u32> {
+        trancar(&self.mapa)
+            .values()
+            .filter(|t| t.info.encerra_ao_fechar)
+            .filter(|t| {
+                !t.info.shell
+                    || em_primeiro_plano(t.master.as_ref()).is_some_and(|p| Some(p) != t.info.pid)
+                    || pais.values().any(|pai| Some(*pai) == t.info.pid)
+            })
+            .map(|t| t.info.id)
+            .collect()
     }
 
     pub fn lista(&self) -> Vec<Info> {

@@ -94,7 +94,7 @@ export interface Config {
   gitNome: string;
   gitEmail: string;
   avisarSessoes: boolean;
-  programas: { editor: string; terminal: string; arquivos: string; lazygit: string; claude: string; agy: string; codex: string; gemini: string; opencode: string };
+  programas: { editor: string; terminal: string; arquivos: string; lazygit: string; claude: string; agy: string; codex: string; gemini: string; opencode: string; shell: string };
 }
 
 export interface Tudo {
@@ -269,5 +269,6 @@ export interface InfoTerminal {
   projeto: string | null;
   titulo: string;
   encerraAoFechar: boolean;
+  shell: boolean;
 }
 export type Mensagem = { tipo: 'dados'; base64: string } | { tipo: 'saiu'; codigo: number; continuar: string | null };

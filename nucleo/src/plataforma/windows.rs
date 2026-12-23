@@ -44,7 +44,13 @@ pub fn programas_padrao() -> Programas {
         codex: "codex".into(),
         gemini: "gemini".into(),
         opencode: "opencode".into(),
+        shell: String::new(),
     }
+}
+
+pub fn shell_padrao() -> String {
+    // O PowerShell novo, se houver; senão o que vem com o Windows.
+    if super::achar_programa("pwsh").is_some() { "pwsh".into() } else { "powershell".into() }
 }
 
 pub fn abrir_url(url: &str) -> Resultado<()> {

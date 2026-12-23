@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@fluentui/react-components';
 import {
-  Add20Regular, ArrowMaximize20Regular, ArrowMinimize20Regular, Dismiss16Regular, Dismiss20Regular,
+  Add20Regular, ArrowMaximize20Regular, ArrowMinimize20Regular, Dismiss16Regular, Dismiss20Regular, WindowConsole20Regular,
 } from '@fluentui/react-icons';
 import { useCentral } from '../central';
 import { useApp } from '../contexto';
@@ -46,16 +46,23 @@ export function PainelSessoes() {
     <section className="painel-sessoes" aria-label="Sessões abertas">
       <div className="barra-sessoes">
         <div role="tablist" aria-label="Terminais" className="abas-terminal">
-          {suas.map((t) => (
-            <div key={t.ref} className={t === atual ? 'aba ativa' : 'aba'}>
-              <button role="tab" aria-selected={t === atual} onClick={() => central.escolherTela(espaco.projeto, t.ref)}>
-                {t.titulo}{t.saiu ? ' (encerrada)' : ''}
-              </button>
-              <button aria-label={`Fechar ${t.titulo}`} title="Fechar" onClick={() => void central.fecharTerminal(t)}><Dismiss16Regular /></button>
-            </div>
-          ))}
+          {suas.map((t) => {
+            // A aba mostra a conversa que está rodando nela, se houver.
+            const sessao = t.saiu ? undefined : central.painel.sessoes.find((s) => s.viva && s.terminal !== null && s.terminal === t.id);
+            const nome = sessao?.nome ?? t.titulo;
+            return (
+              <div key={t.ref} className={t === atual ? 'aba ativa' : 'aba'}>
+                <button role="tab" aria-selected={t === atual} title={t.titulo} onClick={() => central.escolherTela(espaco.projeto, t.ref)}>
+                  {sessao?.situacao === 'esperando' && <span className="ponto" title="Esperando você" />}
+                  {nome}{t.saiu ? ' (encerrada)' : ''}
+                </button>
+                <button aria-label={`Fechar ${nome}`} title="Fechar" onClick={() => void central.fecharTerminal(t)}><Dismiss16Regular /></button>
+              </div>
+            );
+          })}
         </div>
         <span style={{ flex: 1 }} />
+        {repo && <Button size="small" appearance="subtle" icon={<WindowConsole20Regular />} aria-label="Novo terminal neste projeto" title="Novo terminal" onClick={() => void central.abrirShell(repo.id, repo.nome)} />}
         {repo && <Button size="small" appearance="subtle" icon={<Add20Regular />} aria-label="Nova sessão neste projeto" title="Nova sessão" onClick={() => central.setNova({ projeto: repo.id })} />}
         <Button
           size="small" appearance="subtle" icon={cheio ? <ArrowMinimize20Regular /> : <ArrowMaximize20Regular />}

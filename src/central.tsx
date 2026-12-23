@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { api } from './api';
 import type { Contexto } from './contexto';
-import { assinar, criarTela, escreverSemEnviar, fecharTela, telas, versaoAtual, type Ligar, type Tela } from './terminais';
+import { assinar, criarTela, escreverSemEnviar, fecharTela, ocupadas, telas, versaoAtual, type Ligar, type Tela } from './terminais';
 import type { Ferramenta, Painel, Rota, Sessao } from './tipos';
 
 export interface Espaco {
@@ -142,11 +142,11 @@ export function useCriarCentral({ rota, ir, contexto }: {
   }, [abrirTela, avisar, mostrar]);
 
   const comecar = useCallback(
-    async (projeto: string, nomeProjeto: string, ferramenta: Ferramenta, tarefa: string | null, worktree: boolean) => {
+    async (projeto: string, nomeProjeto: string, ferramenta: Ferramenta, tarefa: string | null, worktree: boolean, fundo: boolean) => {
       const nome = painel.ferramentas.find((f) => f.ferramenta === ferramenta)?.nome ?? ferramenta;
       let entregue = !tarefa;
       await abrirTela({ titulo: `${nome} · ${nomeProjeto}`, projeto, chave: null }, async (c, l, canal) => {
-        const info = await api.novaSessao(projeto, ferramenta, tarefa, worktree, c, l, canal);
+        const info = await api.novaSessao(projeto, ferramenta, tarefa, worktree, fundo, c, l, canal);
         if (!entregue) {
           entregue = true;
           await tentar(async () => {
@@ -159,6 +159,13 @@ export function useCriarCentral({ rota, ir, contexto }: {
       void atualizarPainel();
     },
     [painel.ferramentas, abrirTela, tentar, atualizar, atualizarPainel],
+  );
+
+  const abrirShell = useCallback(
+    async (projeto: string, nomeProjeto: string) => {
+      await abrirTela({ titulo: `Terminal · ${nomeProjeto}`, projeto, chave: null }, (c, l, canal) => api.abrirShell(projeto, c, l, canal));
+    },
+    [abrirTela],
   );
 
   const retomar = useCallback(
@@ -175,8 +182,11 @@ export function useCriarCentral({ rota, ir, contexto }: {
     async (t: Tela, projeto: string, arquivo: string) => {
       if (t.saiu) return avisar('Essa sessão já foi encerrada.', 'info');
       await tentar(async () => {
+        const sessao = (await api.painelSessoes()).sessoes.find((s) => s.viva && s.terminal === t.id);
+        // Direto no shell, o texto do pedido viraria um comando.
+        if (t.shell && !sessao) return avisar('Abra uma IA neste terminal antes (digite claude, por exemplo).', 'info');
         escreverSemEnviar(t, await api.pedidoParaIa(projeto, arquivo));
-        await api.entregarTarefa(projeto, arquivo, t.chave ?? t.titulo);
+        await api.entregarTarefa(projeto, arquivo, sessao?.chave ?? t.chave ?? t.titulo);
         await atualizar();
         avisar('Pedido escrito na sessão. Confira e aperte Enter para enviar.', 'success');
       });
@@ -190,8 +200,8 @@ export function useCriarCentral({ rota, ir, contexto }: {
   }, []);
 
   const fecharTerminal = useCallback(async (t: Tela) => {
-    if (!t.saiu && t.encerraAoFechar) {
-      const ok = await perguntar({ titulo: 'Encerrar a sessão?', texto: `Fechar "${t.titulo}" encerra o programa. A conversa fica salva na ferramenta.`, confirmar: 'Encerrar' });
+    if ((await ocupadas([t])).length) {
+      const ok = await perguntar({ titulo: 'Encerrar a sessão?', texto: `Fechar "${t.titulo}" encerra o que está rodando nele. Conversas com IA ficam salvas na ferramenta e dá para retomar.`, confirmar: 'Encerrar' });
       if (!ok) return;
     }
     const projeto = t.projeto ?? '';
@@ -203,8 +213,8 @@ export function useCriarCentral({ rota, ir, contexto }: {
 
   const fecharEspaco = useCallback(async (projeto: string) => {
     const suas = telas().filter((t) => (t.projeto ?? '') === projeto);
-    const vivas = suas.filter((t) => !t.saiu && t.encerraAoFechar).length;
-    if (vivas && !(await perguntar({ titulo: 'Fechar o workspace?', texto: `${vivas} sessão(ões) serão encerradas.`, confirmar: 'Fechar' }))) return;
+    const vivas = (await ocupadas(suas)).length;
+    if (vivas && !(await perguntar({ titulo: 'Fechar o workspace?', texto: `${vivas} terminal(is) com algo rodando serão encerrados.`, confirmar: 'Fechar' }))) return;
     suas.forEach((t) => fecharTela(t.ref));
     tirarEspaco(projeto);
   }, [perguntar, tirarEspaco]);
@@ -233,7 +243,7 @@ export function useCriarCentral({ rota, ir, contexto }: {
 
   return {
     painel, atualizarPainel, espacos, ativo, cheio, setCheio, proporcao, setProporcao, nova, setNova, arrasto, arrastoRef, setArrasto,
-    conectar, comecar, retomar, entregar, fecharTerminal, fecharEspaco, selecionar, escolherTela, mostrar,
+    conectar, comecar, abrirShell, retomar, entregar, fecharTerminal, fecharEspaco, selecionar, escolherTela, mostrar,
   };
 }
 

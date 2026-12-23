@@ -67,8 +67,11 @@ export const api = {
   painelSessoes: () => invoke<Painel>('painel_sessoes'),
   abrirSessao: (chave: string, colunas: number, linhas: number, canal: Channel<Mensagem>) =>
     invoke<InfoTerminal>('abrir_sessao', { chave, colunas, linhas, canal }),
-  novaSessao: (projeto: string, ferramenta: Ferramenta, tarefa: string | null, worktree: boolean, colunas: number, linhas: number, canal: Channel<Mensagem>) =>
-    invoke<InfoTerminal>('nova_sessao', { projeto, ferramenta, tarefa, worktree, colunas, linhas, canal }),
+  novaSessao: (projeto: string, ferramenta: Ferramenta, tarefa: string | null, worktree: boolean, fundo: boolean, colunas: number, linhas: number, canal: Channel<Mensagem>) =>
+    invoke<InfoTerminal>('nova_sessao', { projeto, ferramenta, tarefa, worktree, fundo, colunas, linhas, canal }),
+  abrirShell: (projeto: string, colunas: number, linhas: number, canal: Channel<Mensagem>) =>
+    invoke<InfoTerminal>('abrir_shell', { projeto, colunas, linhas, canal }),
+  terminaisOcupados: () => invoke<number[]>('terminais_ocupados'),
   retomarSessao: (projeto: string, ferramenta: Ferramenta, colunas: number, linhas: number, canal: Channel<Mensagem>) =>
     invoke<InfoTerminal>('retomar_sessao', { projeto, ferramenta, colunas, linhas, canal }),
   escreverTerminal: (id: number, dados: string) => invoke<void>('escrever_terminal', { id, dados }),

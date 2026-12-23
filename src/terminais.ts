@@ -16,7 +16,8 @@ export interface Tela {
   chave: string | null;
   projeto: string | null;
   titulo: string;
-  encerraAoFechar: boolean;
+  /** Terminal comum, com o shell da pessoa. */
+  shell: boolean;
   saiu: boolean;
   xterm: Terminal;
   ajuste: FitAddon;
@@ -105,7 +106,7 @@ function conectar(t: Tela, ligar: Ligar) {
     (info) => {
       t.id = info.id;
       t.chave = info.chave ?? t.chave;
-      t.encerraAoFechar = info.encerraAoFechar;
+      t.shell = info.shell;
       // O tamanho pode ter mudado enquanto abria.
       void api.redimensionarTerminal(info.id, t.xterm.cols, t.xterm.rows);
       mudou();
@@ -130,7 +131,7 @@ export function criarTela(dados: { titulo: string; projeto: string | null; chave
   xterm.loadAddon(ajuste);
   const caixa = document.createElement('div');
   caixa.className = 'terminal-caixa';
-  const t: Tela = { ref: proximo++, id: null, ...dados, encerraAoFechar: false, saiu: false, xterm, ajuste, caixa, aberto: false };
+  const t: Tela = { ref: proximo++, id: null, ...dados, shell: false, saiu: false, xterm, ajuste, caixa, aberto: false };
   xterm.onData((d) => {
     if (t.id !== null && !t.saiu) void api.escreverTerminal(t.id, d).catch(() => {});
   });
@@ -159,4 +160,13 @@ export function escreverSemEnviar(t: Tela, texto: string) {
   const pronto = t.xterm.modes.bracketedPasteMode ? texto.trimEnd() : texto.replace(/\s*[\r\n]+\s*/g, ' ').trim();
   t.xterm.paste(pronto);
   t.xterm.focus();
+}
+
+/** Das telas dadas, as que perderiam algo se fossem fechadas agora. */
+export async function ocupadas(quais: Tela[]): Promise<Tela[]> {
+  const vivas = quais.filter((t) => !t.saiu && t.id !== null);
+  if (vivas.length === 0) return [];
+  // Sem resposta, melhor perguntar à toa do que encerrar sem avisar.
+  const ids = await api.terminaisOcupados().catch(() => vivas.map((t) => t.id!));
+  return vivas.filter((t) => ids.includes(t.id!));
 }

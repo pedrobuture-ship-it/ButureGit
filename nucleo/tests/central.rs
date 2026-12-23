@@ -87,11 +87,13 @@ fn cena() -> Cena {
         &format!(
             r#"printf '%s\n' "$*" >> '{registro}'
 case "$1" in
-  agents) cat <<FIM
+  agents) [ -f '{registro}.json' ] && cat '{registro}.json' && exit; cat <<FIM
 [{{"id":"abc12345","cwd":"{repo}","kind":"background","sessionId":"s-fundo","name":"minha tarefa","state":"blocked","waitingFor":"uma permissão"}},
  {{"pid":1,"cwd":"{repo}","kind":"interactive","sessionId":"s-tela","status":"busy"}}]
 FIM
   ;;
+  '') echo "conversa comum"; read x ;;
+  Leia*) echo "conversa com pedido"; read x ;;
   --bg) echo 'backgrounded · feed0001' ;;
   attach) echo "conectado em $2 na pasta $(pwd)"; read x; echo "recebi:$x" ;;
 esac
@@ -106,6 +108,7 @@ esac
         pasta_dados: tmp.path().join("dados").to_string_lossy().into_owned(),
         ..Default::default()
     };
+    config.programas.shell = "/bin/sh".into();
     config.programas.claude = claude.to_string_lossy().into_owned();
     servico.salvar_config(config).unwrap();
     let id = servico.panorama().unwrap().repos[0].id.clone();
@@ -156,7 +159,7 @@ fn nova_sessao_com_tarefa_cria_em_segundo_plano_e_conecta() {
 
     let (tx, rx) = channel();
     c.servico
-        .nova_sessao(&c.id, Ferramenta::Claude, Some(&tarefa), true, 80, 24, move |e| drop(tx.send(e)))
+        .nova_sessao(&c.id, Ferramenta::Claude, Some(&tarefa), true, true, 80, 24, move |e| drop(tx.send(e)))
         .unwrap();
     let (saida, codigo) = ate_o_fim(&rx);
     assert_eq!(codigo, 0);
@@ -181,4 +184,59 @@ fn retomar_recusa_quando_ja_ha_sessao_viva() {
     let c = cena();
     let erro = c.servico.retomar_sessao(&c.id, Ferramenta::Claude, 80, 24, |_| {}).unwrap_err();
     assert!(erro.to_string().contains("aberta neste projeto"), "{erro}");
+}
+
+#[test]
+fn nova_sessao_comum_nao_usa_segundo_plano() {
+    let c = cena();
+    let edicao = Edicao { titulo: "Ajustar".into(), prioridade: "alta".into(), status: "a-fazer".into(), ..Default::default() };
+    let tarefa = c.servico.criar(&c.id, Tipo::Tarefa, &edicao).unwrap().arquivo;
+    for (tarefa, esperado) in [(None, "conversa comum"), (Some(tarefa.as_str()), "conversa com pedido")] {
+        let (tx, rx) = channel();
+        let t = c.servico.nova_sessao(&c.id, Ferramenta::Claude, tarefa, false, false, 80, 24, move |e| drop(tx.send(e))).unwrap();
+        ate_ver(&rx, esperado);
+        assert!(t.encerra_ao_fechar && c.servico.terminais_ocupados().contains(&t.id));
+        c.servico.fechar_terminal(t.id);
+        ate_o_fim(&rx);
+    }
+    assert!(!chamadas(&c).contains("--bg"));
+}
+
+#[test]
+fn shell_reconhece_a_sessao_que_roda_nele_e_encerra_junto() {
+    let c = cena();
+    let (tx, rx) = channel();
+    let t = c.servico.abrir_shell(&c.id, 80, 24, move |e| drop(tx.send(e))).unwrap();
+    c.servico.escrever_terminal(t.id, b"pwd\n").unwrap();
+    ate_ver(&rx, &c.repo.display().to_string());
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(t.shell && c.servico.terminais_ocupados().is_empty(), "parado no prompt, fecha sem perguntar");
+
+    // Uma sessão comum, filha do shell.
+    let pid_txt = c.tmp.path().join("pid");
+    c.servico.escrever_terminal(t.id, format!("sh -c 'echo $$ > {}; sleep 60; true'\n", pid_txt.display()).as_bytes()).unwrap();
+    let mut pid = String::new();
+    for _ in 0..100 {
+        pid = std::fs::read_to_string(&pid_txt).unwrap_or_default().trim().to_string();
+        if !pid.is_empty() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let lista = format!(r#"[{{"pid":{pid},"cwd":"{}","kind":"interactive","sessionId":"s-shell","status":"idle"}}]"#, c.repo.display());
+    std::fs::write(c.tmp.path().join("chamadas.txt.json"), lista).unwrap();
+    let painel = c.servico.painel_sessoes();
+    let s = painel.sessoes.iter().find(|s| s.chave == "claude:s-shell").unwrap();
+    assert_eq!((s.terminal, s.instrucao.as_deref()), (Some(t.id), None));
+    assert_eq!(c.servico.terminais_ocupados(), vec![t.id]);
+
+    c.servico.fechar_terminal(t.id);
+    let vivo = || Command::new("kill").args(["-0", &pid]).stderr(std::process::Stdio::null()).status().unwrap().success();
+    for _ in 0..100 {
+        if !vivo() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    panic!("a sessão continuou viva depois de fechar o terminal");
 }

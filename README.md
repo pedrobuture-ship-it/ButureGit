@@ -63,12 +63,14 @@ A tela **Sessões** mostra o que está aberto em cada projeto e quem está esper
 
 | Ferramenta | O que aparece | Abrir dentro do app |
 |---|---|---|
-| Claude Code | nome e situação (trabalhando, esperando você, terminou…) | sessões em segundo plano |
-| Antigravity CLI, Codex, Gemini CLI, OpenCode | "aberta" | só as que o app criar ou retomar |
+| Claude Code | nome e situação (trabalhando, esperando você, terminou…) | as abertas no app e as em segundo plano |
+| Antigravity CLI, Codex, Gemini CLI, OpenCode | "aberta" | só as abertas no app |
 | Claude Desktop, Zed, Antigravity (apps) | o nome do app aberto, sem o projeto | não |
 
-- Uma sessão do Claude aberta em outro terminal entra no app depois que você digita `/bg` nela. O app não consegue
-  puxar a janela de outro programa para dentro dele.
+- **Terminal no app** abre o seu shell na pasta do projeto, como o terminal do sistema. Digite `claude` (ou outra
+  ferramenta) e o app reconhece a conversa. Custa o mesmo que fora do app: é o mesmo programa.
+- Uma sessão aberta em outro terminal não pode ser puxada para dentro do app. Saia dela com `/exit` e use
+  **Nova sessão > Retomar a última**. No Claude também dá para digitar `/bg` nela, que gasta um pouco mais.
 - Ao abrir uma sessão, a tela se divide: o projeto de um lado, o terminal do outro. Arraste a divisória, amplie
   qualquer lado e troque de workspace pelas abas ou com `Ctrl+Tab`.
 - **Nova sessão** abre a ferramenta no projeto, já com uma tarefa se você quiser. Para o Claude, dá para usar um
@@ -76,8 +78,9 @@ A tela **Sessões** mostra o que está aberto em cada projeto e quem está esper
 - Arraste uma tarefa até o terminal (ou **Enviar para a sessão**): o pedido aparece escrito e só vai quando você
   apertar Enter. Ao **começar** uma sessão com uma tarefa, o pedido vai direto.
 - Copiar e colar no terminal: `Ctrl+Shift+C` e `Ctrl+Shift+V`.
-- Fechar o app não encerra as sessões do Claude em segundo plano. As outras abertas pelo app são encerradas, e ele
-  pergunta antes.
+- Fechar o app encerra o que está rodando nos terminais dele, e ele pergunta antes. As conversas ficam salvas. Para o
+  Claude continuar trabalhando com o app fechado, marque **Continuar em segundo plano** ao criar a sessão: isso
+  acrescenta contexto e resumos, então gasta mais (pouco em conversas longas, mais nas curtas).
 - Codex, Gemini CLI e OpenCode seguem a documentação deles, mas ainda não foram testados com as ferramentas reais.
 
 ## Segurança

@@ -100,6 +100,8 @@ fn main() {
             comandos::painel_sessoes,
             comandos::abrir_sessao,
             comandos::nova_sessao,
+            comandos::abrir_shell,
+            comandos::terminais_ocupados,
             comandos::retomar_sessao,
             comandos::escrever_terminal,
             comandos::redimensionar_terminal,

@@ -17,7 +17,7 @@ import { Busca } from './telas/Busca';
 import { Configuracoes } from './telas/Configuracoes';
 import { Projeto } from './telas/Projeto';
 import { Sessoes } from './telas/Sessoes';
-import { telas, temaDosTerminais } from './terminais';
+import { ocupadas, telas, temaDosTerminais } from './terminais';
 import { Tarefas } from './telas/Tarefas';
 import { VisaoGeral } from './telas/VisaoGeral';
 import type { Config, Panorama, Rota } from './tipos';
@@ -134,8 +134,8 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
     const fechando = getCurrentWindow().onCloseRequested(async (e) => {
       if (!(await descartar())) return e.preventDefault();
       // Sessões em segundo plano continuam; as outras morrem com o app.
-      const vivas = telas().filter((t) => !t.saiu && t.encerraAoFechar).length;
-      if (vivas && !(await perguntar({ titulo: 'Fechar o ButureGit?', texto: `${vivas} sessão(ões) de IA abertas aqui serão encerradas.`, confirmar: 'Fechar' }))) {
+      const vivas = (await ocupadas(telas())).length;
+      if (vivas && !(await perguntar({ titulo: 'Fechar o ButureGit?', texto: `${vivas} terminal(is) com algo rodando serão encerrados. Conversas com IA ficam salvas e dá para retomar.`, confirmar: 'Fechar' }))) {
         e.preventDefault();
       }
     });

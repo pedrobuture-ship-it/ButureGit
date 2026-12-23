@@ -22,7 +22,8 @@ App desktop (Tauri 2 + Rust + React 19 + Fluent UI 9). Planos aprovados em `PLAN
 - Ao mudar `nucleo/src/leia_me_ia.md` depois de uma versão instalada, guarde a anterior e acrescente-a em
   `LEIA_ME_ANTIGOS` (`servico.rs`), para o arquivo das pessoas ser atualizado.
 - Sessões de IA: só o Rust monta os comandos, de uma lista fixa (`sessoes.rs`), sem opções que pulem permissões. O app
-  não lê nem guarda conversas, não encerra sessões que não abriu e não abre a mesma conversa duas vezes. Testes usam
+  não lê nem guarda conversas, não encerra sessões que não abriu e não abre a mesma conversa duas vezes. O padrão é o programa comum, sem gasto extra; segundo plano (`--bg`) só se a
+  pessoa marcar. No terminal comum o app nunca aperta Enter, e só escreve pedidos se houver uma IA rodando nele. Testes usam
   ferramentas falsas; com o `claude` real, só com o ok da pessoa.
 - Arrastar e soltar: decidir pelo `ref`, não pelo estado do React, que chega um desenho atrasado.
 - Testar só com repositórios temporários. Nunca rodar pull ou push nos repos reais em testes.

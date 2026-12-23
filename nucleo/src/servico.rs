@@ -434,7 +434,7 @@ impl Servico {
                 .iter()
                 .find(|t| {
                     t.chave.as_ref().is_some_and(|c| *c == s.chave || Some(c) == criada.as_ref())
-                        || (t.pid.is_some() && t.pid == s.pid)
+                        || t.pid.zip(s.pid).is_some_and(|(t, s)| sessoes::descende(s, t, &painel.pais))
                 })
                 .map(|t| t.id);
             if s.terminal.is_some() {
@@ -487,9 +487,38 @@ impl Servico {
         self.terminais.abrir(&comando, info, colunas, linhas, receber)
     }
 
+    /// Terminal comum na pasta do projeto, com o shell da pessoa.
+    pub fn abrir_shell(
+        &self,
+        projeto: &str,
+        colunas: u16,
+        linhas: u16,
+        receber: impl Fn(Evento) + Send + 'static,
+    ) -> Resultado<terminal::Info> {
+        let repo = self.repo(projeto)?;
+        let escolhido = self.config().programas.shell.trim().to_string();
+        let programa = if escolhido.is_empty() { plataforma::shell_padrao() } else { escolhido };
+        let caminho = plataforma::achar_programa(&programa).ok_or_else(|| msg(format!("O shell \"{programa}\" não foi encontrado.")))?;
+        let comando = Comando { programa: caminho.to_string_lossy().into_owned(), args: vec![], pasta: PathBuf::from(&repo.caminho) };
+        let info = terminal::Info {
+            projeto: Some(projeto.to_string()),
+            titulo: format!("Terminal · {}", repo.nome),
+            encerra_ao_fechar: true,
+            shell: true,
+            ..Default::default()
+        };
+        self.terminais.abrir(&comando, info, colunas, linhas, receber)
+    }
+
+    /// Terminais em que fechar encerraria alguma coisa.
+    pub fn terminais_ocupados(&self) -> Vec<u32> {
+        let pais = sessoes::processos().iter().filter_map(|p| Some((p.pid, p.pai?))).collect();
+        self.terminais.ocupados(&pais)
+    }
+
     /// Começa uma conversa nova no projeto, opcionalmente já com uma tarefa.
-    /// O Claude nasce em segundo plano: quando `Saiu` trouxer o identificador
-    /// (`sessoes::id_criado`), conecte com `abrir_sessao("claude-id:…")`.
+    /// Com `fundo`, o Claude nasce em segundo plano: quando `Saiu` trouxer o
+    /// identificador (`sessoes::id_criado`), conecte com `abrir_sessao("claude-id:…")`.
     #[allow(clippy::too_many_arguments)]
     pub fn nova_sessao(
         &self,
@@ -497,20 +526,20 @@ impl Servico {
         ferramenta: Ferramenta,
         tarefa: Option<&str>,
         worktree: bool,
+        fundo: bool,
         colunas: u16,
         linhas: u16,
         receber: impl Fn(Evento) + Send + 'static,
     ) -> Resultado<terminal::Info> {
         let repo = self.repo(projeto)?;
         let pedido = tarefa.map(|arquivo| self.pedido_para_ia(projeto, Some((Tipo::Tarefa, arquivo)))).transpose()?;
-        let args = sessoes::args_nova(ferramenta, pedido.as_deref(), worktree);
+        let args = sessoes::args_nova(ferramenta, pedido.as_deref(), worktree, fundo);
         let pasta = PathBuf::from(&repo.caminho);
         let comando = self.comando_da(ferramenta, args, pasta)?;
-        let claude = ferramenta == Ferramenta::Claude;
         let info = terminal::Info {
             projeto: Some(projeto.to_string()),
             titulo: format!("{} · {}", ferramenta.nome(), repo.nome),
-            encerra_ao_fechar: !claude,
+            encerra_ao_fechar: !(fundo && ferramenta == Ferramenta::Claude),
             ..Default::default()
         };
         self.terminais.abrir(&comando, info, colunas, linhas, receber)

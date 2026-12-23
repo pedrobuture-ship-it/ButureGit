@@ -63,9 +63,11 @@ async function abrir(page: Page) {
       apps: ['Zed'], aviso: null,
       ferramentas: [{ ferramenta: 'claude', nome: 'Claude Code', instalada: true }],
     };
-    const ligarTerminal = (a: any, chave: string | null, encerraAoFechar: boolean) => {
+    let ocupados: number[] = [];
+    const ligarTerminal = (a: any, chave: string | null, encerraAoFechar: boolean, shell = false) => {
+      ocupados = encerraAoFechar ? [7] : [];
       setTimeout(() => a.canal.onmessage({ tipo: 'dados', base64: btoa('\x1b[?2004hsessao falsa pronta\r\n') }), 50);
-      return { id: 7, chave, projeto: 'alfa', titulo: 'x', encerraAoFechar };
+      return { id: 7, chave, projeto: 'alfa', titulo: 'x', encerraAoFechar, shell };
     };
     let proximo = 1;
     const comandos: Record<string, (a: any) => unknown> = {
@@ -93,6 +95,8 @@ async function abrir(page: Page) {
       escrever_terminal: () => null,
       redimensionar_terminal: () => null,
       fechar_terminal: () => null,
+      abrir_shell: (a) => ligarTerminal(a, null, false, true),
+      terminais_ocupados: () => ocupados,
       avisar_sistema: () => null,
       pedido_para_ia: () => 'Leia primeiro as instruções\nDepois leia a tarefa',
       entregar_tarefa: (a) => Object.assign(estado.tarefas.find((t) => t.arquivo === a.arquivo)!, { status: 'fazendo', sessao: a.sessao }),
@@ -587,11 +591,31 @@ test('nova sessão: avisa de sessão já aberta e só encerra depois de pergunta
   await dialogo.getByRole('button', { name: 'Começar' }).click();
   await expect(page.getByRole('region', { name: 'Sessões abertas' })).toContainText('sessao falsa pronta');
   const [nova] = (await chamadas(page, 'nova_sessao')) as any[];
-  expect([nova.args.tarefa, nova.args.worktree]).toEqual(['0001-velha.md', true]);
+  expect([nova.args.tarefa, nova.args.worktree, nova.args.fundo]).toEqual(['0001-velha.md', true, false]);
 
   await page.getByRole('button', { name: /^Fechar Claude Code/ }).click();
   await expect(page.getByRole('dialog', { name: 'Encerrar a sessão?' })).toBeVisible();
   await page.getByRole('button', { name: 'Cancelar' }).click();
   expect(await chamadas(page, 'fechar_terminal')).toHaveLength(0);
+  expect(erros).toEqual([]);
+});
+
+test('terminal no app: abre o shell, só recebe tarefa com uma IA rodando e fecha sem perguntar', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('cell', { name: /repos\/alfa/ }).click();
+  await page.getByRole('button', { name: 'Terminal no app' }).click();
+  const painel = page.getByRole('region', { name: 'Sessões abertas' });
+  await expect(painel).toContainText('sessao falsa pronta');
+
+  // Sem IA rodando, o pedido viraria um comando do shell: nada é escrito.
+  await page.getByRole('button', { name: /Velha/ }).click();
+  await page.getByRole('button', { name: 'Enviar para a sessão' }).click();
+  await expect(page.getByText('Abra uma IA neste terminal antes').first()).toBeVisible();
+  expect(await chamadas(page, 'escrever_terminal')).toHaveLength(0);
+  expect(await chamadas(page, 'entregar_tarefa')).toHaveLength(0);
+
+  await painel.getByRole('button', { name: 'Fechar Terminal · alfa' }).click();
+  await expect(painel).toHaveCount(0);
+  expect(await chamadas(page, 'fechar_terminal')).toHaveLength(1);
   expect(erros).toEqual([]);
 });
