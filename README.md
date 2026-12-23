@@ -16,6 +16,13 @@ cd empacotamento && makepkg -si
 
 - Acha os repositórios nas pastas configuradas e mostra commits, alterações, o que falta enviar e o que está parado.
 - Tarefas (prioridade, status, prazo, branch) e notas em Markdown, com imagens (Ctrl+V, arrastar ou escolher).
+- **Commits**: gráfico de branches, diff com cores (unificado ou lado a lado) e filtros por branch, autor, sem push,
+  sem tarefa e não revisados.
+  - Arraste uma tarefa até o commit que a resolveu (ou o commit até a tarefa; Ctrl+clique leva vários): ela é ligada e
+    marcada como feita. O aviso tem **Desfazer** (também Ctrl+Z) e **Ligar sem concluir**.
+  - **Marcar como revisado** (tecla `R` na lista) e **Comentar**. A coluna "A revisar" da Visão geral conta só os commits
+    feitos depois que você passou a usar este recurso.
+  - Depois de um rebase ou amend, o app avisa que o commit ligado sumiu e sugere o novo. Só troca se você pedir.
 - **Copiar para IA**: um pedido pronto apontando para os arquivos.
 - Fetch, pull (só avanço direto) e push (sem `--force`), com confirmação em pull e push.
 - Issues e PRs pelo GitHub CLI (`gh`), quando o remoto é do GitHub.
@@ -30,12 +37,16 @@ cd empacotamento && makepkg -si
 
 Os dados existem só no seu computador (`dados/` está no `.gitignore`).
 
+Os commits de uma tarefa ficam no cabeçalho dela; as revisões, em `<projeto>/revisoes.md`. O formato está no
+`LEIA-ME-IA.md` que o app cria na pasta de dados.
+
 ## Segurança
 
-- A varredura só lê os repositórios. Eles só mudam quando você clica em Fetch, Pull ou Push.
+- A varredura e a aba Commits só leem os repositórios. Eles só mudam quando você clica em Fetch, Pull ou Push.
 - O `core.fsmonitor` dos repositórios é desligado na leitura. Outras configurações de um repositório
   (filtros, por exemplo) ainda podem executar programas, como em qualquer ferramenta Git:
   oculte repositórios em que você não confia.
+- O diff ignora programas externos (`diff.external`, `textconv`) e verificação de assinatura configurados no repositório.
 - "Sem push" compara com o último fetch.
 
 ## Desenvolver
@@ -45,7 +56,12 @@ npm ci
 npx tauri dev             # app com recarga automática
 ./scripts/testar.sh       # testes do núcleo, em pastas temporárias
 npx playwright test       # testes da interface, com dados simulados
+# o mesmo no WebKit, motor do app no Linux (importante para o arrastar)
+PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1 npx playwright test --browser=webkit
 ```
+
+No Arch, o WebKit do Playwright precisa de `libicu*.so.74` e `libxml2.so.2` (do Ubuntu 24.04) copiadas para
+`~/.cache/ms-playwright/webkit-*/minibrowser-wpe/sys/lib/`.
 
 ## Windows
 

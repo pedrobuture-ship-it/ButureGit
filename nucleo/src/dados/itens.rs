@@ -210,6 +210,29 @@ pub fn desligar(dados: &Path, projeto: &str, arquivo: &str, versao_lida: &str, h
     })
 }
 
+/// Troca um commit que sumiu (rebase, amend) pelo que ficou no lugar dele.
+pub fn religar(
+    dados: &Path,
+    projeto: &str,
+    arquivo: &str,
+    versao_lida: &str,
+    antigo: &str,
+    novo: &Vinculo,
+) -> Resultado<(Item, String)> {
+    alterar(dados, projeto, arquivo, versao_lida, |mapa, _| {
+        let mut lista = lista_de(mapa);
+        let e_o = |v: &Value, hash: &str| vinculo(v).is_some_and(|v| v.hash == hash);
+        let i = lista.iter().position(|v| e_o(v, antigo)).ok_or_else(|| msg("Esse commit não está mais ligado à tarefa."))?;
+        if lista.iter().any(|v| vinculo(v).is_some_and(|v| mesmo_commit(&v.hash, &novo.hash))) {
+            lista.remove(i);
+        } else {
+            lista[i] = valor_do_vinculo(novo);
+        }
+        gravar_lista(mapa, lista);
+        Ok(())
+    })
+}
+
 /// Devolve o arquivo ao que era, se ninguém mexeu nele depois.
 pub fn restaurar(dados: &Path, projeto: &str, arquivo: &str, versao_depois: &str, anterior: &str) -> Resultado<Item> {
     let atual = ler(dados, projeto, Tipo::Tarefa, arquivo).map_err(|_| msg("O arquivo não existe mais."))?;

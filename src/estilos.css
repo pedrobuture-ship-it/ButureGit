@@ -221,3 +221,17 @@ pre.saida { white-space: pre-wrap; max-height: 300px; overflow: auto; font-size:
 .escrever-comentario { display: flex; align-items: flex-start; gap: 8px; }
 .escrever-comentario > .fui-Textarea { flex: 1; }
 .linha-progresso { display: flex; justify-content: space-between; gap: 12px; }
+
+/* Diff lado a lado e revisão ampliada */
+.diff-linha.par { height: auto; min-height: 20px; display: grid; grid-template-columns: 1fr 1fr; white-space: pre-wrap; }
+.metade { display: flex; min-width: 0; }
+.metade + .metade { border-left: 1px solid var(--colorNeutralStroke2); }
+.metade code { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.metade.mais { background: var(--diff-mais); }
+.metade.menos { background: var(--diff-menos); }
+.metade.vazia { background: var(--colorNeutralBackground3); }
+.metade .num-linha { width: 40px; }
+.diff-titulo { padding-block: 2px; }
+.tela-cheia > .filtros, .tela-cheia > .progresso, .tela-cheia .commits-lista, .tela-cheia .divisor, .tela-cheia .laterais { display: none; }
+.tela-cheia .commits-corpo { grid-template-columns: minmax(0, 1fr); }
+.tela-cheia .detalhe-corpo { grid-template-columns: minmax(180px, 22%) minmax(0, 1fr); }

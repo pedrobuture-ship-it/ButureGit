@@ -1,6 +1,6 @@
 # ButureGit
 
-App desktop (Tauri 2 + Rust + React 19 + Fluent UI 9). Plano aprovado em `PLANO.md`; uso em `README.md`.
+App desktop (Tauri 2 + Rust + React 19 + Fluent UI 9). Planos aprovados em `PLANO.md` e `PLANO-COMMITS.md`; uso em `README.md`.
 
 ## Decisões da pessoa dona do projeto
 - Não reaproveitar código de outros projetos dela.
@@ -15,6 +15,11 @@ App desktop (Tauri 2 + Rust + React 19 + Fluent UI 9). Plano aprovado em `PLANO.
 ## Regras
 - A interface se refere a projetos por `id`, nunca por caminho.
 - Arquivos de dados: gravação atômica, campos desconhecidos preservados, arquivo inválido nunca sobrescrito.
+- O app nunca grava nos repositórios por conta própria. `historico.rs` só lê, sempre com as opções que impedem o
+  repositório de executar programas (`--no-ext-diff`, `--no-textconv`, `--no-show-signature`).
+- Ao mudar `nucleo/src/leia_me_ia.md` depois de uma versão instalada, guarde a anterior e acrescente-a em
+  `LEIA_ME_ANTIGOS` (`servico.rs`), para o arquivo das pessoas ser atualizado.
+- Arrastar e soltar: decidir pelo `ref`, não pelo estado do React, que chega um desenho atrasado.
 - Testar só com repositórios temporários. Nunca rodar pull ou push nos repos reais em testes.
 - Antes de concluir: `./scripts/testar.sh`, `npx playwright test` e `cargo clippy --all-targets`.
 

@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { Config, Detalhe, DiffArquivo, Edicao, Historico, Ligacao, EntradaGitHub, Item, Panorama, PlanoPush, Revisoes, Tipo, Tudo } from './tipos';
+import type { Config, Detalhe, DiffArquivo, Edicao, Historico, Ligacao, EntradaGitHub, Item, Panorama, Perdido, PlanoPush, Revisoes, Tipo, Tudo } from './tipos';
 
 export interface Falha {
   mensagem: string;
@@ -53,6 +53,9 @@ export const api = {
   /** Sem `comentario`, mantém o que já havia. */
   revisar: (projeto: string, hashes: string[], revisado: boolean, comentario?: string) =>
     invoke<void>('revisar', { projeto, hashes, revisado, comentario: comentario ?? null }),
+  vinculosPerdidos: (projeto: string) => invoke<Perdido[]>('vinculos_perdidos', { projeto }),
+  religarCommit: (projeto: string, arquivo: string, versao: string, antigo: string, novo: string) =>
+    invoke<Ligacao>('religar_commit', { projeto, arquivo, versao, antigo, novo }),
   desfazer: (numero: number) => invoke<Item>('desfazer', { numero }),
   github: (projeto: string) => invoke<{ issues: EntradaGitHub[]; prs: EntradaGitHub[] }>('github', { projeto }),
 };

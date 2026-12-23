@@ -193,3 +193,12 @@ export interface Revisoes {
   desde: number;
   lista: Revisao[];
 }
+
+/** Commit ligado a uma tarefa que saiu do histórico (rebase ou amend). */
+export interface Perdido {
+  arquivo: string;
+  tarefa: string;
+  hash: string;
+  titulo: string;
+  sugestao: string | null;
+}

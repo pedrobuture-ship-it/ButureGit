@@ -6,7 +6,7 @@ use buturegit_nucleo::github::GitHub;
 use buturegit_nucleo::historico::{Detalhe, DiffArquivo, Historico};
 use buturegit_nucleo::modelos::{Edicao, Item, Panorama, Tipo};
 use buturegit_nucleo::remoto::PlanoPush;
-use buturegit_nucleo::servico::{Ligacao, Revisoes, Servico, Tudo};
+use buturegit_nucleo::servico::{Ligacao, Perdido, Revisoes, Servico, Tudo};
 use buturegit_nucleo::{Erro, Resultado};
 use serde::Serialize;
 use tauri::{AppHandle, State};
@@ -263,4 +263,21 @@ pub async fn revisar(
     comentario: Option<String>,
 ) -> Resposta<()> {
     em_segundo_plano(estado, move |s| s.revisar(&projeto, &hashes, revisado, comentario.as_deref())).await
+}
+
+#[tauri::command]
+pub async fn vinculos_perdidos(estado: State<'_, Estado>, projeto: String) -> Resposta<Vec<Perdido>> {
+    em_segundo_plano(estado, move |s| s.vinculos_perdidos(&projeto)).await
+}
+
+#[tauri::command]
+pub async fn religar_commit(
+    estado: State<'_, Estado>,
+    projeto: String,
+    arquivo: String,
+    versao: String,
+    antigo: String,
+    novo: String,
+) -> Resposta<Ligacao> {
+    em_segundo_plano(estado, move |s| s.religar_commit(&projeto, &arquivo, &versao, &antigo, &novo)).await
 }

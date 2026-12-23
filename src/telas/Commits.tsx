@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import {
-  Badge, Button, Dropdown, Link, MessageBar, MessageBarBody, Option, ProgressBar, SearchBox, Spinner, Toast, ToastBody, ToastFooter, ToastTitle, ToggleButton, Tooltip,
+  Badge, Button, Dropdown, Link, MessageBar, MessageBarActions, MessageBarBody, Option, ProgressBar, SearchBox, Spinner, Toast, ToastBody, ToastFooter, ToastTitle, ToggleButton, Tooltip,
   useToastController,
 } from '@fluentui/react-components';
 import { CheckmarkCircle16Filled, CheckmarkCircle16Regular, Circle16Regular, Comment16Regular, CloudArrowUp16Regular, Tag16Regular } from '@fluentui/react-icons';
@@ -10,7 +10,7 @@ import { DetalheCommit } from '../componentes/DetalheCommit';
 import { ALTURA_LINHA, Grafo, larguraGrafo } from '../componentes/Grafo';
 import { NovaTarefa, TarefasLaterais } from '../componentes/TarefasLaterais';
 import { useApp } from '../contexto';
-import type { Commit, Edicao, Historico, Item, Ligacao, Referencia, Repo, Revisao, Revisoes } from '../tipos';
+import type { Commit, Edicao, Historico, Item, Ligacao, Perdido, Referencia, Repo, Revisao, Revisoes } from '../tipos';
 import { dataHora, mesmoCommit } from '../util';
 
 const PAGINA = 200;
@@ -59,6 +59,8 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
   const [semTarefa, setSemTarefa] = useState(false);
   const [naoRevisados, setNaoRevisados] = useState(!!revisar);
   const [revisoes, setRevisoes] = useState<Revisoes | null>(null);
+  const [perdidos, setPerdidos] = useState<Perdido[]>([]);
+  const [telaCheia, setTelaCheia] = useState(false);
   const [erroRevisoes, setErroRevisoes] = useState('');
   const [ativo, setAtivo] = useState<string | null>(inicial ?? null);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
@@ -104,6 +106,14 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
     });
   }, [repo.id, tentar]);
   useEffect(() => void carregarTarefas(), [carregarTarefas, revisao]);
+
+  // Depende das tarefas e do histórico: um rebase muda só o segundo.
+  useEffect(() => {
+    let vivo = true;
+    if (!tarefas.some((t) => t.commits.length)) setPerdidos([]);
+    else api.vinculosPerdidos(repo.id).then((p) => vivo && setPerdidos(p), () => {});
+    return () => { vivo = false; };
+  }, [repo.id, tarefas, chave]);
 
   const pedidoRevisoes = useRef(0);
   const carregarRevisoes = useCallback(async () => {
@@ -320,6 +330,17 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
     });
   }
 
+  async function religar(p: Perdido) {
+    const tarefa = tarefas.find((t) => t.arquivo === p.arquivo);
+    if (!tarefa) return;
+    await tentar(async () => {
+      const acao = (v: string) => p.sugestao ? api.religarCommit(repo.id, p.arquivo, v, p.hash, p.sugestao) : api.desligarCommit(repo.id, p.arquivo, v, p.hash);
+      const { item, desfazer: numero } = await comVersaoAtual(tarefa, acao);
+      trocarTarefa(item);
+      avisarLigacao(p.sugestao ? 'Commit religado' : 'Vínculo removido', p.sugestao ? `“${item.titulo}” agora aponta para ${p.sugestao.slice(0, 7)}.` : `“${item.titulo}” não aponta mais para ${p.hash.slice(0, 7)}.`, numero);
+    });
+  }
+
   async function criarTarefa(edicao: Edicao) {
     const hash = criando?.hash;
     const ok = await tentar(async () => {
@@ -348,7 +369,11 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
     setAlvo(null);
   }
 
-  const escolhidos = (hash: string) => (selecionados.has(hash) && selecionados.size > 1 ? lista.filter((c) => selecionados.has(c.hash)).map((c) => c.hash) : [hash]);
+  /** A seleção visível, se este commit faz parte dela; senão, só ele. */
+  const escolhidos = (hash: string) => {
+    const visiveis = lista.filter((c) => selecionados.has(c.hash)).map((c) => c.hash);
+    return visiveis.includes(hash) ? visiveis : [hash];
+  };
 
   function arrastarDivisor(e: PointerEvent) {
     const inicio = e.clientY;
@@ -408,8 +433,9 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
 
   return (
     <div
-      className="commits"
+      className={telaCheia ? 'commits tela-cheia' : 'commits'}
       onKeyDown={(e) => {
+        if (e.key === 'Escape' && telaCheia && !e.defaultPrevented) setTelaCheia(false);
         const digitando = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !digitando && ultimoDesfazer.current !== null) {
           e.preventDefault();
@@ -454,6 +480,19 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
       )}
 
       {erroRevisoes && <MessageBar intent="warning"><MessageBarBody>{erroRevisoes} As revisões não aparecem nem são gravadas até lá.</MessageBarBody></MessageBar>}
+
+      {perdidos.slice(0, 2).map((p) => (
+        <MessageBar key={p.arquivo + p.hash} intent="warning">
+          <MessageBarBody>
+            O commit {p.hash.slice(0, 7)}, ligado a “{p.tarefa}”, saiu do histórico (rebase ou amend).
+            {p.sugestao ? ` O ${p.sugestao.slice(0, 7)} tem o mesmo título e a mesma data.` : ' Não achei outro igual.'}
+          </MessageBarBody>
+          <MessageBarActions>
+            {p.sugestao && <Button size="small" onClick={() => mostrar(p.sugestao!)}>Ver</Button>}
+            <Button size="small" onClick={() => void religar(p)}>{p.sugestao ? 'Religar' : 'Remover vínculo'}</Button>
+          </MessageBarActions>
+        </MessageBar>
+      ))}
 
       <div className="commits-corpo">
         <div className="commits-principal">
@@ -526,6 +565,7 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
                 aoDesligar={(t) => void desligar(t, ativo)}
                 aoRevisar={(v) => void marcarRevisado(escolhidos(ativo), v)}
               aoComentar={(texto) => marcarRevisado([ativo], !!revisaoDe.get(ativo)?.revisado, texto)}
+              telaCheia={telaCheia} aoTelaCheia={() => setTelaCheia(!telaCheia)}
               aoCriarTarefa={(d) => setCriando({ titulo: `Rever: ${d.titulo}`, corpo: revisaoDe.get(d.hash)?.comentario ?? '', hash: d.hash })}
               />
             ) : <div className="vazio">Escolha um commit.</div>}

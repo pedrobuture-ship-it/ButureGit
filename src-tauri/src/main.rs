@@ -81,6 +81,8 @@ fn main() {
             comandos::desfazer,
             comandos::revisoes,
             comandos::revisar,
+            comandos::vinculos_perdidos,
+            comandos::religar_commit,
         ])
         .run(tauri::generate_context!())
         .expect("não foi possível abrir o ButureGit");

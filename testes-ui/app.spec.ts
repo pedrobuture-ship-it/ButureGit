@@ -36,6 +36,7 @@ async function abrir(page: Page) {
       commits: [] as any[],
       antes: [] as any[],
       revisoes: [] as any[],
+      perdidos: [] as any[],
     };
     const agora = Math.floor(Date.now() / 1000);
     const commit = (n: number, titulo: string, pais: number[], coluna: number, extra: object = {}) => ({
@@ -123,6 +124,15 @@ async function abrir(page: Page) {
           const comentario = a.comentario ?? antes?.comentario ?? '';
           if (a.revisado || comentario) estado.revisoes.push({ hash, titulo: '', data: '2026-12-23', revisado: a.revisado, comentario });
         }
+      },
+      vinculos_perdidos: () => estado.perdidos,
+      religar_commit: (a) => {
+        const t = estado.tarefas.find((x) => x.arquivo === a.arquivo)!;
+        estado.antes.push(structuredClone(t));
+        t.commits = t.commits.map((c) => (c.hash === a.antigo ? { ...c, hash: a.novo } : c));
+        t.versao += 'R';
+        estado.perdidos = [];
+        return { item: { ...t }, desfazer: estado.antes.length };
       },
       planejar_push: () => ({ branch: 'main', remoto: 'origin', destino: 'main', commits: 2, criaUpstream: false }),
       push: () => 'enviado',
@@ -367,4 +377,45 @@ test('revisão: da visão geral ao último commit, com comentário guardado', as
   await linhaCommit(page, 'Corrige o login').getByRole('button', { name: 'A revisar' }).click();
   await expect(page.getByText('2 de 3 commits revisados')).toBeVisible();
   expect(erros).toEqual([]);
+});
+
+test('diff lado a lado, ampliar e religar depois de um amend', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.evaluate(() => {
+    const { estado } = (window as any).__simulado;
+    estado.tarefas[0].commits = [{ hash: 'abcdef0'.repeat(5), titulo: 'Ajusta o rodapé', data: null }];
+    estado.perdidos = [{ arquivo: '0001-velha.md', tarefa: 'Velha', hash: 'abcdef0'.repeat(5), titulo: 'Ajusta o rodapé', sugestao: '3'.repeat(40) }];
+  });
+  await abrirCommits(page);
+  await page.getByRole('tab', { name: 'Lado a lado' }).click();
+  await expect(page.locator('.diff-linha.par')).toHaveCount(2);
+  const par = page.locator('.diff-linha.par').nth(1);
+  await expect(par.locator('.metade').first()).toContainText('<velho>');
+  await expect(par.locator('.metade').last()).toContainText('<novo>');
+  await page.getByRole('button', { name: 'Ampliar a revisão' }).click();
+  await expect(page.getByRole('listbox', { name: 'Commits' })).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('listbox', { name: 'Commits' })).toBeVisible();
+
+  await expect(page.getByText('saiu do histórico')).toBeVisible();
+  expect(await chamadas(page, 'religar_commit')).toHaveLength(0);
+  await page.getByRole('button', { name: 'Religar' }).click();
+  await expect(page.getByText('saiu do histórico')).toHaveCount(0);
+  await expect(linhaCommit(page, 'Ajusta o rodapé').locator('.selo-tarefa')).toContainText('Velha');
+  expect(erros).toEqual([]);
+});
+
+test('um filtro não faz os botões agirem sobre commits escondidos', async ({ page }) => {
+  await abrir(page);
+  await abrirCommits(page);
+  await linhaCommit(page, 'Ajusta o rodapé').click();
+  await linhaCommit(page, 'Primeiro commit').click({ modifiers: ['Control'] });
+  await linhaCommit(page, 'Corrige o login').click({ modifiers: ['Control'] });
+  await expect(page.getByRole('button', { name: 'Marcar 3 como revisados' })).toBeVisible();
+  // O commit aberto some da lista, mas os outros dois selecionados continuam nela.
+  await page.getByRole('combobox', { name: 'Autor' }).click();
+  await page.getByRole('option', { name: 'Ana', exact: true }).click();
+  await expect(linhaCommit(page, 'Corrige o login')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Marcar como revisado', exact: true }).last().click();
+  expect((await chamadas(page, 'revisar'))[0].args.hashes).toEqual(['2'.repeat(40)]);
 });

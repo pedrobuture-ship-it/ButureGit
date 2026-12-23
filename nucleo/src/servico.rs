@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use chrono::{Local, SecondsFormat, TimeZone};
+use chrono::{DateTime, Local, SecondsFormat, TimeZone};
 use rayon::prelude::*;
 use serde::Serialize;
 
@@ -53,6 +53,17 @@ struct Desfazer {
 
 fn data_do_commit(segundos: i64) -> Option<String> {
     Local.timestamp_opt(segundos, 0).single().map(|d| d.to_rfc3339_opts(SecondsFormat::Secs, false))
+}
+
+/// Um commit ligado a uma tarefa que não está mais no histórico.
+#[derive(Debug, Serialize)]
+pub struct Perdido {
+    pub arquivo: String,
+    pub tarefa: String,
+    pub hash: String,
+    pub titulo: String,
+    /// Commit atual com o mesmo título e a mesma data do autor.
+    pub sugestao: Option<String>,
 }
 
 /// Situação da revisão de um projeto.
@@ -408,6 +419,42 @@ impl Servico {
     pub fn desligar_commit(&self, projeto: &str, arquivo: &str, versao: &str, hash: &str) -> Resultado<Ligacao> {
         let _trava = trancar(&self.escrita);
         let (item, anterior) = itens::desligar(&self.dados(), projeto, arquivo, versao, hash)?;
+        Ok(self.lembrar(item, anterior))
+    }
+
+    /// Vínculos que um rebase ou amend deixou para trás. Só sugere, nunca troca.
+    pub fn vinculos_perdidos(&self, projeto: &str) -> Resultado<Vec<Perdido>> {
+        let repo = self.caminho_repo(projeto)?;
+        let tarefas = itens::listar(&self.dados(), projeto, Tipo::Tarefa);
+        if tarefas.iter().all(|t| t.commits.is_empty()) {
+            return Ok(vec![]);
+        }
+        let todos = historico::todos(&repo)?;
+        let mut perdidos = Vec::new();
+        for t in tarefas {
+            for v in t.commits.iter().filter(|v| !todos.iter().any(|(h, _, _)| itens::mesmo_commit(h, &v.hash))) {
+                let data = v.data.as_deref().and_then(|d| DateTime::parse_from_rfc3339(d).ok()).map(|d| d.timestamp());
+                let sugestao = todos
+                    .iter()
+                    .find(|(_, quando, titulo)| Some(*quando) == data && *titulo == v.titulo)
+                    .map(|(h, _, _)| h.clone());
+                perdidos.push(Perdido {
+                    arquivo: t.arquivo.clone(),
+                    tarefa: t.titulo.clone(),
+                    hash: v.hash.clone(),
+                    titulo: v.titulo.clone(),
+                    sugestao,
+                });
+            }
+        }
+        Ok(perdidos)
+    }
+
+    pub fn religar_commit(&self, projeto: &str, arquivo: &str, versao: &str, antigo: &str, novo: &str) -> Resultado<Ligacao> {
+        let (hash, data, titulo) = historico::resumo(&self.caminho_repo(projeto)?, novo)?;
+        let novo = Vinculo { hash, titulo, data: data_do_commit(data) };
+        let _trava = trancar(&self.escrita);
+        let (item, anterior) = itens::religar(&self.dados(), projeto, arquivo, versao, antigo, &novo)?;
         Ok(self.lembrar(item, anterior))
     }
 

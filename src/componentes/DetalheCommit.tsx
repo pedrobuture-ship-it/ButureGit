@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
-  Button, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Popover, PopoverSurface, PopoverTrigger, Spinner, Textarea, ToggleButton, Tooltip,
+  Button, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Popover, PopoverSurface, PopoverTrigger, Spinner, Tab, TabList, Textarea, ToggleButton, Tooltip,
 } from '@fluentui/react-components';
 import {
-  CheckmarkCircle16Filled, CheckmarkCircle16Regular, ChevronDown16Regular, Comment16Regular, ChevronUp16Regular, Circle16Regular, Copy16Regular, LinkAdd16Regular, LinkDismiss16Regular, NoteAdd16Regular,
+  ArrowMaximize16Regular, ArrowMinimize16Regular, CheckmarkCircle16Filled, CheckmarkCircle16Regular, ChevronDown16Regular, Comment16Regular, ChevronUp16Regular, Circle16Regular, Copy16Regular, LinkAdd16Regular, LinkDismiss16Regular, NoteAdd16Regular,
 } from '@fluentui/react-icons';
 import { api, mensagemDe } from '../api';
 import { useApp } from '../contexto';
@@ -94,14 +94,18 @@ interface Props {
   aoCriarTarefa: (detalhe: Detalhe) => void;
   aoRevisar: (revisado: boolean) => void;
   aoComentar: (texto: string) => Promise<unknown>;
+  telaCheia: boolean;
+  aoTelaCheia: () => void;
 }
 
-export function DetalheCommit({ projeto, hash, tarefas, ligadas, revisao, quantos, irParaCommit, aoLigar, aoDesligar, aoCriarTarefa, aoRevisar, aoComentar }: Props) {
+export function DetalheCommit({ projeto, hash, tarefas, ligadas, revisao, quantos, irParaCommit, aoLigar, aoDesligar, aoCriarTarefa, aoRevisar, aoComentar, telaCheia, aoTelaCheia }: Props) {
   const { avisar, marcarSujo } = useApp();
   const [detalhe, setDetalhe] = useState<Detalhe | null>(null);
   const [erro, setErro] = useState('');
   const [aberto, setAberto] = useState(0);
   const [mensagem, setMensagem] = useState(false);
+  const [lados, setLados] = useState(() => localStorage.getItem('diff-lados') === '1');
+  useEffect(() => localStorage.setItem('diff-lados', lados ? '1' : '0'), [lados]);
   // Um por commit: trocar de commit no meio de um comentário não perde o texto.
   const [rascunhos, setRascunhos] = useState<Record<string, Rascunho>>({});
   const sujo = Object.values(rascunhos).some(mudou);
@@ -197,8 +201,17 @@ export function DetalheCommit({ projeto, hash, tarefas, ligadas, revisao, quanto
         <div className="detalhe-diff">
           {arquivo ? (
             <>
-              <div className="diff-titulo"><span className="corta">{arquivo.caminho}</span></div>
-              <Diff key={`${detalhe.hash}:${arquivo.caminho}`} projeto={projeto} hash={detalhe.hash} arquivo={arquivo} />
+              <div className="diff-titulo">
+                <span className="corta" title={arquivo.caminho}>{arquivo.caminho}</span>
+                <TabList size="small" selectedValue={lados ? 'lados' : 'unificado'} onTabSelect={(_, d) => setLados(d.value === 'lados')} aria-label="Modo do diff">
+                  <Tab value="unificado">Unificado</Tab>
+                  <Tab value="lados">Lado a lado</Tab>
+                </TabList>
+                <Tooltip content={telaCheia ? 'Voltar (Esc)' : 'Ampliar a revisão'} relationship="label">
+                  <Button size="small" appearance="subtle" icon={telaCheia ? <ArrowMinimize16Regular /> : <ArrowMaximize16Regular />} onClick={aoTelaCheia} />
+                </Tooltip>
+              </div>
+              <Diff key={`${detalhe.hash}:${arquivo.caminho}`} projeto={projeto} hash={detalhe.hash} arquivo={arquivo} lados={lados} />
             </>
           ) : (
             <div className="vazio">{detalhe.pais.length > 1 ? 'Este merge não mudou arquivos em relação ao primeiro pai.' : 'Este commit não tem arquivos.'}</div>

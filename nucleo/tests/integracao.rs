@@ -389,6 +389,8 @@ fn historico_e_diff_batem_com_o_git() {
     g(&r, &["mv", "mover.txt", "movido.txt"]);
     escrever("Ação com espaço.txt", b"um\nDOIS\ntres\n");
     escrever("bin.dat", &[0, 1, 2, 3, 0]);
+    // O Windows não aceita este nome.
+    #[cfg(unix)]
     escrever(":(glob)*", b"nome estranho\n");
     let meio = commitar(&r, "renomeia | altera\n\nCorpo da mensagem.");
     g(&r, &["merge", "-q", "--no-ff", "lado", "-m", "junta o lado"]);
@@ -426,6 +428,7 @@ fn historico_e_diff_batem_com_o_git() {
     assert_eq!(achar("bin.dat").mais, None);
     let acentos = achar("Ação com espaço.txt");
     assert_eq!((acentos.mais, acentos.menos), (Some(1), Some(1)));
+    #[cfg(unix)]
     assert_eq!(achar(":(glob)*").situacao, "A");
 
     let diff = c.servico.diff(&id, &meio, "Ação com espaço.txt", None, false).unwrap();
@@ -435,6 +438,7 @@ fn historico_e_diff_batem_com_o_git() {
         linhas,
         [(' ', Some(1), Some(1), "um"), ('-', Some(2), None, "dois"), ('+', None, Some(2), "DOIS"), (' ', Some(3), Some(3), "tres")]
     );
+    #[cfg(unix)]
     assert_eq!(c.servico.diff(&id, &meio, ":(glob)*", None, false).unwrap().total_linhas, 1);
     assert!(c.servico.diff(&id, &meio, "bin.dat", None, false).unwrap().binario);
     // Merge compara com o primeiro pai; o commit inicial, com o vazio.
@@ -593,4 +597,37 @@ fn revisoes_contam_so_os_novos_e_preservam_o_arquivo() {
     std::fs::write(&arquivo, "---\nrevisoes: [\n---\n").unwrap();
     assert!(c.servico.revisar(&id, &[dois], true, None).is_err());
     assert_eq!(std::fs::read_to_string(&arquivo).unwrap(), "---\nrevisoes: [\n---\n");
+}
+
+#[test]
+fn amend_e_percebido_e_so_religa_quando_pedem() {
+    let c = Cena::nova();
+    let r = repo(&c.projetos().join("am"), 1);
+    std::fs::write(r.join("b"), "1").unwrap();
+    let velho = commitar(&r, "vai mudar");
+    let id = c.achar(&r).id;
+    let t = c.servico.criar(&id, Tipo::Tarefa, &tarefa("Amend")).unwrap();
+    let t = c.servico.ligar_commits(&id, &t.arquivo, &t.versao, std::slice::from_ref(&velho), true).unwrap().item;
+    assert!(c.servico.vinculos_perdidos(&id).unwrap().is_empty());
+
+    std::fs::write(r.join("b"), "2").unwrap();
+    g(&r, &["add", "-A"]);
+    // Outra data de gravação, para o hash mudar mesmo no mesmo segundo.
+    g(&r, &["commit", "-q", "--amend", "--no-edit"]);
+    let novo = g(&r, &["rev-parse", "HEAD"]);
+    assert_ne!(velho, novo);
+    let perdidos = c.servico.vinculos_perdidos(&id).unwrap();
+    assert_eq!((perdidos.len(), perdidos[0].hash.as_str(), perdidos[0].sugestao.as_deref()), (1, velho.as_str(), Some(novo.as_str())));
+    // Nada mudou sozinho.
+    assert_eq!(c.servico.itens(&id, Tipo::Tarefa).unwrap()[0].versao, t.versao);
+
+    let religada = c.servico.religar_commit(&id, &t.arquivo, &t.versao, &velho, &novo).unwrap().item;
+    assert_eq!(religada.commits.iter().map(|v| v.hash.as_str()).collect::<Vec<_>>(), [novo.as_str()]);
+    assert_eq!(religada.status, "feita");
+    assert!(c.servico.vinculos_perdidos(&id).unwrap().is_empty());
+
+    // Mensagem diferente: avisa, mas sem sugestão.
+    g(&r, &["commit", "-q", "--amend", "-m", "outra coisa"]);
+    let perdidos = c.servico.vinculos_perdidos(&id).unwrap();
+    assert_eq!((perdidos.len(), perdidos[0].sugestao.is_none()), (1, true));
 }
