@@ -12,7 +12,7 @@ use crate::config::{self, Config};
 use crate::dados::{self, anexos, itens, projetos};
 use crate::erro::msg;
 use crate::modelos::{Edicao, Item, Panorama, RepoInfo, Tipo};
-use crate::{busca, git, github, plataforma, remoto, Resultado};
+use crate::{busca, git, github, historico, plataforma, remoto, Resultado};
 
 const LEIA_ME: &str = include_str!("leia_me_ia.md");
 
@@ -288,6 +288,26 @@ impl Servico {
         }
         zip.finish().map_err(erro_zip)?;
         Ok(destino.to_string_lossy().into_owned())
+    }
+
+    pub fn historico(&self, projeto: &str, branch: Option<&str>, limite: u32) -> Resultado<historico::Historico> {
+        let repo = self.repo(projeto)?;
+        historico::historico(Path::new(&repo.caminho), branch, limite, repo.remoto.is_some())
+    }
+
+    pub fn commit(&self, projeto: &str, hash: &str) -> Resultado<historico::Detalhe> {
+        historico::detalhe(&self.caminho_repo(projeto)?, hash)
+    }
+
+    pub fn diff(
+        &self,
+        projeto: &str,
+        hash: &str,
+        caminho: &str,
+        antigo: Option<&str>,
+        completo: bool,
+    ) -> Resultado<historico::DiffArquivo> {
+        historico::diff(&self.caminho_repo(projeto)?, hash, caminho, antigo, completo)
     }
 
     pub fn fetch(&self, projeto: &str) -> Resultado<String> {

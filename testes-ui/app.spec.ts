@@ -33,7 +33,19 @@ async function abrir(page: Page) {
         tarefa('0003-solta.md', 'Solta', null),
       ],
       ouvintes: {} as Record<string, number>,
+      commits: [] as any[],
     };
+    const agora = Math.floor(Date.now() / 1000);
+    const commit = (n: number, titulo: string, pais: number[], coluna: number, extra: object = {}) => ({
+      hash: String(n).repeat(40), pais: pais.map((p) => String(p).repeat(40)), autor: n === 2 ? 'Beto' : 'Ana',
+      data: agora - (10 - n) * 3600, registrado: agora - (10 - n) * 3600, titulo, refs: [], semPush: false, coluna, tracos: [], ...extra,
+    });
+    estado.commits = [
+      commit(4, 'Junta a branch do login', [3, 2], 0, { refs: [{ nome: 'main', tipo: 'atual' }], semPush: true }),
+      commit(3, 'Ajusta o rodapé', [1], 0),
+      commit(2, 'Corrige o login', [1], 1),
+      commit(1, 'Primeiro commit', [], 0, { refs: [{ nome: 'v1', tipo: 'tag' }] }),
+    ];
     const callbacks = new Map<number, (x: unknown) => void>();
     let proximo = 1;
     const comandos: Record<string, (a: any) => unknown> = {
@@ -50,6 +62,30 @@ async function abrir(page: Page) {
         Object.assign(atual, a.edicao, { versao: atual.versao + '+' });
         return { ...atual };
       },
+      historico: (a) => {
+        const lista = estado.commits.filter((c) => !a.branch || c.refs.some((r) => r.nome === a.branch)).slice(0, a.limite);
+        return { commits: lista, total: estado.commits.length, colunas: 2 };
+      },
+      commit: (a) => {
+        const c = estado.commits.find((x) => x.hash.startsWith(a.hash))!;
+        return {
+          ...c, mensagem: `${c.titulo}\n\nCorpo de ${c.titulo}`,
+          arquivos: [
+            { caminho: 'src/login.ts', antigo: null, situacao: 'M', mais: 1, menos: 1, submodulo: false },
+            { caminho: 'logo.png', antigo: null, situacao: 'A', mais: null, menos: null, submodulo: false },
+          ],
+        };
+      },
+      diff: (a) => a.caminho === 'logo.png'
+        ? { binario: true, blocos: [], totalLinhas: 0, cortado: false }
+        : {
+            binario: false, totalLinhas: 3, cortado: false,
+            blocos: [{ cabecalho: '@@ -1,2 +1,2 @@', linhas: [
+              { tipo: ' ', antes: 1, depois: 1, texto: 'const a = 1;' },
+              { tipo: '-', antes: 2, depois: null, texto: 'return "<velho>";' },
+              { tipo: '+', antes: null, depois: 2, texto: 'return "<novo>";' },
+            ] }],
+          },
       planejar_push: () => ({ branch: 'main', remoto: 'origin', destino: 'main', commits: 2, criaUpstream: false }),
       push: () => 'enviado',
     };
@@ -159,5 +195,30 @@ test('tarefas agrupadas por prazo, no tema escuro também', async ({ page }) => 
   await page.getByRole('navigation').getByRole('button', { name: 'Tarefas' }).click();
   for (const grupo of ['Atrasadas', 'Hoje', 'Sem prazo']) await expect(page.getByRole('heading', { name: new RegExp(grupo) })).toBeVisible();
   await expect(page.getByRole('heading', { name: /Próximas/ })).toHaveCount(0);
+  expect(erros).toEqual([]);
+});
+
+const abrirCommits = async (page: Page) => {
+  await page.getByRole('cell', { name: /alfa/ }).click();
+  await page.getByRole('tab', { name: /Commits/ }).click();
+  await expect(page.getByRole('option')).toHaveCount(4);
+};
+
+test('commits: detalhe, diff, teclado e filtros', async ({ page }) => {
+  const erros = await abrir(page);
+  await abrirCommits(page);
+  await expect(page.getByRole('heading', { name: 'Junta a branch do login' })).toBeVisible();
+  await expect(page.locator('.diff-linha.mais')).toContainText('return "<novo>";');
+  await expect(page.locator('.diff-linha.menos')).toContainText('return "<velho>";');
+  await page.getByRole('button', { name: /logo\.png/ }).click();
+  await expect(page.getByText('Arquivo binário')).toBeVisible();
+  await page.getByRole('listbox', { name: 'Commits' }).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('heading', { name: 'Ajusta o rodapé' })).toBeVisible();
+  await page.getByPlaceholder('Mensagem, autor ou hash').fill('login');
+  await expect(page.getByRole('option')).toHaveCount(2);
+  await page.getByPlaceholder('Mensagem, autor ou hash').fill('');
+  await page.getByRole('button', { name: 'Sem push' }).click();
+  await expect(page.getByRole('option')).toHaveCount(1);
   expect(erros).toEqual([]);
 });

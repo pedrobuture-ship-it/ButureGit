@@ -94,11 +94,75 @@ export interface EntradaGitHub {
   url: string;
 }
 
-export type Aba = 'resumo' | 'tarefas' | 'notas' | 'branches' | 'github';
+export type Aba = 'resumo' | 'commits' | 'tarefas' | 'notas' | 'branches' | 'github';
 
 export type Rota =
   | { tela: 'geral' }
   | { tela: 'tarefas' }
   | { tela: 'busca' }
   | { tela: 'config' }
-  | { tela: 'projeto'; id: string; aba: Aba; arquivo?: string };
+  | { tela: 'projeto'; id: string; aba: Aba; arquivo?: string; commit?: string };
+
+export interface Referencia {
+  nome: string;
+  tipo: 'atual' | 'branch' | 'remota' | 'tag' | 'head';
+}
+
+export interface Traco {
+  de: number;
+  para: number;
+  parte: 'cima' | 'baixo' | 'toda';
+}
+
+export interface Commit {
+  hash: string;
+  pais: string[];
+  autor: string;
+  data: number;
+  registrado: number;
+  titulo: string;
+  refs: Referencia[];
+  semPush: boolean;
+  coluna: number;
+  tracos: Traco[];
+}
+
+export interface Historico {
+  commits: Commit[];
+  total: number;
+  colunas: number;
+}
+
+export interface Arquivo {
+  caminho: string;
+  antigo: string | null;
+  situacao: string;
+  mais: number | null;
+  menos: number | null;
+  submodulo: boolean;
+}
+
+export interface Detalhe {
+  hash: string;
+  pais: string[];
+  autor: string;
+  data: number;
+  registrado: number;
+  titulo: string;
+  mensagem: string;
+  arquivos: Arquivo[];
+}
+
+export interface LinhaDiff {
+  tipo: ' ' | '+' | '-';
+  antes: number | null;
+  depois: number | null;
+  texto: string;
+}
+
+export interface DiffArquivo {
+  binario: boolean;
+  blocos: { cabecalho: string; linhas: LinhaDiff[] }[];
+  totalLinhas: number;
+  cortado: boolean;
+}

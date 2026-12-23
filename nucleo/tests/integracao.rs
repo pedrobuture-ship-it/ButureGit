@@ -367,3 +367,107 @@ fn github_le_a_saida_do_gh() {
     let r = r.unwrap();
     assert_eq!((r.issues[0].number, r.prs.len()), (7, 1));
 }
+
+fn commitar(dir: &Path, mensagem: &str) -> String {
+    g(dir, &["add", "-A"]);
+    g(dir, &["commit", "-q", "-m", mensagem]);
+    g(dir, &["rev-parse", "HEAD"])
+}
+
+#[test]
+fn historico_e_diff_batem_com_o_git() {
+    let c = Cena::nova();
+    let r = repo(&c.projetos().join("h"), 0);
+    let escrever = |nome: &str, texto: &[u8]| std::fs::write(r.join(nome), texto).unwrap();
+    escrever("Ação com espaço.txt", b"um\ndois\ntres\n");
+    escrever("mover.txt", b"a\nb\nc\nd\ne\nf\n");
+    let inicial = commitar(&r, "inicial: acentos ç");
+    g(&r, &["checkout", "-q", "-b", "lado"]);
+    escrever("lado.txt", b"x\n");
+    let do_lado = commitar(&r, "no lado");
+    g(&r, &["checkout", "-q", "main"]);
+    g(&r, &["mv", "mover.txt", "movido.txt"]);
+    escrever("Ação com espaço.txt", b"um\nDOIS\ntres\n");
+    escrever("bin.dat", &[0, 1, 2, 3, 0]);
+    escrever(":(glob)*", b"nome estranho\n");
+    let meio = commitar(&r, "renomeia | altera\n\nCorpo da mensagem.");
+    g(&r, &["merge", "-q", "--no-ff", "lado", "-m", "junta o lado"]);
+    g(&r, &["tag", "v1"]);
+    let junta = g(&r, &["rev-parse", "HEAD"]);
+    c.achar(&r);
+    let id = c.achar(&r).id;
+
+    let h = c.servico.historico(&id, None, 200).unwrap();
+    assert_eq!(h.total, 4);
+    let esperado = g(&r, &["log", "--topo-order", "--branches", "--tags", "--remotes", "HEAD", "--format=%H"]);
+    assert_eq!(h.commits.iter().map(|c| c.hash.as_str()).collect::<Vec<_>>(), esperado.lines().collect::<Vec<_>>());
+    assert_eq!(h.colunas, 2);
+    assert_eq!(h.commits[0].hash, junta);
+    assert_eq!(h.commits[0].pais.len(), 2);
+    let nomes: Vec<(&str, &str)> = h.commits[0].refs.iter().map(|r| (r.tipo, r.nome.as_str())).collect();
+    assert!(nomes.contains(&("atual", "main")) && nomes.contains(&("tag", "v1")), "{nomes:?}");
+    // O merge abre uma segunda coluna e o commit inicial fecha as duas.
+    assert_eq!(h.commits[0].tracos.iter().filter(|t| t.parte == "baixo").count(), 2);
+    let ultimo = h.commits.last().unwrap();
+    assert_eq!((ultimo.hash.as_str(), ultimo.coluna), (inicial.as_str(), 0));
+    assert!(ultimo.tracos.iter().all(|t| t.parte == "cima"));
+
+    assert_eq!(c.servico.historico(&id, Some("lado"), 200).unwrap().total, 2);
+    assert!(c.servico.historico(&id, Some("--all"), 200).is_err());
+    assert_eq!(c.servico.historico(&id, None, 2).unwrap().commits.len(), 2);
+
+    let d = c.servico.commit(&id, &meio[..8]).unwrap();
+    assert_eq!(d.hash, meio);
+    assert!(d.mensagem.ends_with("Corpo da mensagem."));
+    assert_eq!(d.titulo, "renomeia | altera");
+    let achar = |n: &str| d.arquivos.iter().find(|a| a.caminho == n).unwrap_or_else(|| panic!("{n}"));
+    assert_eq!(achar("movido.txt").situacao, "R");
+    assert_eq!(achar("movido.txt").antigo.as_deref(), Some("mover.txt"));
+    assert_eq!(achar("bin.dat").mais, None);
+    let acentos = achar("Ação com espaço.txt");
+    assert_eq!((acentos.mais, acentos.menos), (Some(1), Some(1)));
+    assert_eq!(achar(":(glob)*").situacao, "A");
+
+    let diff = c.servico.diff(&id, &meio, "Ação com espaço.txt", None, false).unwrap();
+    let linhas: Vec<(char, Option<u32>, Option<u32>, &str)> =
+        diff.blocos[0].linhas.iter().map(|l| (l.tipo, l.antes, l.depois, l.texto.as_str())).collect();
+    assert_eq!(
+        linhas,
+        [(' ', Some(1), Some(1), "um"), ('-', Some(2), None, "dois"), ('+', None, Some(2), "DOIS"), (' ', Some(3), Some(3), "tres")]
+    );
+    assert_eq!(c.servico.diff(&id, &meio, ":(glob)*", None, false).unwrap().total_linhas, 1);
+    assert!(c.servico.diff(&id, &meio, "bin.dat", None, false).unwrap().binario);
+    // Merge compara com o primeiro pai; o commit inicial, com o vazio.
+    let merge = c.servico.commit(&id, &junta).unwrap();
+    assert_eq!(merge.arquivos.iter().map(|a| a.caminho.as_str()).collect::<Vec<_>>(), ["lado.txt"]);
+    assert_eq!(c.servico.commit(&id, &inicial).unwrap().arquivos.len(), 2);
+    assert_eq!(c.servico.commit(&id, &do_lado).unwrap().arquivos.len(), 1);
+    assert!(c.servico.commit(&id, "HEAD").is_err());
+
+    let vazio = repo(&c.projetos().join("nada"), 0);
+    let id = c.achar(&vazio).id;
+    assert_eq!(c.servico.historico(&id, None, 200).unwrap().total, 0);
+}
+
+#[test]
+fn diff_grande_so_vem_quando_pedido_e_nada_externo_roda() {
+    let c = Cena::nova();
+    let r = repo(&c.projetos().join("g"), 0);
+    let marca = c.tmp.path().join("executou");
+    let comando = format!("touch {}", marca.display());
+    g(&r, &["config", "diff.external", &comando]);
+    g(&r, &["config", "diff.evil.textconv", &comando]);
+    g(&r, &["config", "log.showSignature", "true"]);
+    g(&r, &["config", "gpg.program", &comando]);
+    std::fs::write(r.join(".gitattributes"), "* diff=evil\n").unwrap();
+    std::fs::write(r.join("grande.txt"), "linha\n".repeat(1600)).unwrap();
+    let hash = commitar(&r, "grande");
+    let id = c.achar(&r).id;
+    c.servico.historico(&id, None, 10).unwrap();
+    c.servico.commit(&id, &hash).unwrap();
+    let cortado = c.servico.diff(&id, &hash, "grande.txt", None, false).unwrap();
+    assert!(cortado.cortado && cortado.blocos.is_empty() && cortado.total_linhas == 1600);
+    let inteiro = c.servico.diff(&id, &hash, "grande.txt", None, true).unwrap();
+    assert_eq!(inteiro.blocos[0].linhas.len(), 1600);
+    assert!(!marca.exists(), "o repositório conseguiu executar um programa");
+}

@@ -10,6 +10,7 @@ import {
 import { api, mensagemDe } from '../api';
 import { Itens } from '../componentes/Itens';
 import { useApp } from '../contexto';
+import { Commits } from './Commits';
 import type { Aba, EntradaGitHub, Repo } from '../tipos';
 import { haQuanto } from '../util';
 
@@ -46,7 +47,7 @@ function GitHub({ repo }: { repo: Repo }) {
   );
 }
 
-export function Projeto({ id, aba, arquivo }: { id: string; aba: Aba; arquivo?: string }) {
+export function Projeto({ id, aba, arquivo, commit }: { id: string; aba: Aba; arquivo?: string; commit?: string }) {
   const { panorama, ir, tentar, atualizar, perguntar } = useApp();
   const [ocupado, setOcupado] = useState('');
   const [saida, setSaida] = useState<{ titulo: string; texto: string } | null>(null);
@@ -97,7 +98,7 @@ export function Projeto({ id, aba, arquivo }: { id: string; aba: Aba; arquivo?: 
   const github = repo.pagina?.startsWith('https://github.com/');
 
   return (
-    <div className="pagina">
+    <div className={aba === 'commits' ? 'pagina cheia' : 'pagina'}>
       <div className="cabecalho">
         <Button appearance="subtle" icon={<ArrowLeft20Regular />} aria-label="Voltar para a Visão geral" onClick={() => ir({ tela: 'geral' })} />
         <h1>{repo.nome}</h1>
@@ -141,6 +142,7 @@ export function Projeto({ id, aba, arquivo }: { id: string; aba: Aba; arquivo?: 
 
       <TabList selectedValue={aba} onTabSelect={(_, d) => ir({ tela: 'projeto', id, aba: d.value as Aba })}>
         <Tab value="resumo">Resumo</Tab>
+        <Tab value="commits">Commits ({repo.commits.toLocaleString('pt-BR')})</Tab>
         <Tab value="tarefas">Tarefas ({repo.tarefasAbertas})</Tab>
         <Tab value="notas">Notas ({repo.notas})</Tab>
         <Tab value="branches">Branches ({repo.branches.length})</Tab>
@@ -160,6 +162,7 @@ export function Projeto({ id, aba, arquivo }: { id: string; aba: Aba; arquivo?: 
           <dt>Dados do projeto</dt><dd>{`dados/${repo.id}/`}</dd>
         </dl>
       )}
+      {aba === 'commits' && <Commits repo={repo} inicial={commit} />}
       {aba === 'tarefas' && <Itens key="tarefa" repo={repo} tipo="tarefa" abrir={arquivo} />}
       {aba === 'notas' && <Itens key="nota" repo={repo} tipo="nota" abrir={arquivo} />}
       {aba === 'branches' && (

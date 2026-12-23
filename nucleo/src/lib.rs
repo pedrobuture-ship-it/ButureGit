@@ -6,6 +6,7 @@ pub mod dados;
 pub mod erro;
 pub mod git;
 pub mod github;
+pub mod historico;
 pub mod modelos;
 pub mod plataforma;
 pub mod remoto;

@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use buturegit_nucleo::config::Config;
 use buturegit_nucleo::github::GitHub;
+use buturegit_nucleo::historico::{Detalhe, DiffArquivo, Historico};
 use buturegit_nucleo::modelos::{Edicao, Item, Panorama, Tipo};
 use buturegit_nucleo::remoto::PlanoPush;
 use buturegit_nucleo::servico::{Servico, Tudo};
@@ -196,4 +197,26 @@ pub async fn push(estado: State<'_, Estado>, projeto: String, plano: PlanoPush) 
 #[tauri::command]
 pub async fn github(estado: State<'_, Estado>, projeto: String) -> Resposta<GitHub> {
     em_segundo_plano(estado, move |s| s.github(&projeto)).await
+}
+
+#[tauri::command]
+pub async fn historico(estado: State<'_, Estado>, projeto: String, branch: Option<String>, limite: u32) -> Resposta<Historico> {
+    em_segundo_plano(estado, move |s| s.historico(&projeto, branch.as_deref(), limite)).await
+}
+
+#[tauri::command]
+pub async fn commit(estado: State<'_, Estado>, projeto: String, hash: String) -> Resposta<Detalhe> {
+    em_segundo_plano(estado, move |s| s.commit(&projeto, &hash)).await
+}
+
+#[tauri::command]
+pub async fn diff(
+    estado: State<'_, Estado>,
+    projeto: String,
+    hash: String,
+    caminho: String,
+    antigo: Option<String>,
+    completo: bool,
+) -> Resposta<DiffArquivo> {
+    em_segundo_plano(estado, move |s| s.diff(&projeto, &hash, &caminho, antigo.as_deref(), completo)).await
 }

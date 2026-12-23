@@ -73,6 +73,9 @@ fn main() {
             comandos::planejar_push,
             comandos::push,
             comandos::github,
+            comandos::historico,
+            comandos::commit,
+            comandos::diff,
         ])
         .run(tauri::generate_context!())
         .expect("não foi possível abrir o ButureGit");

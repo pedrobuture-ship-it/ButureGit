@@ -32,7 +32,7 @@ export function App() {
   const usarEscuro = config?.tema === 'escuro' || ((config?.tema ?? 'sistema') === 'sistema' && sistemaEscuro);
 
   return (
-    <FluentProvider theme={usarEscuro ? escuro : claro}>
+    <FluentProvider theme={usarEscuro ? escuro : claro} className={usarEscuro ? 'escuro' : undefined}>
       <Conteudo config={config} setConfig={setConfig} />
     </FluentProvider>
   );
@@ -157,7 +157,7 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
               {rota.tela === 'tarefas' && <Tarefas />}
               {rota.tela === 'busca' && <Busca />}
               {rota.tela === 'config' && <Configuracoes />}
-              {rota.tela === 'projeto' && <Projeto key={rota.id} id={rota.id} aba={rota.aba} arquivo={rota.arquivo} />}
+              {rota.tela === 'projeto' && <Projeto key={rota.id} id={rota.id} aba={rota.aba} arquivo={rota.arquivo} commit={rota.commit} />}
             </main>
           </div>
         </ContextoApp.Provider>

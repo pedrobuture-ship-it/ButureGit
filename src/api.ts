@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { Config, Edicao, EntradaGitHub, Item, Panorama, PlanoPush, Tipo, Tudo } from './tipos';
+import type { Config, Detalhe, DiffArquivo, Edicao, Historico, EntradaGitHub, Item, Panorama, PlanoPush, Tipo, Tudo } from './tipos';
 
 export interface Falha {
   mensagem: string;
@@ -41,5 +41,9 @@ export const api = {
   pull: (projeto: string) => invoke<string>('pull', { projeto }),
   planejarPush: (projeto: string) => invoke<PlanoPush>('planejar_push', { projeto }),
   push: (projeto: string, plano: PlanoPush) => invoke<string>('push', { projeto, plano }),
+  historico: (projeto: string, branch: string | null, limite: number) => invoke<Historico>('historico', { projeto, branch, limite }),
+  commit: (projeto: string, hash: string) => invoke<Detalhe>('commit', { projeto, hash }),
+  diff: (projeto: string, hash: string, caminho: string, antigo: string | null, completo: boolean) =>
+    invoke<DiffArquivo>('diff', { projeto, hash, caminho, antigo, completo }),
   github: (projeto: string) => invoke<{ issues: EntradaGitHub[]; prs: EntradaGitHub[] }>('github', { projeto }),
 };
