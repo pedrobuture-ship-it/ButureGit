@@ -23,6 +23,8 @@ cd empacotamento && makepkg -si
   - **Marcar como revisado** (tecla `R` na lista) e **Comentar**. A coluna "A revisar" da Visão geral conta só os commits
     feitos depois que você passou a usar este recurso.
   - Depois de um rebase ou amend, o app avisa que o commit ligado sumiu e sugere o novo. Só troca se você pedir.
+- **ButureGitNotes** (opcional, por projeto): as tarefas e notas passam a morar na pasta `ButureGitNotes/` na raiz do
+  repositório, em uma branch só delas (`buturegit-notes`). Veja abaixo.
 - **Copiar para IA**: um pedido pronto apontando para os arquivos.
 - Fetch, pull (só avanço direto) e push (sem `--force`), com confirmação em pull e push.
 - Issues e PRs pelo GitHub CLI (`gh`), quando o remoto é do GitHub.
@@ -35,14 +37,29 @@ cd empacotamento && makepkg -si
 | Tarefas e notas | `Documentos/ButureGit/dados/` | `Documentos\ButureGit\dados\` |
 | Configurações | `~/.config/buturegit/` | `%APPDATA%\ButureGit\` |
 
-Os dados existem só no seu computador (`dados/` está no `.gitignore`).
+Sem a ButureGitNotes, os dados existem só no seu computador.
 
 Os commits de uma tarefa ficam no cabeçalho dela; as revisões, em `<projeto>/revisoes.md`. O formato está no
 `LEIA-ME-IA.md` que o app cria na pasta de dados.
 
+## ButureGitNotes
+
+No Resumo do projeto, **Criar ButureGitNotes**. Nada é enviado nesse momento.
+
+- A pasta é um *git worktree* ligado à branch `buturegit-notes`, escondida do projeto por `.git/info/exclude`. Sua
+  branch, commits, o que está preparado e o que você está editando não são tocados.
+- Tem um `README.md` para a IA, `tarefas/`, `concluidas/`, `notas/`, `anexos/` e `revisoes.md`.
+- **Enviar notas** mostra o que vai e faz push só dessa branch, sem `--force`. Repositório público (ou que não deu para
+  confirmar como privado) exige liberação, e textos com cara de senha ou token são apontados antes.
+- **Receber notas** junta o que veio de outro PC. Se o mesmo arquivo mudou nos dois, você escolhe qual fica.
+- No GitHub, as notas aparecem ao trocar para a branch `buturegit-notes`.
+- `git clean -ffdx` (com dois `f`) apaga a pasta; o que já foi enviado volta com **Recriar a pasta** e **Receber notas**.
+- **Desativar** traz tudo de volta para a pasta de dados. A branch continua existindo.
+
 ## Segurança
 
-- A varredura e a aba Commits só leem os repositórios. Eles só mudam quando você clica em Fetch, Pull ou Push.
+- A varredura e a aba Commits só leem os repositórios. Eles só mudam quando você clica em Fetch, Pull, Push ou usa a
+  ButureGitNotes, que só mexe na própria pasta e branch.
 - O `core.fsmonitor` dos repositórios é desligado na leitura. Outras configurações de um repositório
   (filtros, por exemplo) ainda podem executar programas, como em qualquer ferramenta Git:
   oculte repositórios em que você não confia.

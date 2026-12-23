@@ -18,7 +18,7 @@ use crate::{busca, cofre, envio, git, github, historico, plataforma, remoto, Res
 
 const LEIA_ME: &str = include_str!("leia_me_ia.md");
 /// Versões anteriores: se o arquivo ainda é igual a uma delas, ninguém o editou.
-const LEIA_ME_ANTIGOS: [&str; 1] = [include_str!("leia_me_ia_v1.md")];
+const LEIA_ME_ANTIGOS: [&str; 2] = [include_str!("leia_me_ia_v1.md"), include_str!("leia_me_ia_v2.md")];
 /// Quantas ligações de commits dá para desfazer.
 const DESFAZER_MAXIMO: usize = 30;
 
