@@ -10,3 +10,4 @@ node_modules/
 /empacotamento/pkg/
 /empacotamento/src/
 *.pkg.tar.zst
+.claude/worktrees/
