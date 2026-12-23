@@ -19,6 +19,8 @@ jobs:
           # A pasta temporária padrão usa nomes curtos (RUNNER~1), que o git expande.
           TMP: ${{ runner.temp }}
           TEMP: ${{ runner.temp }}
+          # A máquina é descartável: pode usar a Lixeira de verdade.
+          BUTUREGIT_TESTAR_LIXEIRA: '1'
       - run: npx tauri build
       - uses: actions/upload-artifact@v7
         with:

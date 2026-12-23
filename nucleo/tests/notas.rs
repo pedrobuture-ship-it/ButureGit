@@ -176,7 +176,9 @@ fn concluida_muda_de_pasta_e_volta() {
     assert!(tarefas.join(&dois).is_file() && !concluidas.join(&dois).exists());
 
     let pedido = c.servico.pedido_para_ia(&c.id, Some((Tipo::Tarefa, &um))).unwrap();
-    assert!(pedido.contains("ButureGitNotes/README.md") && pedido.contains("concluidas"), "{pedido}");
+    // No Windows o caminho vem com `\\`.
+    let barras = pedido.replace('\\', "/");
+    assert!(barras.contains("ButureGitNotes/README.md") && barras.contains("concluidas"), "{pedido}");
 }
 
 #[test]
