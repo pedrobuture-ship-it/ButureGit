@@ -32,6 +32,8 @@ pub struct RepoInfo {
     pub tarefas_abertas: u32,
     pub tarefas_total: u32,
     pub notas: u32,
+    /// Commits novos ainda não marcados como revisados.
+    pub a_revisar: u32,
     pub favorito: bool,
     /// Caminho do repositório principal, quando este é um worktree ligado.
     #[serde(skip)]

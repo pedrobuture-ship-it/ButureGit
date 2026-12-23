@@ -47,7 +47,7 @@ function GitHub({ repo }: { repo: Repo }) {
   );
 }
 
-export function Projeto({ id, aba, arquivo, commit }: { id: string; aba: Aba; arquivo?: string; commit?: string }) {
+export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba: Aba; arquivo?: string; commit?: string; revisar?: boolean }) {
   const { panorama, ir, tentar, atualizar, perguntar } = useApp();
   const [ocupado, setOcupado] = useState('');
   const [saida, setSaida] = useState<{ titulo: string; texto: string } | null>(null);
@@ -162,7 +162,7 @@ export function Projeto({ id, aba, arquivo, commit }: { id: string; aba: Aba; ar
           <dt>Dados do projeto</dt><dd>{`dados/${repo.id}/`}</dd>
         </dl>
       )}
-      {aba === 'commits' && <Commits repo={repo} inicial={commit} />}
+      {aba === 'commits' && <Commits repo={repo} inicial={commit} revisar={revisar} />}
       {aba === 'tarefas' && <Itens key="tarefa" repo={repo} tipo="tarefa" abrir={arquivo} />}
       {aba === 'notas' && <Itens key="nota" repo={repo} tipo="nota" abrir={arquivo} />}
       {aba === 'branches' && (

@@ -6,7 +6,7 @@ use buturegit_nucleo::github::GitHub;
 use buturegit_nucleo::historico::{Detalhe, DiffArquivo, Historico};
 use buturegit_nucleo::modelos::{Edicao, Item, Panorama, Tipo};
 use buturegit_nucleo::remoto::PlanoPush;
-use buturegit_nucleo::servico::{Ligacao, Servico, Tudo};
+use buturegit_nucleo::servico::{Ligacao, Revisoes, Servico, Tudo};
 use buturegit_nucleo::{Erro, Resultado};
 use serde::Serialize;
 use tauri::{AppHandle, State};
@@ -247,4 +247,20 @@ pub async fn desligar_commit(
 #[tauri::command]
 pub async fn desfazer(estado: State<'_, Estado>, numero: u64) -> Resposta<Item> {
     em_segundo_plano(estado, move |s| s.desfazer(numero)).await
+}
+
+#[tauri::command]
+pub async fn revisoes(estado: State<'_, Estado>, projeto: String) -> Resposta<Revisoes> {
+    em_segundo_plano(estado, move |s| s.revisoes(&projeto)).await
+}
+
+#[tauri::command]
+pub async fn revisar(
+    estado: State<'_, Estado>,
+    projeto: String,
+    hashes: Vec<String>,
+    revisado: bool,
+    comentario: Option<String>,
+) -> Resposta<()> {
+    em_segundo_plano(estado, move |s| s.revisar(&projeto, &hashes, revisado, comentario.as_deref())).await
 }

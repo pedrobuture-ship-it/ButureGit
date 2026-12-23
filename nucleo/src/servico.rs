@@ -6,10 +6,11 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use chrono::{Local, SecondsFormat, TimeZone};
+use rayon::prelude::*;
 use serde::Serialize;
 
 use crate::config::{self, Config};
-use crate::dados::{self, anexos, itens, projetos};
+use crate::dados::{self, anexos, itens, projetos, revisoes};
 use crate::erro::msg;
 use crate::modelos::{Edicao, Item, Panorama, RepoInfo, Tipo, Vinculo};
 use crate::{busca, git, github, historico, plataforma, remoto, Resultado};
@@ -52,6 +53,39 @@ struct Desfazer {
 
 fn data_do_commit(segundos: i64) -> Option<String> {
     Local.timestamp_opt(segundos, 0).single().map(|d| d.to_rfc3339_opts(SecondsFormat::Secs, false))
+}
+
+/// Situação da revisão de um projeto.
+#[derive(Debug, Serialize)]
+pub struct Revisoes {
+    /// Commits gravados antes disto não são cobrados.
+    pub desde: i64,
+    pub lista: Vec<revisoes::Revisao>,
+}
+
+fn agora() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
+/// Momento a partir do qual os commits contam como "a revisar": a primeira vez
+/// que o app rodou com este recurso. Assim o histórico antigo não vira pendência.
+fn revisar_desde(dados: &Path) -> Resultado<i64> {
+    let arquivo = dados.join(".revisar-desde");
+    if let Some(n) = std::fs::read_to_string(&arquivo).ok().and_then(|t| t.trim().parse().ok()) {
+        return Ok(n);
+    }
+    let n = agora();
+    dados::gravar_atomico(&arquivo, format!("{n}\n").as_bytes())?;
+    Ok(n)
+}
+
+fn quantos_a_revisar(dados: &Path, repo: &RepoInfo, desde: i64) -> u32 {
+    let novos = historico::desde(Path::new(&repo.caminho), desde).unwrap_or_default();
+    if novos.is_empty() {
+        return 0;
+    }
+    let feitas = revisoes::ler(dados, &repo.id).unwrap_or_default();
+    novos.iter().filter(|h| !feitas.iter().any(|r| r.revisado && itens::mesmo_commit(&r.hash, h))).count() as u32
 }
 
 /// Cria as instruções para IA, ou as atualiza se a pessoa nunca as editou.
@@ -121,6 +155,8 @@ impl Servico {
         let _trava = trancar(&self.escrita);
         let orfaos = projetos::sincronizar(&dados, &mut repos)?;
         atualizar_leia_me(&dados)?;
+        let desde = revisar_desde(&dados)?;
+        repos.par_iter_mut().for_each(|r| r.a_revisar = quantos_a_revisar(&dados, r, desde));
         for r in &mut repos {
             let tarefas = itens::listar(&dados, &r.id, Tipo::Tarefa);
             r.tarefas_total = tarefas.len() as u32;
@@ -129,8 +165,7 @@ impl Servico {
             r.favorito = config.favoritos.contains(&r.caminho);
         }
         *trancar(&self.repos) = repos.clone();
-        let varrido_em = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
-        Ok(Panorama { repos, orfaos, varrido_em })
+        Ok(Panorama { repos, orfaos, varrido_em: agora() })
     }
 
     fn repo(&self, id: &str) -> Resultado<RepoInfo> {
@@ -393,6 +428,34 @@ impl Servico {
         Ligacao { item, desfazer: numero }
     }
 
+    pub fn revisoes(&self, projeto: &str) -> Resultado<Revisoes> {
+        let dados = self.dados();
+        let lista = revisoes::ler(&dados, projeto)?;
+        let _trava = trancar(&self.escrita);
+        Ok(Revisoes { desde: revisar_desde(&dados)?, lista })
+    }
+
+    /// Marca (ou desmarca) commits como revisados. Sem `comentario`, mantém o que havia.
+    pub fn revisar(&self, projeto: &str, hashes: &[String], revisado: bool, comentario: Option<&str>) -> Resultado<()> {
+        let repo = self.caminho_repo(projeto)?;
+        let commits = hashes.iter().map(|h| historico::resumo(&repo, h)).collect::<Resultado<Vec<_>>>()?;
+        let _trava = trancar(&self.escrita);
+        let dados = self.dados();
+        for (hash, _, titulo) in commits {
+            let antes = revisoes::ler(&dados, projeto)?.into_iter().find(|r| itens::mesmo_commit(&r.hash, &hash));
+            let comentario = match comentario {
+                Some(c) => c.to_string(),
+                None => antes.as_ref().map(|r| r.comentario.clone()).unwrap_or_default(),
+            };
+            let data = match &antes {
+                Some(r) if r.revisado && revisado => r.data.clone(),
+                _ => revisado.then(itens::hoje),
+            };
+            revisoes::gravar(&dados, projeto, &revisoes::Revisao { hash, titulo, data, revisado, comentario })?;
+        }
+        Ok(())
+    }
+
     pub fn desfazer(&self, numero: u64) -> Resultado<Item> {
         let _trava = trancar(&self.escrita);
         let mut lista = trancar(&self.desfazer);
@@ -410,7 +473,6 @@ impl Servico {
 
     /// Fetch em todos os repos com remoto. Devolve os que falharam.
     pub fn fetch_todos(&self) -> Vec<String> {
-        use rayon::prelude::*;
         let alvos: Vec<RepoInfo> = trancar(&self.repos).iter().filter(|r| r.remoto.is_some()).cloned().collect();
         alvos
             .par_iter()

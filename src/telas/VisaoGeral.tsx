@@ -13,7 +13,7 @@ import type { Orfao, Repo } from '../tipos';
 import { estaParado, haQuanto, semCommit } from '../util';
 
 type Alerta = 'commit' | 'push' | 'remoto' | 'parado';
-type Coluna = 'nome' | 'commits' | 'ultimoCommit' | 'alteracoes' | 'semPush' | 'tarefasAbertas' | 'notas';
+type Coluna = 'nome' | 'commits' | 'ultimoCommit' | 'alteracoes' | 'semPush' | 'aRevisar' | 'tarefasAbertas' | 'notas';
 
 const numero = (n: number) => n.toLocaleString('pt-BR');
 
@@ -151,6 +151,7 @@ export function VisaoGeral() {
               {cabecalho('ultimoCommit', 'Último commit', 130)}
               {cabecalho('alteracoes', 'Alterações', 100)}
               {cabecalho('semPush', 'Sem push', 100)}
+              {cabecalho('aRevisar', 'A revisar', 90)}
               {cabecalho('tarefasAbertas', 'Tarefas', 80)}
               {cabecalho('notas', 'Notas', 70)}
             </TableRow>
@@ -184,6 +185,16 @@ export function VisaoGeral() {
                 <TableCell>{r.alteracoes ? <Badge color="warning" appearance="tint">{r.alteracoes}</Badge> : '0'}</TableCell>
                 <TableCell>
                   {!r.remoto ? <Badge color="danger" appearance="tint">Sem remoto</Badge> : r.semPush ? <Badge color="warning" appearance="tint">{r.semPush}</Badge> : '0'}
+                </TableCell>
+                <TableCell>
+                  {r.aRevisar ? (
+                    <Button
+                      size="small" title="Ver os commits que você ainda não revisou" aria-label={`Revisar ${r.aRevisar} commit(s) de ${r.nome}`}
+                      onClick={(e) => { e.stopPropagation(); ir({ tela: 'projeto', id: r.id, aba: 'commits', revisar: true }); }}
+                    >
+                      {r.aRevisar}
+                    </Button>
+                  ) : '0'}
                 </TableCell>
                 <TableCell>{r.tarefasAbertas}</TableCell>
                 <TableCell>{r.notas}</TableCell>

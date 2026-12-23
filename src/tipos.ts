@@ -29,6 +29,7 @@ export interface Repo {
   tarefasAbertas: number;
   tarefasTotal: number;
   notas: number;
+  aRevisar: number;
   favorito: boolean;
 }
 
@@ -113,7 +114,7 @@ export type Rota =
   | { tela: 'tarefas' }
   | { tela: 'busca' }
   | { tela: 'config' }
-  | { tela: 'projeto'; id: string; aba: Aba; arquivo?: string; commit?: string };
+  | { tela: 'projeto'; id: string; aba: Aba; arquivo?: string; commit?: string; revisar?: boolean };
 
 export interface Referencia {
   nome: string;
@@ -177,4 +178,18 @@ export interface DiffArquivo {
   blocos: { cabecalho: string; linhas: LinhaDiff[] }[];
   totalLinhas: number;
   cortado: boolean;
+}
+
+export interface Revisao {
+  hash: string;
+  titulo: string;
+  data: string | null;
+  revisado: boolean;
+  comentario: string;
+}
+
+export interface Revisoes {
+  /** Commits gravados antes disto não são cobrados. */
+  desde: number;
+  lista: Revisao[];
 }

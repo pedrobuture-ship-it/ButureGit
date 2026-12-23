@@ -542,3 +542,55 @@ fn leia_me_so_e_atualizado_se_ninguem_editou() {
     c.servico.panorama().unwrap();
     assert_eq!(std::fs::read_to_string(&arquivo).unwrap(), "minhas regras");
 }
+
+#[test]
+fn revisoes_contam_so_os_novos_e_preservam_o_arquivo() {
+    let c = Cena::nova();
+    let r = repo(&c.projetos().join("rev"), 0);
+    std::fs::write(r.join("a"), "0").unwrap();
+    g(&r, &["add", "."]);
+    // Commit antigo: não vira pendência.
+    let antigo = Command::new("git").arg("-C").arg(&r)
+        .args(["-c", "user.name=T", "-c", "user.email=t@exemplo.invalid", "commit", "-q", "-m", "antigo"])
+        .env("GIT_COMMITTER_DATE", "2020-01-01T00:00:00Z").env("GIT_AUTHOR_DATE", "2020-01-01T00:00:00Z").status().unwrap();
+    assert!(antigo.success());
+    std::fs::create_dir_all(c.servico.dados()).unwrap();
+    let hora = chrono::Local::now().timestamp() - 3600;
+    std::fs::write(c.servico.dados().join(".revisar-desde"), hora.to_string()).unwrap();
+    assert_eq!(c.achar(&r).a_revisar, 0);
+    std::fs::write(r.join("a"), "1").unwrap();
+    let um = commitar(&r, "um: com dois pontos");
+    std::fs::write(r.join("a"), "2").unwrap();
+    let dois = commitar(&r, "dois");
+    let id = c.achar(&r).id;
+    assert_eq!(c.achar(&r).a_revisar, 2);
+
+    c.servico.revisar(&id, std::slice::from_ref(&um), true, Some("Falta teste\n\"aspas\" e : pontos")).unwrap();
+    assert_eq!(c.achar(&r).a_revisar, 1);
+    let lidas = c.servico.revisoes(&id).unwrap();
+    assert_eq!(lidas.desde, hora);
+    assert_eq!((lidas.lista[0].hash.as_str(), lidas.lista[0].comentario.as_str()), (um.as_str(), "Falta teste\n\"aspas\" e : pontos"));
+    let arquivo = c.servico.dados().join(&id).join("revisoes.md");
+    assert!(std::fs::read_to_string(&arquivo).unwrap().contains("  > Falta teste"));
+
+    // Desmarcar mantém o comentário; vários de uma vez.
+    c.servico.revisar(&id, std::slice::from_ref(&um), false, None).unwrap();
+    assert_eq!(c.achar(&r).a_revisar, 2);
+    c.servico.revisar(&id, &[um.clone(), dois.clone()], true, None).unwrap();
+    assert_eq!(c.achar(&r).a_revisar, 0);
+    assert!(c.servico.revisoes(&id).unwrap().lista.iter().any(|x| x.comentario.starts_with("Falta teste")));
+    // Sem marca e sem comentário sai da lista.
+    c.servico.revisar(&id, std::slice::from_ref(&dois), false, Some("")).unwrap();
+    assert_eq!(c.servico.revisoes(&id).unwrap().lista.len(), 1);
+
+    // Campo desconhecido e texto escrito à mão ficam; hash curto vale.
+    std::fs::write(&arquivo, format!("---\nextra: 1\nrevisoes:\n- \"{}\"\n---\n\nMeu texto.\n", &dois[..8])).unwrap();
+    assert_eq!(c.achar(&r).a_revisar, 1);
+    c.servico.revisar(&id, &[um], true, None).unwrap();
+    let texto = std::fs::read_to_string(&arquivo).unwrap();
+    assert!(texto.contains("extra: 1") && texto.contains("Meu texto.") && !texto.contains("gerada pelo"), "{texto}");
+    // Arquivo inválido: erro, e nada é sobrescrito.
+    std::fs::write(&arquivo, "---\nrevisoes: [\n---\n").unwrap();
+    assert!(c.servico.revisar(&id, &[dois], true, None).is_err());
+    assert_eq!(std::fs::read_to_string(&arquivo).unwrap(), "---\nrevisoes: [\n---\n");
+}

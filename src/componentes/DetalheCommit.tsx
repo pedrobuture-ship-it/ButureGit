@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import {
-  Button, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Popover, PopoverSurface, PopoverTrigger, Spinner, Tooltip,
+  Button, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Popover, PopoverSurface, PopoverTrigger, Spinner, Textarea, ToggleButton, Tooltip,
 } from '@fluentui/react-components';
 import {
-  CheckmarkCircle16Filled, ChevronDown16Regular, ChevronUp16Regular, Circle16Regular, Copy16Regular, LinkAdd16Regular, LinkDismiss16Regular, NoteAdd16Regular,
+  CheckmarkCircle16Filled, CheckmarkCircle16Regular, ChevronDown16Regular, Comment16Regular, ChevronUp16Regular, Circle16Regular, Copy16Regular, LinkAdd16Regular, LinkDismiss16Regular, NoteAdd16Regular,
 } from '@fluentui/react-icons';
 import { api, mensagemDe } from '../api';
 import { useApp } from '../contexto';
-import type { Arquivo, Detalhe, Item } from '../tipos';
-import { dataHora, ordenarTarefas } from '../util';
+import type { Arquivo, Detalhe, Item, Revisao } from '../tipos';
+import { dataCurta, dataHora, ordenarTarefas } from '../util';
 import { Diff } from './Diff';
 import { Markdown } from './Markdown';
 import { SelosTarefa } from './Selos';
@@ -59,25 +59,54 @@ function TarefaLigada({ projeto, tarefa, aoDesligar }: { projeto: string; tarefa
   );
 }
 
+interface Rascunho {
+  texto: string;
+  inicial: string;
+}
+
+const mudou = (r: Rascunho) => r.texto.trim() !== r.inicial;
+
+function Comentario({ rascunho, aoMudar, aoSalvar, aoFechar }: { rascunho: Rascunho; aoMudar: (texto: string) => void; aoSalvar: () => void; aoFechar: () => void }) {
+  return (
+    <div className="escrever-comentario">
+      <Textarea
+        autoFocus aria-label="Comentário da revisão" placeholder="O que você notou neste commit?" resize="vertical" value={rascunho.texto}
+        onChange={(_, d) => aoMudar(d.value)}
+        onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'Enter')) { e.preventDefault(); if (mudou(rascunho)) aoSalvar(); } }}
+      />
+      <Button size="small" appearance="primary" disabled={!mudou(rascunho)} onClick={aoSalvar}>Salvar comentário</Button>
+      <Button size="small" onClick={aoFechar}>Cancelar</Button>
+    </div>
+  );
+}
+
 interface Props {
   projeto: string;
   hash: string;
   tarefas: Item[];
   ligadas: Item[];
-  /** Quantos commits o botão "Ligar tarefa" vai ligar. */
+  revisao: Revisao | undefined;
+  /** Quantos commits os botões vão afetar. */
   quantos: number;
   irParaCommit: (hash: string) => void;
   aoLigar: (tarefa: Item) => void;
   aoDesligar: (tarefa: Item) => void;
   aoCriarTarefa: (detalhe: Detalhe) => void;
+  aoRevisar: (revisado: boolean) => void;
+  aoComentar: (texto: string) => Promise<unknown>;
 }
 
-export function DetalheCommit({ projeto, hash, tarefas, ligadas, quantos, irParaCommit, aoLigar, aoDesligar, aoCriarTarefa }: Props) {
-  const { avisar } = useApp();
+export function DetalheCommit({ projeto, hash, tarefas, ligadas, revisao, quantos, irParaCommit, aoLigar, aoDesligar, aoCriarTarefa, aoRevisar, aoComentar }: Props) {
+  const { avisar, marcarSujo } = useApp();
   const [detalhe, setDetalhe] = useState<Detalhe | null>(null);
   const [erro, setErro] = useState('');
   const [aberto, setAberto] = useState(0);
   const [mensagem, setMensagem] = useState(false);
+  // Um por commit: trocar de commit no meio de um comentário não perde o texto.
+  const [rascunhos, setRascunhos] = useState<Record<string, Rascunho>>({});
+  const sujo = Object.values(rascunhos).some(mudou);
+  useEffect(() => marcarSujo(sujo), [sujo, marcarSujo]);
+  useEffect(() => () => marcarSujo(false), [marcarSujo]);
 
   useEffect(() => {
     let vivo = true;
@@ -93,6 +122,10 @@ export function DetalheCommit({ projeto, hash, tarefas, ligadas, quantos, irPara
   // Enquanto o próximo não chega, não mostra o anterior com o título trocado.
   if (!detalhe || !detalhe.hash.startsWith(hash)) return <div className="vazio"><Spinner size="tiny" /></div>;
   const arquivo = detalhe.arquivos[aberto];
+  const completo = detalhe.hash;
+  const rascunho = rascunhos[completo];
+  const comentar = () => setRascunhos((r) => ({ ...r, [completo]: { texto: revisao?.comentario ?? '', inicial: revisao?.comentario ?? '' } }));
+  const fecharRascunho = () => setRascunhos(({ [completo]: _, ...resto }) => resto);
   const disponiveis = tarefas.filter((t) => t.status !== 'feita' && !t.aviso && !ligadas.includes(t)).sort(ordenarTarefas);
   const corpo = detalhe.mensagem.slice(detalhe.titulo.length).trim();
 
@@ -102,6 +135,14 @@ export function DetalheCommit({ projeto, hash, tarefas, ligadas, quantos, irPara
         <div className="detalhe-titulo">
           <h2 title={detalhe.titulo}>{detalhe.titulo}</h2>
           <div className="linha-flex acoes-commit">
+            <ToggleButton
+              size="small" checked={!!revisao?.revisado} icon={revisao?.revisado ? <CheckmarkCircle16Filled className="icone-feita" /> : <CheckmarkCircle16Regular />}
+              title={revisao?.revisado && revisao.data ? `Revisado em ${dataCurta(revisao.data)}` : 'Atalho na lista: R'}
+              onClick={() => aoRevisar(!revisao?.revisado)}
+            >
+              {revisao?.revisado ? 'Revisado' : quantos > 1 ? `Marcar ${quantos} como revisados` : 'Marcar como revisado'}
+            </ToggleButton>
+            <Button size="small" icon={<Comment16Regular />} aria-expanded={!!rascunho} disabled={!!rascunho} onClick={comentar}>Comentar</Button>
             <Menu>
               <MenuTrigger disableButtonEnhancement>
                 <Button size="small" icon={<LinkAdd16Regular />}>{quantos > 1 ? `Ligar tarefa a ${quantos} commits…` : 'Ligar tarefa…'}</Button>
@@ -135,6 +176,16 @@ export function DetalheCommit({ projeto, hash, tarefas, ligadas, quantos, irPara
           )}
         </div>
         {corpo && mensagem && <pre className="mensagem">{corpo}</pre>}
+        {rascunho ? (
+          <Comentario
+            key={completo} rascunho={rascunho}
+            aoMudar={(texto) => setRascunhos((r) => ({ ...r, [completo]: { ...rascunho, texto } }))}
+            aoSalvar={() => void aoComentar(rascunho.texto.trim()).then((ok) => ok && fecharRascunho())}
+            aoFechar={fecharRascunho}
+          />
+        ) : revisao?.comentario ? (
+          <button className="comentario" title="Editar o comentário" onClick={comentar}><Comment16Regular /><span>{revisao.comentario}</span></button>
+        ) : null}
         {ligadas.length > 0 && (
           <div className="linha-flex" role="group" aria-label="Tarefas ligadas">
             {ligadas.map((t) => <TarefaLigada key={t.arquivo} projeto={projeto} tarefa={t} aoDesligar={() => aoDesligar(t)} />)}

@@ -157,7 +157,7 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
               {rota.tela === 'tarefas' && <Tarefas />}
               {rota.tela === 'busca' && <Busca />}
               {rota.tela === 'config' && <Configuracoes />}
-              {rota.tela === 'projeto' && <Projeto key={rota.id} id={rota.id} aba={rota.aba} arquivo={rota.arquivo} commit={rota.commit} />}
+              {rota.tela === 'projeto' && <Projeto key={rota.id} id={rota.id} aba={rota.aba} arquivo={rota.arquivo} commit={rota.commit} revisar={rota.revisar} />}
             </main>
           </div>
         </ContextoApp.Provider>

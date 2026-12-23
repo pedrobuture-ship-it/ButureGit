@@ -15,7 +15,7 @@ async function abrir(page: Page) {
       id, nome: id, caminho: `/repos/${id}`, branch: 'main', commits: 10, ultimoCommit: Date.now() / 1000 - 3600,
       alteracoes: 0, semPush: 0, atras: 0, remoto: 'https://github.com/a/b.git', pagina: 'https://github.com/a/b',
       branches: [{ nome: 'main', ultimoCommit: 1, upstream: 'origin/main', situacao: '' }], worktrees: [],
-      ultimoFetch: null, primeiroCommit: 'abc', erro: null, tarefasAbertas: 0, tarefasTotal: 0, notas: 0, favorito: false, ...extra,
+      ultimoFetch: null, primeiroCommit: 'abc', erro: null, tarefasAbertas: 0, tarefasTotal: 0, notas: 0, aRevisar: 0, favorito: false, ...extra,
     });
     const tarefa = (arquivo: string, titulo: string, prazo: string | null, prioridade = 'media') => ({
       projeto: 'alfa', tipo: 'tarefa', arquivo, titulo, prioridade, status: 'a-fazer', prazo, branch: 'sumida',
@@ -24,7 +24,7 @@ async function abrir(page: Page) {
     const estado = {
       chamadas: [] as { cmd: string; args: any }[],
       repos: [
-        repo('alfa', { semPush: 2, tarefasAbertas: 3, tarefasTotal: 3 }),
+        repo('alfa', { aRevisar: 3, semPush: 2, tarefasAbertas: 3, tarefasTotal: 3 }),
         repo('beta', { remoto: null, pagina: null, alteracoes: 4, commits: 5 }),
       ],
       tarefas: [
@@ -35,6 +35,7 @@ async function abrir(page: Page) {
       ouvintes: {} as Record<string, number>,
       commits: [] as any[],
       antes: [] as any[],
+      revisoes: [] as any[],
     };
     const agora = Math.floor(Date.now() / 1000);
     const commit = (n: number, titulo: string, pais: number[], coluna: number, extra: object = {}) => ({
@@ -113,6 +114,16 @@ async function abrir(page: Page) {
         estado.tarefas.push(t);
         return { ...t };
       },
+      // O commit 1 é anterior à revisão existir: não é cobrado.
+      revisoes: () => ({ desde: agora - 8.5 * 3600, lista: estado.revisoes }),
+      revisar: (a) => {
+        for (const hash of a.hashes) {
+          const antes = estado.revisoes.find((r) => r.hash === hash);
+          estado.revisoes = estado.revisoes.filter((r) => r.hash !== hash);
+          const comentario = a.comentario ?? antes?.comentario ?? '';
+          if (a.revisado || comentario) estado.revisoes.push({ hash, titulo: '', data: '2026-12-23', revisado: a.revisado, comentario });
+        }
+      },
       planejar_push: () => ({ branch: 'main', remoto: 'origin', destino: 'main', commits: 2, criaUpstream: false }),
       push: () => 'enviado',
     };
@@ -151,7 +162,7 @@ const chamadas = (page: Page, cmd: string) =>
   page.evaluate((c) => (window as any).__simulado.estado.chamadas.filter((x: any) => x.cmd === c), cmd);
 
 const abrirTarefas = async (page: Page) => {
-  await page.getByRole('cell', { name: /alfa/ }).click();
+  await page.getByRole('cell', { name: /repos\/alfa/ }).click();
   await page.getByRole('tab', { name: /Tarefas/ }).click();
 };
 
@@ -160,7 +171,7 @@ test('totais e filtro por alerta', async ({ page }) => {
   await expect(page.locator('.cartao', { hasText: 'Commits' })).toContainText('15');
   await page.getByRole('button', { name: /Sem remoto/ }).click();
   await expect(page.getByText('1 de 2')).toBeVisible();
-  await expect(page.getByRole('cell', { name: /alfa/ })).toHaveCount(0);
+  await expect(page.getByRole('cell', { name: /repos\/alfa/ })).toHaveCount(0);
   expect(erros).toEqual([]);
 });
 
@@ -205,7 +216,7 @@ test('sair com alterações pede confirmação', async ({ page }) => {
 
 test('push só acontece depois de confirmar', async ({ page }) => {
   await abrir(page);
-  await page.getByRole('cell', { name: /alfa/ }).click();
+  await page.getByRole('cell', { name: /repos\/alfa/ }).click();
   await page.getByRole('button', { name: 'Push', exact: true }).click();
   await expect(page.getByText('Enviar 2 commit(s) da branch main para origin/main.')).toBeVisible();
   await page.getByRole('button', { name: 'Cancelar' }).click();
@@ -226,7 +237,7 @@ test('tarefas agrupadas por prazo, no tema escuro também', async ({ page }) => 
 });
 
 const abrirCommits = async (page: Page) => {
-  await page.getByRole('cell', { name: /alfa/ }).click();
+  await page.getByRole('cell', { name: /repos\/alfa/ }).click();
   await page.getByRole('tab', { name: /Commits/ }).click();
   await expect(page.getByRole('option')).toHaveCount(4);
 };
@@ -320,5 +331,40 @@ test('pelo teclado: ligar pelo menu, criar tarefa do commit; mudança externa ap
   await expect(linhaCommit(page, 'Primeiro commit').locator('.selo-tarefa')).toContainText('Mudada pela IA');
   await page.getByRole('button', { name: 'Sem tarefa' }).click();
   await expect(page.getByRole('option')).toHaveCount(2);
+  expect(erros).toEqual([]);
+});
+
+test('revisão: da visão geral ao último commit, com comentário guardado', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Revisar 3 commit(s) de alfa' }).click();
+  await expect(page.getByRole('option')).toHaveCount(3);
+  await expect(page.getByText('0 de 3 commits revisados')).toBeVisible();
+
+  // R marca e pula para o próximo que falta.
+  await page.getByRole('listbox', { name: 'Commits' }).press('r');
+  await expect(page.getByRole('heading', { name: 'Ajusta o rodapé' })).toBeVisible();
+  await expect(page.getByRole('option')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Não revisados' }).click();
+  await expect(page.getByText('1 de 3 commits revisados')).toBeVisible();
+
+  // Trocar de commit no meio do comentário não perde o texto.
+  await page.getByRole('button', { name: 'Comentar' }).click();
+  await page.getByLabel('Comentário da revisão').fill('Falta teste');
+  await linhaCommit(page, 'Corrige o login').click();
+  await expect(page.getByRole('heading', { name: 'Corrige o login' })).toBeVisible();
+  await expect(page.getByLabel('Comentário da revisão')).toHaveCount(0);
+  await linhaCommit(page, 'Ajusta o rodapé').click();
+  await expect(page.getByLabel('Comentário da revisão')).toHaveValue('Falta teste');
+  await page.getByRole('tab', { name: 'Resumo' }).click();
+  await page.getByRole('button', { name: 'Cancelar' }).last().click();
+  await page.getByRole('button', { name: 'Salvar comentário' }).click();
+  await expect(page.getByTitle('Editar o comentário')).toHaveText('Falta teste');
+  // Comentar não marca como revisado; o comentário vira a descrição da tarefa.
+  await expect(page.getByText('1 de 3 commits revisados')).toBeVisible();
+  await page.getByRole('button', { name: 'Criar tarefa' }).click();
+  await expect(page.getByLabel('Descrição')).toHaveValue('Falta teste');
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  await linhaCommit(page, 'Corrige o login').getByRole('button', { name: 'A revisar' }).click();
+  await expect(page.getByText('2 de 3 commits revisados')).toBeVisible();
   expect(erros).toEqual([]);
 });

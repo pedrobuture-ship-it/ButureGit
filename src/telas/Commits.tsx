@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import {
-  Badge, Button, Dropdown, Link, Option, ProgressBar, SearchBox, Spinner, Toast, ToastBody, ToastFooter, ToastTitle, ToggleButton, Tooltip,
+  Badge, Button, Dropdown, Link, MessageBar, MessageBarBody, Option, ProgressBar, SearchBox, Spinner, Toast, ToastBody, ToastFooter, ToastTitle, ToggleButton, Tooltip,
   useToastController,
 } from '@fluentui/react-components';
-import { CheckmarkCircle16Regular, Circle16Regular, CloudArrowUp16Regular, Tag16Regular } from '@fluentui/react-icons';
+import { CheckmarkCircle16Filled, CheckmarkCircle16Regular, Circle16Regular, Comment16Regular, CloudArrowUp16Regular, Tag16Regular } from '@fluentui/react-icons';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { api, mensagemDe, type Falha } from '../api';
 import { DetalheCommit } from '../componentes/DetalheCommit';
 import { ALTURA_LINHA, Grafo, larguraGrafo } from '../componentes/Grafo';
 import { NovaTarefa, TarefasLaterais } from '../componentes/TarefasLaterais';
 import { useApp } from '../contexto';
-import type { Commit, Edicao, Historico, Item, Ligacao, Referencia, Repo } from '../tipos';
+import type { Commit, Edicao, Historico, Item, Ligacao, Referencia, Repo, Revisao, Revisoes } from '../tipos';
 import { dataHora, mesmoCommit } from '../util';
 
 const PAGINA = 200;
@@ -46,7 +46,7 @@ function imagemDoArrasto(e: DragEvent, texto: string) {
 
 const guardada = () => Number(localStorage.getItem('altura-lista')) || 220;
 
-export function Commits({ repo, inicial }: { repo: Repo; inicial?: string }) {
+export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: string; revisar?: boolean }) {
   const { panorama, revisao, avisar, tentar, ir, atualizar } = useApp();
   const { dispatchToast, dismissToast } = useToastController('avisos');
   const [branch, setBranch] = useState<string | null>(null);
@@ -57,6 +57,9 @@ export function Commits({ repo, inicial }: { repo: Repo; inicial?: string }) {
   const [autor, setAutor] = useState<string | null>(null);
   const [semPush, setSemPush] = useState(false);
   const [semTarefa, setSemTarefa] = useState(false);
+  const [naoRevisados, setNaoRevisados] = useState(!!revisar);
+  const [revisoes, setRevisoes] = useState<Revisoes | null>(null);
+  const [erroRevisoes, setErroRevisoes] = useState('');
   const [ativo, setAtivo] = useState<string | null>(inicial ?? null);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [tarefas, setTarefas] = useState<Item[]>([]);
@@ -70,7 +73,7 @@ export function Commits({ repo, inicial }: { repo: Repo; inicial?: string }) {
   const rolagem = useRef<HTMLDivElement>(null);
   const pedido = useRef(0);
 
-  const filtrando = !!(texto.trim() || autor || semPush || semTarefa);
+  const filtrando = !!(texto.trim() || autor || semPush || semTarefa || naoRevisados);
   // Com filtro, carrega tudo: procurar só nos primeiros 200 esconderia resultados.
   const pedir = filtrando ? Math.max(limite, historico?.total ?? 0) : limite;
   // Muda quando o repositório ganha commits ou a lista é revarrida.
@@ -102,6 +105,37 @@ export function Commits({ repo, inicial }: { repo: Repo; inicial?: string }) {
   }, [repo.id, tentar]);
   useEffect(() => void carregarTarefas(), [carregarTarefas, revisao]);
 
+  const pedidoRevisoes = useRef(0);
+  const carregarRevisoes = useCallback(async () => {
+    const meu = ++pedidoRevisoes.current;
+    try {
+      const novas = await api.revisoes(repo.id);
+      if (meu !== pedidoRevisoes.current) return;
+      setRevisoes(novas);
+      setErroRevisoes('');
+    } catch (e) {
+      if (meu === pedidoRevisoes.current) setErroRevisoes(mensagemDe(e));
+    }
+  }, [repo.id]);
+  useEffect(() => void carregarRevisoes(), [carregarRevisoes, revisao]);
+
+  const revisaoDe = useMemo(() => {
+    const mapa = new Map<string, Revisao>();
+    const hashes = historico?.commits.map((c) => c.hash) ?? [];
+    const completos = new Set(hashes);
+    for (const r of revisoes?.lista ?? []) {
+      const hash = completos.has(r.hash) ? r.hash : hashes.find((h) => h.startsWith(r.hash));
+      if (hash) mapa.set(hash, r);
+    }
+    return mapa;
+  }, [historico, revisoes]);
+
+  /** Só os commits novos (desde que a revisão existe no app) são cobrados. */
+  const pendente = useCallback(
+    (c: Commit) => !!revisoes && c.registrado >= revisoes.desde && !revisaoDe.get(c.hash)?.revisado,
+    [revisoes, revisaoDe],
+  );
+
   /** Tarefas ligadas a cada commit do histórico, pelo hash completo. */
   const porCommit = useMemo(() => {
     const mapa = new Map<string, Item[]>();
@@ -125,9 +159,10 @@ export function Commits({ repo, inicial }: { repo: Repo; inicial?: string }) {
         (!t || c.titulo.toLowerCase().includes(t) || c.autor.toLowerCase().includes(t) || c.hash.startsWith(t)) &&
         (!autor || c.autor === autor) &&
         (!semPush || c.semPush) &&
-        (!semTarefa || !porCommit.has(c.hash)),
+        (!semTarefa || !porCommit.has(c.hash)) &&
+        (!naoRevisados || pendente(c)),
     );
-  }, [historico, texto, autor, semPush, semTarefa, porCommit]);
+  }, [historico, texto, autor, semPush, semTarefa, porCommit, naoRevisados, pendente]);
 
   const virtual = useVirtualizer({ count: lista.length, getScrollElement: () => rolagem.current, estimateSize: () => ALTURA_LINHA, overscan: 10 });
 
@@ -160,7 +195,29 @@ export function Commits({ repo, inicial }: { repo: Repo; inicial?: string }) {
     }
   }, [inicial, historico, mostrar]);
 
+  async function marcarRevisado(hashes: string[], revisado: boolean, comentario?: string) {
+    // Com o filtro ligado, o commit marcado sai da lista: o foco vai para o vizinho.
+    const i = lista.findIndex((c) => c.hash === ativo);
+    const fica = (c: Commit) => !hashes.includes(c.hash);
+    const vizinho = naoRevisados && revisado ? (lista.slice(i + 1).find(fica) ?? lista.slice(0, Math.max(i, 0)).reverse().find(fica)) : undefined;
+    const ok = await tentar(async () => {
+      await api.revisar(repo.id, hashes, revisado, comentario);
+      await carregarRevisoes();
+      void atualizar();
+    });
+    if (ok && vizinho && comentario === undefined) {
+      setAtivo(vizinho.hash);
+      setSelecionados(new Set([vizinho.hash]));
+    }
+    return ok;
+  }
+
   function teclas(e: KeyboardEvent) {
+    if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey && ativo) {
+      e.preventDefault();
+      void marcarRevisado(escolhidos(ativo), !revisaoDe.get(ativo)?.revisado);
+      return;
+    }
     const passos: Record<string, number> = { ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10, Home: -Infinity, End: Infinity };
     if (!(e.key in passos) || !lista.length) return;
     e.preventDefault();
@@ -325,6 +382,19 @@ export function Commits({ repo, inicial }: { repo: Repo; inicial?: string }) {
       {c.semPush ? (
         <Tooltip content="Ainda não foi enviado (sem push)" relationship="label"><span className="marca-push"><CloudArrowUp16Regular /></span></Tooltip>
       ) : <span />}
+      {(() => {
+        const r = revisaoDe.get(c.hash);
+        const nome = r?.revisado ? 'Revisado' : pendente(c) ? 'A revisar' : 'Marcar como revisado';
+        return (
+          <button
+            className={`marca-revisao${r?.revisado ? ' feita' : pendente(c) ? ' pendente' : ''}`} tabIndex={-1} title={r?.comentario ? `${nome} · ${r.comentario}` : nome} aria-label={nome}
+            onClick={(e) => { e.stopPropagation(); void marcarRevisado([c.hash], !r?.revisado); }}
+          >
+            {r?.comentario ? <Comment16Regular /> : null}
+            {r?.revisado ? <CheckmarkCircle16Filled /> : <Circle16Regular />}
+          </button>
+        );
+      })()}
       <span className="corta fraco autor">{c.autor}</span>
       <span className="fraco">{dataHora(c.data)}</span>
       <code className="hash">{c.hash.slice(0, 7)}</code>
@@ -333,6 +403,8 @@ export function Commits({ repo, inicial }: { repo: Repo; inicial?: string }) {
 
   const alvos = alvo ? escolhidos(alvo) : [];
   const comTarefa = lista.filter((c) => porCommit.has(c.hash)).length;
+  const revisados = lista.filter((c) => revisaoDe.get(c.hash)?.revisado).length;
+  const cobrados = revisados + lista.filter(pendente).length;
 
   return (
     <div
@@ -360,19 +432,28 @@ export function Commits({ repo, inicial }: { repo: Repo; inicial?: string }) {
         </Dropdown>
         <ToggleButton checked={semPush} onClick={() => setSemPush(!semPush)}>Sem push</ToggleButton>
         <ToggleButton checked={semTarefa} onClick={() => setSemTarefa(!semTarefa)}>Sem tarefa</ToggleButton>
+        <ToggleButton checked={naoRevisados} onClick={() => setNaoRevisados(!naoRevisados)}>Não revisados</ToggleButton>
         <span style={{ flex: 1 }} />
         {carregando && <Spinner size="tiny" aria-label="Lendo o histórico" />}
-        {historico && <span className="fraco">{lista.length} de {historico.total} commit(s)</span>}
       </div>
 
       {historico && historico.total > 0 && (
         <div className="progresso">
           <div>
-            <span><b>{comTarefa}</b> de {lista.length} commits com tarefa</span>
+            <span className="linha-progresso">
+              <span><b>{comTarefa}</b> de {lista.length} commits com tarefa</span>
+              {lista.length < historico.total && <span className="fraco">mostrando {lista.length} de {historico.total}</span>}
+            </span>
             <ProgressBar aria-label="Commits com tarefa" value={lista.length ? comTarefa / lista.length : 0} />
+          </div>
+          <div title={revisoes ? `Só contam os commits a partir de ${dataHora(revisoes.desde)}` : undefined}>
+            <span>{cobrados ? <><b>{revisados}</b> de {cobrados} commits revisados</> : 'Nenhum commit novo para revisar'}</span>
+            <ProgressBar aria-label="Commits revisados" color="success" value={cobrados ? revisados / cobrados : 0} />
           </div>
         </div>
       )}
+
+      {erroRevisoes && <MessageBar intent="warning"><MessageBarBody>{erroRevisoes} As revisões não aparecem nem são gravadas até lá.</MessageBarBody></MessageBar>}
 
       <div className="commits-corpo">
         <div className="commits-principal">
@@ -440,10 +521,12 @@ export function Commits({ repo, inicial }: { repo: Repo; inicial?: string }) {
             {ativo ? (
               <DetalheCommit
                 projeto={repo.id} hash={ativo} tarefas={tarefas} ligadas={tarefas.filter((t) => t.commits.some((v) => mesmoCommit(v.hash, ativo)))}
-                quantos={escolhidos(ativo).length} irParaCommit={mostrar}
+                revisao={revisaoDe.get(ativo)} quantos={escolhidos(ativo).length} irParaCommit={mostrar}
                 aoLigar={(t) => void ligar(t, escolhidos(ativo))}
                 aoDesligar={(t) => void desligar(t, ativo)}
-                aoCriarTarefa={(d) => setCriando({ titulo: `Rever: ${d.titulo}`, corpo: '', hash: d.hash })}
+                aoRevisar={(v) => void marcarRevisado(escolhidos(ativo), v)}
+              aoComentar={(texto) => marcarRevisado([ativo], !!revisaoDe.get(ativo)?.revisado, texto)}
+              aoCriarTarefa={(d) => setCriando({ titulo: `Rever: ${d.titulo}`, corpo: revisaoDe.get(d.hash)?.comentario ?? '', hash: d.hash })}
               />
             ) : <div className="vazio">Escolha um commit.</div>}
           </div>

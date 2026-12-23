@@ -110,7 +110,7 @@ pre.saida { white-space: pre-wrap; max-height: 300px; overflow: auto; font-size:
 .commits-lista { position: relative; flex: none; overflow: hidden; }
 .commits-rolagem { height: 100%; overflow: auto; }
 .commits-rolagem:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -2px; }
-.commit-linha { position: absolute; top: 0; left: 0; width: 100%; height: 32px; display: grid; grid-template-columns: auto minmax(0, 1fr) 20px minmax(60px, 130px) 120px 64px; align-items: center; gap: 8px; padding-right: 12px; font-size: 13px; user-select: none; -webkit-user-select: none; }
+.commit-linha { position: absolute; top: 0; left: 0; width: 100%; height: 32px; display: grid; grid-template-columns: auto minmax(0, 1fr) 20px 40px minmax(60px, 130px) 120px 64px; align-items: center; gap: 8px; padding-right: 12px; font-size: 13px; user-select: none; -webkit-user-select: none; }
 .commit-linha:hover { background: var(--colorSubtleBackgroundHover); }
 .commit-linha[aria-selected='true'] { background: var(--colorSubtleBackgroundSelected); box-shadow: inset 3px 0 0 var(--colorCompoundBrandStroke); }
 .grafo { display: block; flex: none; }
@@ -206,6 +206,18 @@ pre.saida { white-space: pre-wrap; max-height: 300px; overflow: auto; font-size:
 
 .commits-principal { container-type: inline-size; }
 @container (max-width: 760px) {
-  .commit-linha { grid-template-columns: auto minmax(0, 1fr) 20px 118px 60px; }
+  .commit-linha { grid-template-columns: auto minmax(0, 1fr) 20px 40px 118px 60px; }
   .commit-linha > .autor { display: none; }
 }
+
+/* Revisão */
+.marca-revisao { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 0; height: 24px; border: 0; background: transparent; color: var(--colorNeutralForeground3); cursor: pointer; }
+.marca-revisao:not(.feita):not(.pendente) { opacity: 0; }
+.commit-linha:hover .marca-revisao, .commit-linha.ativo .marca-revisao { opacity: 1; }
+.marca-revisao.pendente { color: var(--colorBrandForeground1); }
+.marca-revisao.feita > :last-child { color: var(--soma-mais); }
+.comentario { display: flex; align-items: flex-start; gap: 6px; padding: 6px 8px; border: 0; border-left: 3px solid var(--colorCompoundBrandStroke); border-radius: 2px; background: var(--colorNeutralBackground3); color: inherit; font: inherit; font-size: 13px; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+.comentario svg { flex: none; margin-top: 2px; }
+.escrever-comentario { display: flex; align-items: flex-start; gap: 8px; }
+.escrever-comentario > .fui-Textarea { flex: 1; }
+.linha-progresso { display: flex; justify-content: space-between; gap: 12px; }

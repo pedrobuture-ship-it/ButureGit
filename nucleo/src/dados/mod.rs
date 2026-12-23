@@ -2,6 +2,7 @@
 pub mod anexos;
 pub mod itens;
 pub mod projetos;
+pub mod revisoes;
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::Write;
