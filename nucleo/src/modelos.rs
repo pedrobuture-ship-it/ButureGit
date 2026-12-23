@@ -1,0 +1,101 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BranchInfo {
+    pub nome: String,
+    pub ultimo_commit: i64,
+    pub upstream: Option<String>,
+    pub situacao: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoInfo {
+    /// Nome da pasta do projeto dentro de `dados/`.
+    pub id: String,
+    pub nome: String,
+    pub caminho: String,
+    pub branch: Option<String>,
+    pub commits: u64,
+    pub ultimo_commit: Option<i64>,
+    pub alteracoes: u32,
+    pub sem_push: u32,
+    pub atras: u32,
+    pub remoto: Option<String>,
+    pub pagina: Option<String>,
+    pub branches: Vec<BranchInfo>,
+    pub worktrees: Vec<String>,
+    pub ultimo_fetch: Option<i64>,
+    pub primeiro_commit: Option<String>,
+    pub erro: Option<String>,
+    pub tarefas_abertas: u32,
+    pub tarefas_total: u32,
+    pub notas: u32,
+    pub favorito: bool,
+    /// Caminho do repositório principal, quando este é um worktree ligado.
+    #[serde(skip)]
+    pub principal: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Tipo {
+    Tarefa,
+    Nota,
+}
+
+impl Tipo {
+    pub fn pasta(self) -> &'static str {
+        match self {
+            Tipo::Tarefa => "tarefas",
+            Tipo::Nota => "notas",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Item {
+    pub projeto: String,
+    pub tipo: Tipo,
+    pub arquivo: String,
+    pub titulo: String,
+    pub prioridade: String,
+    pub status: String,
+    pub prazo: Option<String>,
+    pub branch: Option<String>,
+    pub criada: Option<String>,
+    pub concluida: Option<String>,
+    pub corpo: String,
+    pub versao: String,
+    /// Preenchido quando o arquivo está com formato inválido: o app não o sobrescreve.
+    pub aviso: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Edicao {
+    pub titulo: String,
+    pub prioridade: String,
+    pub status: String,
+    pub prazo: Option<String>,
+    pub branch: Option<String>,
+    pub corpo: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Orfao {
+    pub id: String,
+    pub nome: String,
+    pub caminho: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Panorama {
+    pub repos: Vec<RepoInfo>,
+    pub orfaos: Vec<Orfao>,
+    pub varrido_em: i64,
+}

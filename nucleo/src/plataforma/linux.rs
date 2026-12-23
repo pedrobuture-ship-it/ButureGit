@@ -1,0 +1,49 @@
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use crate::config::Programas;
+use crate::erro::msg;
+use crate::Resultado;
+
+pub fn pasta_config() -> PathBuf {
+    std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| super::pasta_pessoal().join(".config"))
+        .join("buturegit")
+}
+
+pub fn pasta_documentos() -> PathBuf {
+    Command::new("xdg-user-dir")
+        .arg("DOCUMENTS")
+        .output()
+        .ok()
+        .map(|s| PathBuf::from(String::from_utf8_lossy(&s.stdout).trim()))
+        .filter(|p| p.is_absolute() && *p != super::pasta_pessoal())
+        .unwrap_or_else(|| super::pasta_pessoal().join("Documents"))
+}
+
+pub fn programas_padrao() -> Programas {
+    Programas {
+        editor: "kate {caminho}".into(),
+        terminal: "konsole --workdir {caminho}".into(),
+        arquivos: "dolphin {caminho}".into(),
+        lazygit: "konsole --workdir {caminho} -e lazygit".into(),
+    }
+}
+
+pub fn abrir_url(url: &str) -> Resultado<()> {
+    super::abrir_programa("xdg-open {caminho}", Path::new(url))
+}
+
+pub fn enviar_para_lixeira(caminho: &Path) -> Resultado<()> {
+    let saida = Command::new("gio").arg("trash").arg("--").arg(caminho).output()?;
+    if saida.status.success() {
+        return Ok(());
+    }
+    Err(msg(format!(
+        "Não foi possível mover para a lixeira: {}",
+        String::from_utf8_lossy(&saida.stderr).trim()
+    )))
+}
+
+pub fn preparar_comando(_comando: &mut Command) {}

@@ -1,0 +1,369 @@
+//! Testes com repositórios temporários. Nada aqui toca nos repos reais.
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use buturegit_nucleo::config::Config;
+use buturegit_nucleo::modelos::{Edicao, RepoInfo, Tipo};
+use buturegit_nucleo::servico::Servico;
+use buturegit_nucleo::{Erro, git, github, plataforma, remoto};
+use tempfile::TempDir;
+
+fn g(dir: &Path, args: &[&str]) -> String {
+    let saida = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["-c", "user.name=Teste", "-c", "user.email=teste@exemplo.invalid", "-c", "commit.gpgsign=false"])
+        .args(args)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .output()
+        .unwrap();
+    assert!(saida.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&saida.stderr));
+    String::from_utf8_lossy(&saida.stdout).trim().to_string()
+}
+
+fn repo(pasta: &Path, commits: u32) -> PathBuf {
+    std::fs::create_dir_all(pasta).unwrap();
+    g(pasta, &["init", "-q", "-b", "main"]);
+    for i in 0..commits {
+        std::fs::write(pasta.join("arquivo.txt"), format!("{} {i}", pasta.display())).unwrap();
+        g(pasta, &["add", "."]);
+        g(pasta, &["commit", "-q", "-m", &format!("commit {i}")]);
+    }
+    pasta.to_path_buf()
+}
+
+struct Cena {
+    tmp: TempDir,
+    servico: Servico,
+}
+
+impl Cena {
+    fn nova() -> Cena {
+        let tmp = TempDir::new().unwrap();
+        let servico = Servico::novo(tmp.path().join("config"));
+        let config = Config {
+            pastas: vec![tmp.path().join("projetos").to_string_lossy().into_owned()],
+            pasta_dados: tmp.path().join("dados").to_string_lossy().into_owned(),
+            ..Default::default()
+        };
+        servico.salvar_config(config).unwrap();
+        Cena { tmp, servico }
+    }
+
+    fn projetos(&self) -> PathBuf {
+        self.tmp.path().join("projetos")
+    }
+
+    fn achar(&self, caminho: &Path) -> RepoInfo {
+        let p = self.servico.panorama().unwrap();
+        p.repos.into_iter().find(|r| Path::new(&r.caminho) == caminho).expect("repo na lista")
+    }
+}
+
+fn tarefa(titulo: &str) -> Edicao {
+    Edicao { titulo: titulo.into(), prioridade: "alta".into(), status: "a-fazer".into(), ..Default::default() }
+}
+
+#[test]
+fn le_os_casos_dificeis_e_bate_com_o_git() {
+    let c = Cena::nova();
+    let vazio = repo(&c.projetos().join("vazio"), 0);
+    std::fs::write(vazio.join("solto"), "x").unwrap();
+    let acentos = repo(&c.projetos().join("a/Projeto Ação"), 3);
+    let repetido = repo(&c.projetos().join("b/Projeto Ação"), 1);
+    let solto = repo(&c.projetos().join("solto"), 2);
+    g(&solto, &["checkout", "-q", "--detach"]);
+    let principal = repo(&c.projetos().join("principal"), 2);
+    let ligado = c.projetos().join("principal-ramo");
+    g(&principal, &["worktree", "add", "-q", ligado.to_str().unwrap(), "-b", "ramo"]);
+    repo(&c.projetos().join("node_modules/ignorado"), 1);
+    repo(&c.projetos().join(".oculto/escondido"), 1);
+
+    let panorama = c.servico.panorama().unwrap();
+    let nomes: Vec<&str> = panorama.repos.iter().map(|r| r.nome.as_str()).collect();
+    assert_eq!(panorama.repos.len(), 5, "{nomes:?}");
+
+    let v = c.achar(&vazio);
+    assert_eq!((v.commits, v.alteracoes, v.sem_push, v.remoto), (0, 1, 0, None));
+    assert_eq!(v.branch.as_deref(), Some("main"));
+
+    let a = c.achar(&acentos);
+    assert_eq!(a.commits.to_string(), g(&acentos, &["rev-list", "--count", "HEAD"]));
+    let b = c.achar(&repetido);
+    assert_ne!(a.id, b.id);
+    assert_eq!(a.id, "projeto-acao");
+
+    assert_eq!(c.achar(&solto).branch, None);
+    let p = c.achar(&principal);
+    assert_eq!(p.worktrees, vec![ligado.to_string_lossy().into_owned()]);
+    assert_eq!(p.branches.len(), 2);
+
+    let dados = c.servico.dados();
+    assert!(dados.join("LEIA-ME-IA.md").is_file());
+    assert!(dados.join("projeto-acao/projeto.md").is_file());
+}
+
+#[test]
+fn pasta_movida_leva_as_notas() {
+    let c = Cena::nova();
+    let antes = repo(&c.projetos().join("app"), 2);
+    let id = c.achar(&antes).id;
+    c.servico.criar(&id, Tipo::Tarefa, &tarefa("Testar")).unwrap();
+
+    let depois = c.projetos().join("outra/app-renomeado");
+    std::fs::create_dir_all(depois.parent().unwrap()).unwrap();
+    std::fs::rename(&antes, &depois).unwrap();
+    let r = c.achar(&depois);
+    assert_eq!(r.id, id);
+    assert_eq!(r.tarefas_abertas, 1);
+}
+
+#[test]
+fn primeiro_commit_depois_nao_separa_o_projeto() {
+    let c = Cena::nova();
+    let pasta = repo(&c.projetos().join("novo"), 0);
+    let id = c.achar(&pasta).id;
+    std::fs::write(pasta.join("a"), "a").unwrap();
+    g(&pasta, &["add", "."]);
+    g(&pasta, &["commit", "-q", "-m", "um"]);
+    assert_eq!(c.achar(&pasta).id, id);
+}
+
+#[test]
+fn orfao_pode_ser_religado() {
+    let c = Cena::nova();
+    let antes = repo(&c.projetos().join("sem-commits"), 0);
+    let id = c.achar(&antes).id;
+    c.servico.criar(&id, Tipo::Nota, &Edicao { titulo: "Ideias".into(), ..Default::default() }).unwrap();
+    let depois = c.projetos().join("novo-nome");
+    std::fs::rename(&antes, &depois).unwrap();
+
+    let p = c.servico.panorama().unwrap();
+    assert_eq!(p.orfaos.len(), 1);
+    let novo_id = p.repos[0].id.clone();
+    assert_ne!(novo_id, id);
+
+    // Religar mexe na lixeira (pasta vazia do projeto novo); só com ambiente isolado.
+    if std::env::var_os("BUTUREGIT_TESTAR_LIXEIRA").is_some() {
+        c.servico.religar(&id, &novo_id).unwrap();
+        let r = c.achar(&depois);
+        assert_eq!((r.id, r.notas), (id, 1));
+    }
+}
+
+#[test]
+fn markdown_preserva_campos_e_detecta_conflito() {
+    let c = Cena::nova();
+    let pasta = repo(&c.projetos().join("app"), 1);
+    let id = c.achar(&pasta).id;
+    let item = c.servico.criar(&id, Tipo::Tarefa, &tarefa("Corrigir login: celular")).unwrap();
+    assert_eq!(item.arquivo, "0001-corrigir-login-celular.md");
+    assert_eq!(item.titulo, "Corrigir login: celular");
+
+    // Edição externa, como a de uma IA.
+    let arquivo = c.servico.dados().join(&id).join("tarefas").join(&item.arquivo);
+    let texto = std::fs::read_to_string(&arquivo).unwrap().replace("status: a-fazer", "status: fazendo\nresponsavel: ia");
+    std::fs::write(&arquivo, texto).unwrap();
+
+    let mut edicao = tarefa("Corrigir login");
+    let erro = c.servico.salvar(&id, Tipo::Tarefa, &item.arquivo, &edicao, &item.versao).unwrap_err();
+    let Erro::Conflito(atual) = erro else { panic!("esperava conflito") };
+    assert_eq!(atual.status, "fazendo");
+
+    edicao.status = "feita".into();
+    edicao.corpo = "Feito.\n\n---\n\ncom separador no corpo".into();
+    let salvo = c.servico.salvar(&id, Tipo::Tarefa, &item.arquivo, &edicao, &atual.versao).unwrap();
+    assert_eq!(salvo.status, "feita");
+    assert!(salvo.concluida.is_some());
+    assert_eq!(salvo.corpo.trim_end(), edicao.corpo);
+    assert!(std::fs::read_to_string(&arquivo).unwrap().contains("responsavel: ia"));
+
+    let segundo = c.servico.criar(&id, Tipo::Tarefa, &tarefa("Outra")).unwrap();
+    assert!(segundo.arquivo.starts_with("0002-"));
+}
+
+#[test]
+fn arquivo_invalido_nunca_e_sobrescrito() {
+    let c = Cena::nova();
+    let pasta = repo(&c.projetos().join("app"), 1);
+    let id = c.achar(&pasta).id;
+    let tarefas = c.servico.dados().join(&id).join("tarefas");
+    std::fs::create_dir_all(&tarefas).unwrap();
+    for (nome, conteudo) in [
+        ("quebrado.md", "---\ntitulo: a: b\n---\ntexto"),
+        ("aberto.md", "---\ntitulo: x\nsem fim"),
+        ("valor.md", "---\ntitulo: x\nprioridade: gigante\n---\n"),
+        ("sem-cabecalho.md", "só texto"),
+    ] {
+        std::fs::write(tarefas.join(nome), conteudo).unwrap();
+        let item = c.servico.itens(&id, Tipo::Tarefa).unwrap().into_iter().find(|i| i.arquivo == nome).unwrap();
+        assert!(item.aviso.is_some(), "{nome}");
+        assert!(c.servico.salvar(&id, Tipo::Tarefa, nome, &tarefa("Y"), &item.versao).is_err(), "{nome}");
+        assert_eq!(std::fs::read_to_string(tarefas.join(nome)).unwrap(), conteudo);
+    }
+    // Arquivo com CRLF e acento na prioridade é aceito.
+    std::fs::write(tarefas.join("crlf.md"), "---\r\ntitulo: Windows\r\nprioridade: Média\r\n---\r\ncorpo\r\n").unwrap();
+    let item = c.servico.itens(&id, Tipo::Tarefa).unwrap().into_iter().find(|i| i.arquivo == "crlf.md").unwrap();
+    assert_eq!((item.aviso, item.prioridade.as_str()), (None, "media"));
+}
+
+#[test]
+fn nao_sai_da_pasta_de_dados() {
+    let c = Cena::nova();
+    for ruim in ["..", "../x", "a/b", ".oculto", "C:x", ""] {
+        assert!(c.servico.itens(ruim, Tipo::Tarefa).is_err(), "{ruim}");
+        assert!(c.servico.criar(ruim, Tipo::Tarefa, &tarefa("x")).is_err(), "{ruim}");
+    }
+    assert!(c.servico.salvar("p", Tipo::Nota, "../../fora.md", &tarefa("x"), "0").is_err());
+    assert!(c.servico.ler_anexo("p", "../anexos/../../segredo").is_err());
+    assert!(c.servico.ler_anexo("p", "/etc/passwd").is_err());
+    assert!(c.servico.abrir_url("file:///etc/passwd").is_err());
+}
+
+#[test]
+fn anexos_aceitam_so_imagens() {
+    let c = Cena::nova();
+    let png = [0x89, b'P', b'N', b'G', 13, 10, 26, 10, 0];
+    let link = c.servico.anexar("p", "Meu Print.png", &png).unwrap();
+    assert!(link.starts_with("../anexos/") && link.ends_with("-meu-print.png"), "{link}");
+    assert!(c.servico.ler_anexo("p", &link).unwrap().starts_with("data:image/png;base64,"));
+    assert_ne!(c.servico.anexar("p", "Meu Print.png", &png).unwrap(), link);
+    assert!(c.servico.anexar("p", "x.svg", b"<svg onload=alert(1)>").is_err());
+}
+
+#[test]
+fn urls_nao_guardam_token_e_viram_pagina() {
+    assert_eq!(git::limpar_url("https://user:ghp_abc@github.com/a/b.git"), "https://github.com/a/b.git");
+    assert_eq!(git::limpar_url("ssh://git:senha@host:22/a/b"), "ssh://git@host:22/a/b");
+    for url in ["git@github.com:a/b.git", "https://x@github.com/a/b", "ssh://git@github.com:22/a/b.git"] {
+        assert_eq!(git::pagina_web(url).as_deref(), Some("https://github.com/a/b"), "{url}");
+    }
+    assert_eq!(git::pagina_web("/pasta/local.git"), None);
+    assert_eq!(github::repositorio("https://github.com/a/b"), Some("a/b"));
+    assert_eq!(github::repositorio("https://gitlab.com/a/b"), None);
+}
+
+#[test]
+fn comando_respeita_aspas() {
+    assert_eq!(plataforma::dividir_comando(r#""/opt/Meu Editor/bin" -n  {caminho}"#), ["/opt/Meu Editor/bin", "-n", "{caminho}"]);
+}
+
+#[test]
+fn fetch_pull_e_push_contra_um_remoto_local() {
+    let c = Cena::nova();
+    let remoto_nu = c.tmp.path().join("remoto.git");
+    std::fs::create_dir_all(&remoto_nu).unwrap();
+    g(&remoto_nu, &["init", "-q", "--bare", "-b", "main"]);
+    let a = repo(&c.projetos().join("a"), 1);
+    g(&a, &["remote", "add", "origin", remoto_nu.to_str().unwrap()]);
+
+    let r = c.achar(&a);
+    assert_eq!(r.sem_push, 1);
+    let plano = c.servico.planejar_push(&r.id).unwrap();
+    assert_eq!((plano.commits, plano.cria_upstream, plano.destino.as_str()), (1, true, "main"));
+    c.servico.push(&r.id, &plano).unwrap();
+    assert_eq!(c.achar(&a).sem_push, 0);
+
+    let b = c.projetos().join("b");
+    g(c.tmp.path(), &["clone", "-q", remoto_nu.to_str().unwrap(), b.to_str().unwrap()]);
+    std::fs::write(b.join("novo"), "1").unwrap();
+    g(&b, &["add", "."]);
+    g(&b, &["commit", "-q", "-m", "de b"]);
+    let plano_b = remoto::planejar_push(&b).unwrap();
+    remoto::push(&b, &plano_b).unwrap();
+
+    c.servico.fetch(&r.id).unwrap();
+    let r = c.achar(&a);
+    assert_eq!(r.atras, 1);
+    assert!(r.ultimo_fetch.is_some());
+    c.servico.pull(&r.id).unwrap();
+    assert!(a.join("novo").exists());
+
+    // Plano velho: um commit novo depois da confirmação.
+    std::fs::write(a.join("x"), "1").unwrap();
+    g(&a, &["add", "."]);
+    g(&a, &["commit", "-q", "-m", "x"]);
+    let velho = c.servico.planejar_push(&r.id).unwrap();
+    std::fs::write(a.join("y"), "1").unwrap();
+    g(&a, &["add", "."]);
+    g(&a, &["commit", "-q", "-m", "y"]);
+    assert!(c.servico.push(&r.id, &velho).is_err());
+
+    // Históricos divergentes: o pull recusa em vez de criar merge.
+    g(&b, &["pull", "-q", "--ff-only"]);
+    std::fs::write(b.join("z"), "1").unwrap();
+    g(&b, &["add", "."]);
+    g(&b, &["commit", "-q", "-m", "z"]);
+    remoto::push(&b, &remoto::planejar_push(&b).unwrap()).unwrap();
+    assert!(c.servico.pull(&r.id).is_err());
+    assert!(c.servico.push(&r.id, &c.servico.planejar_push(&r.id).unwrap()).is_err(), "push sem force");
+}
+
+#[test]
+fn busca_exporta_e_gera_pedido() {
+    let c = Cena::nova();
+    let pasta = repo(&c.projetos().join("app"), 1);
+    let id = c.achar(&pasta).id;
+    let item = c.servico.criar(&id, Tipo::Tarefa, &tarefa("Botão azul")).unwrap();
+    assert_eq!(c.servico.buscar_itens("BOTÃO").len(), 1);
+    assert!(c.servico.buscar_itens("  ").is_empty());
+
+    let pedido = c.servico.pedido_para_ia(&id, Some((Tipo::Tarefa, &item.arquivo))).unwrap();
+    assert!(pedido.contains("LEIA-ME-IA.md") && pedido.contains(&item.arquivo));
+    assert!(pedido.contains(pasta.to_str().unwrap()));
+
+    let zip = c.tmp.path().join("saida/backup.zip");
+    c.servico.exportar(Some(zip.clone())).unwrap();
+    let arquivo = zip::ZipArchive::new(std::fs::File::open(&zip).unwrap()).unwrap();
+    let nomes: Vec<&str> = arquivo.file_names().collect();
+    assert!(nomes.iter().any(|n| n.ends_with(&item.arquivo)), "{nomes:?}");
+    assert!(c.servico.exportar(Some(zip)).is_err(), "não sobrescreve");
+}
+
+#[test]
+fn vigia_percebe_edicao_externa() {
+    let tmp = TempDir::new().unwrap();
+    let (envio, recepcao) = std::sync::mpsc::channel();
+    let _vigia = buturegit_nucleo::vigia::vigiar(tmp.path(), move || {
+        let _ = envio.send(());
+    })
+    .unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    std::fs::write(tmp.path().join("projeto.md"), "gerado").unwrap();
+    assert!(recepcao.recv_timeout(std::time::Duration::from_millis(700)).is_err());
+    std::fs::write(tmp.path().join("nota.md"), "oi").unwrap();
+    assert!(recepcao.recv_timeout(std::time::Duration::from_secs(5)).is_ok());
+}
+
+#[test]
+fn excluir_manda_para_a_lixeira() {
+    if std::env::var_os("BUTUREGIT_TESTAR_LIXEIRA").is_none() {
+        return;
+    }
+    let c = Cena::nova();
+    let item = c.servico.criar("p", Tipo::Tarefa, &tarefa("Apagar")).unwrap();
+    c.servico.excluir("p", Tipo::Tarefa, &item.arquivo).unwrap();
+    assert!(c.servico.itens("p", Tipo::Tarefa).unwrap().is_empty());
+}
+
+#[cfg(unix)]
+#[test]
+fn github_le_a_saida_do_gh() {
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = TempDir::new().unwrap();
+    let falso = tmp.path().join("gh");
+    std::fs::write(&falso, "#!/bin/sh\necho '[{\"number\":7,\"title\":\"Erro\",\"url\":\"https://github.com/a/b/issues/7\"}]'\n").unwrap();
+    std::fs::set_permissions(&falso, std::fs::Permissions::from_mode(0o755)).unwrap();
+    // Executar um script recém-gravado pode dar "Text file busy" com testes em paralelo.
+    let mut r = github::listar(falso.to_str().unwrap(), "a/b");
+    for _ in 0..20 {
+        if r.is_ok() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        r = github::listar(falso.to_str().unwrap(), "a/b");
+    }
+    let r = r.unwrap();
+    assert_eq!((r.issues[0].number, r.prs.len()), (7, 1));
+}
