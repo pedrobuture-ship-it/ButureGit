@@ -14,6 +14,8 @@ use crate::config::{self, Config};
 use crate::dados::{self, anexos, itens, projetos, revisoes};
 use crate::erro::msg;
 use crate::modelos::{Edicao, Item, Panorama, RepoInfo, Tipo, Vinculo};
+use crate::sessoes::{self, Ferramenta, Painel, Sessao};
+use crate::terminal::{self, Comando, Evento, Terminais};
 use crate::{busca, cofre, envio, git, github, historico, plataforma, remoto, Resultado};
 
 const LEIA_ME: &str = include_str!("leia_me_ia.md");
@@ -184,6 +186,11 @@ pub struct Servico {
     escrita: Mutex<()>,
     desfazer: Mutex<Vec<Desfazer>>,
     gh: Mutex<String>,
+    terminais: Terminais,
+    /// Última detecção: é daqui que saem os comandos, nunca da interface.
+    sessoes: Mutex<Vec<Sessao>>,
+    /// Sessões do Claude criadas pelo app: id curto e projeto.
+    criadas: Mutex<HashMap<String, (String, PathBuf)>>,
 }
 
 impl Default for Servico {
@@ -195,7 +202,8 @@ impl Default for Servico {
 impl Servico {
     pub fn novo(pasta_config: PathBuf) -> Self {
         let config = Config::carregar(&pasta_config);
-        Servico { pasta_config, config: Mutex::new(config), repos: Mutex::new(vec![]), escrita: Mutex::new(()), desfazer: Mutex::new(vec![]), gh: Mutex::new("gh".into()) }
+        Servico { pasta_config, config: Mutex::new(config), repos: Mutex::new(vec![]), escrita: Mutex::new(()), desfazer: Mutex::new(vec![]), gh: Mutex::new("gh".into()),
+            terminais: Terminais::default(), sessoes: Mutex::new(vec![]), criadas: Mutex::new(HashMap::new()) }
     }
 
     pub fn config(&self) -> Config {
@@ -411,6 +419,154 @@ impl Servico {
             itens::organizar(&self.dados(), projeto);
         }
         Ok(feito)
+    }
+
+    // ---- central de IA ----
+
+    pub fn painel_sessoes(&self) -> Painel {
+        let repos: Vec<(String, String)> =
+            trancar(&self.repos).iter().map(|r| (r.id.clone(), r.caminho.clone())).collect();
+        let mut painel = sessoes::detectar(&self.config().programas, &repos);
+        let abertos = self.terminais.lista();
+        for s in &mut painel.sessoes {
+            let criada = s.id_anexo.as_ref().map(|i| format!("claude-id:{i}"));
+            s.terminal = abertos
+                .iter()
+                .find(|t| {
+                    t.chave.as_ref().is_some_and(|c| *c == s.chave || Some(c) == criada.as_ref())
+                        || (t.pid.is_some() && t.pid == s.pid)
+                })
+                .map(|t| t.id);
+            if s.terminal.is_some() {
+                s.instrucao = None;
+            }
+        }
+        *trancar(&self.sessoes) = painel.sessoes.clone();
+        painel
+    }
+
+    pub fn terminais(&self) -> Vec<terminal::Info> {
+        self.terminais.lista()
+    }
+
+    fn comando_da(&self, f: Ferramenta, args: Vec<String>, pasta: PathBuf) -> Resultado<Comando> {
+        let programa = f.programa(&self.config().programas).to_string();
+        let caminho = plataforma::achar_programa(&programa)
+            .ok_or_else(|| msg(format!("{} não foi encontrado (\"{programa}\").", f.nome())))?;
+        Ok(Comando { programa: caminho.to_string_lossy().into_owned(), args, pasta })
+    }
+
+    /// Conecta um terminal do app a uma sessão detectada.
+    pub fn abrir_sessao(
+        &self,
+        chave: &str,
+        colunas: u16,
+        linhas: u16,
+        receber: impl Fn(Evento) + Send + 'static,
+    ) -> Resultado<terminal::Info> {
+        if let Some(t) = self.terminais.lista().into_iter().find(|t| t.chave.as_deref() == Some(chave)) {
+            return Err(msg(format!("\"{}\" já está aberta em um terminal.", t.titulo)));
+        }
+        let (id, projeto, pasta, titulo) = if let Some(id) = chave.strip_prefix("claude-id:") {
+            let (projeto, pasta) = trancar(&self.criadas).get(id).cloned().ok_or_else(|| msg("Sessão desconhecida."))?;
+            (id.to_string(), Some(projeto), pasta, "Claude Code".to_string())
+        } else {
+            let lista = trancar(&self.sessoes);
+            let s = lista.iter().find(|s| s.chave == chave).ok_or_else(|| msg("Essa sessão não está mais na lista."))?;
+            let id = s.id_anexo.clone().ok_or_else(|| msg(s.instrucao.clone().unwrap_or_default()))?;
+            let titulo = s.nome.clone().unwrap_or_else(|| s.ferramenta_nome.to_string());
+            (id, s.projeto.clone(), PathBuf::from(&s.pasta), titulo)
+        };
+        let comando = self.comando_da(Ferramenta::Claude, vec!["attach".into(), id], pasta)?;
+        let info = terminal::Info { chave: Some(chave.to_string()), projeto, titulo, ..Default::default() };
+        self.terminais.abrir(&comando, info, colunas, linhas, receber)
+    }
+
+    /// Começa uma conversa nova no projeto, opcionalmente já com uma tarefa.
+    /// O Claude nasce em segundo plano: quando `Saiu` trouxer o identificador
+    /// (`sessoes::id_criado`), conecte com `abrir_sessao("claude-id:…")`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn nova_sessao(
+        &self,
+        projeto: &str,
+        ferramenta: Ferramenta,
+        tarefa: Option<&str>,
+        worktree: bool,
+        colunas: u16,
+        linhas: u16,
+        receber: impl Fn(Evento) + Send + 'static,
+    ) -> Resultado<terminal::Info> {
+        let repo = self.repo(projeto)?;
+        let pedido = tarefa.map(|arquivo| self.pedido_para_ia(projeto, Some((Tipo::Tarefa, arquivo)))).transpose()?;
+        let args = sessoes::args_nova(ferramenta, pedido.as_deref(), worktree);
+        let pasta = PathBuf::from(&repo.caminho);
+        let comando = self.comando_da(ferramenta, args, pasta)?;
+        let claude = ferramenta == Ferramenta::Claude;
+        let info = terminal::Info {
+            projeto: Some(projeto.to_string()),
+            titulo: format!("{} · {}", ferramenta.nome(), repo.nome),
+            encerra_ao_fechar: !claude,
+            ..Default::default()
+        };
+        self.terminais.abrir(&comando, info, colunas, linhas, receber)
+    }
+
+    /// Registra a sessão que o `claude --bg` acabou de criar, para poder conectar.
+    pub fn registrar_criada(&self, projeto: &str, saida: &str) -> Option<String> {
+        let id = sessoes::id_criado(saida)?;
+        let pasta = PathBuf::from(self.repo(projeto).ok()?.caminho);
+        trancar(&self.criadas).insert(id.clone(), (projeto.to_string(), pasta));
+        Some(format!("claude-id:{id}"))
+    }
+
+    /// Continua a última conversa de uma ferramenta na pasta do projeto.
+    pub fn retomar_sessao(
+        &self,
+        projeto: &str,
+        ferramenta: Ferramenta,
+        colunas: u16,
+        linhas: u16,
+        receber: impl Fn(Evento) + Send + 'static,
+    ) -> Resultado<terminal::Info> {
+        let repo = self.repo(projeto)?;
+        // A mesma conversa nunca é aberta duas vezes.
+        let viva = self
+            .painel_sessoes()
+            .sessoes
+            .iter()
+            .any(|s| s.viva && s.ferramenta == ferramenta && s.projeto.as_deref() == Some(projeto));
+        if viva {
+            return Err(msg(format!("Há uma sessão do {} aberta neste projeto. Feche-a antes de retomar.", ferramenta.nome())));
+        }
+        let comando = self.comando_da(ferramenta, sessoes::args_retomar(ferramenta), PathBuf::from(&repo.caminho))?;
+        let info = terminal::Info {
+            projeto: Some(projeto.to_string()),
+            titulo: format!("{} · {}", ferramenta.nome(), repo.nome),
+            encerra_ao_fechar: true,
+            ..Default::default()
+        };
+        self.terminais.abrir(&comando, info, colunas, linhas, receber)
+    }
+
+    pub fn escrever_terminal(&self, id: u32, dados: &[u8]) -> Resultado<()> {
+        self.terminais.escrever(id, dados)
+    }
+
+    pub fn redimensionar_terminal(&self, id: u32, colunas: u16, linhas: u16) -> Resultado<()> {
+        self.terminais.redimensionar(id, colunas, linhas)
+    }
+
+    pub fn fechar_terminal(&self, id: u32) {
+        self.terminais.fechar(id);
+    }
+
+    /// A tarefa foi entregue a uma sessão: fica "fazendo" e ligada a ela.
+    pub fn entregar_tarefa(&self, projeto: &str, arquivo: &str, sessao: &str) -> Resultado<Item> {
+        let _trava = trancar(&self.escrita);
+        let dados = self.dados();
+        let item = itens::entregar(&dados, projeto, arquivo, sessao)?;
+        itens::organizar(&dados, projeto);
+        Ok(item)
     }
 
     /// Manda para a lixeira a cópia feita ao ativar as notas.

@@ -2,6 +2,8 @@
 pub mod area;
 pub mod busca;
 pub mod cofre;
+pub mod sessoes;
+pub mod terminal;
 pub mod config;
 pub mod dados;
 pub mod envio;

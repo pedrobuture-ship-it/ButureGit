@@ -9,11 +9,13 @@ base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 notify = "8"
 png = "0.18"
+portable-pty = "0.9"
 rayon = "1"
 regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml_ng = "0.10"
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 thiserror = "2"
 zip = { version = "8", default-features = false, features = ["deflate"] }
 

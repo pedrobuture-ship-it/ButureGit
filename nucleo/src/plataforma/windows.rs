@@ -39,6 +39,11 @@ pub fn programas_padrao() -> Programas {
         terminal: "wt.exe -d {caminho}".into(),
         arquivos: "explorer.exe {caminho}".into(),
         lazygit: "wt.exe -d {caminho} lazygit".into(),
+        claude: "claude".into(),
+        agy: "agy".into(),
+        codex: "codex".into(),
+        gemini: "gemini".into(),
+        opencode: "opencode".into(),
     }
 }
 

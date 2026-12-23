@@ -73,3 +73,28 @@ pub fn abrir_programa(modelo: &str, caminho: &Path) -> Resultado<()> {
 pub fn pasta_pessoal() -> PathBuf {
     std::env::home_dir().unwrap_or_else(|| PathBuf::from("."))
 }
+
+/// Onde está um programa. Um app aberto pelo menu nem sempre herda o PATH do
+/// terminal, então olhamos também as pastas pessoais de instalação.
+pub fn achar_programa(programa: &str) -> Option<PathBuf> {
+    let nome = programa.trim();
+    if nome.is_empty() {
+        return None;
+    }
+    let caminho = Path::new(nome);
+    if caminho.components().count() > 1 {
+        return caminho.is_file().then(|| caminho.to_path_buf());
+    }
+    let extensoes: &[&str] = if cfg!(windows) { &["exe", "cmd", "bat"] } else { &[""] };
+    let pessoais = [".local/bin", "bin", ".npm-global/bin", ".bun/bin", ".cargo/bin"].map(|p| pasta_pessoal().join(p));
+    let do_path: Vec<PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
+    do_path.iter().chain(&pessoais).find_map(|pasta| {
+        extensoes.iter().map(|e| pasta.join(nome).with_extension(e)).find(|c| c.is_file())
+    })
+}
+
+/// Comando para um programa configurado, sem passar por shell.
+pub fn comando_de(programa: &str) -> Resultado<Command> {
+    let caminho = achar_programa(programa).ok_or_else(|| msg(format!("\"{programa}\" não foi encontrado.")))?;
+    Ok(Command::new(caminho))
+}

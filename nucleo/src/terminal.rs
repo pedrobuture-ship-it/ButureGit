@@ -1,0 +1,167 @@
+//! Terminais dentro do app (pseudo-terminal). Não sabe nada sobre a interface:
+//! entrega os bytes a quem abriu.
+use std::collections::HashMap;
+use std::io::{Read, Write};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, PtySize};
+use serde::Serialize;
+
+use crate::erro::msg;
+use crate::Resultado;
+
+/// Variáveis que fariam uma IA aberta aqui pensar que roda dentro de outra sessão,
+/// caso o app tenha sido iniciado a partir de uma.
+const DA_SESSAO_PAI: [&str; 8] = [
+    "CLAUDECODE",
+    "CLAUDE_CODE_ENTRYPOINT",
+    "CLAUDE_CODE_SSE_PORT",
+    "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_CODE_CHILD_SESSION",
+    "CLAUDE_CODE_EXECPATH",
+    "CLAUDE_CODE_MESSAGING_SOCKET",
+    "AI_AGENT",
+];
+/// Quanto da saída fica guardado para ler o que o programa disse ao terminar.
+const CAUDA: usize = 16 * 1024;
+
+#[derive(Debug, Clone)]
+pub struct Comando {
+    pub programa: String,
+    pub args: Vec<String>,
+    pub pasta: PathBuf,
+}
+
+/// O que identifica um terminal para a interface.
+#[derive(Debug, Clone, Serialize, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Info {
+    pub id: u32,
+    /// Sessão que ele mostra, para não abrir a mesma duas vezes.
+    pub chave: Option<String>,
+    pub projeto: Option<String>,
+    pub titulo: String,
+    pub pid: Option<u32>,
+    /// Fechar o app encerra o que está aqui (uma conexão a segundo plano, não).
+    pub encerra_ao_fechar: bool,
+}
+
+pub enum Evento {
+    Dados(Vec<u8>),
+    Saiu { codigo: u32, fim: String },
+}
+
+struct Terminal {
+    info: Info,
+    master: Box<dyn MasterPty + Send>,
+    escrita: Arc<Mutex<Box<dyn Write + Send>>>,
+    matar: Box<dyn ChildKiller + Send + Sync>,
+}
+
+#[derive(Default)]
+pub struct Terminais {
+    mapa: Arc<Mutex<HashMap<u32, Terminal>>>,
+    ultimo: AtomicU32,
+}
+
+fn trancar<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn tamanho(colunas: u16, linhas: u16) -> PtySize {
+    PtySize { cols: colunas.clamp(2, 1000), rows: linhas.clamp(2, 1000), pixel_width: 0, pixel_height: 0 }
+}
+
+impl Terminais {
+    pub fn abrir(
+        &self,
+        comando: &Comando,
+        mut info: Info,
+        colunas: u16,
+        linhas: u16,
+        receber: impl Fn(Evento) + Send + 'static,
+    ) -> Resultado<Info> {
+        let falha = |o: &str, e: &dyn std::fmt::Display| msg(format!("{o}: {e}"));
+        let par = native_pty_system()
+            .openpty(tamanho(colunas, linhas))
+            .map_err(|e| falha("Não consegui abrir um terminal", &e))?;
+        let mut c = CommandBuilder::new(&comando.programa);
+        c.args(&comando.args);
+        c.cwd(&comando.pasta);
+        for nome in DA_SESSAO_PAI {
+            c.env_remove(nome);
+        }
+        c.env("TERM", "xterm-256color");
+        c.env("COLORTERM", "truecolor");
+        let mut filho = par
+            .slave
+            .spawn_command(c)
+            .map_err(|e| falha(&format!("Não consegui abrir \"{}\"", comando.programa), &e))?;
+        // Sem isto a leitura nunca vê o fim quando o programa sai.
+        drop(par.slave);
+        let mut leitura = par.master.try_clone_reader().map_err(|e| falha("Terminal sem leitura", &e))?;
+        let escrita = par.master.take_writer().map_err(|e| falha("Terminal sem escrita", &e))?;
+
+        info.id = self.ultimo.fetch_add(1, Ordering::Relaxed) + 1;
+        info.pid = filho.process_id();
+        let terminal = Terminal {
+            info: info.clone(),
+            master: par.master,
+            escrita: Arc::new(Mutex::new(escrita)),
+            matar: filho.clone_killer(),
+        };
+        trancar(&self.mapa).insert(info.id, terminal);
+
+        let (mapa, id) = (self.mapa.clone(), info.id);
+        std::thread::spawn(move || {
+            let mut bloco = [0u8; 16 * 1024];
+            let mut cauda: Vec<u8> = Vec::new();
+            loop {
+                match leitura.read(&mut bloco) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => {
+                        cauda.extend_from_slice(&bloco[..n]);
+                        if cauda.len() > CAUDA {
+                            cauda.drain(..cauda.len() - CAUDA);
+                        }
+                        receber(Evento::Dados(bloco[..n].to_vec()));
+                    }
+                }
+            }
+            let codigo = filho.wait().map_or(1, |s| s.exit_code());
+            trancar(&mapa).remove(&id);
+            receber(Evento::Saiu { codigo, fim: String::from_utf8_lossy(&cauda).into_owned() });
+        });
+        Ok(info)
+    }
+
+    pub fn escrever(&self, id: u32, dados: &[u8]) -> Resultado<()> {
+        let escrita = trancar(&self.mapa).get(&id).map(|t| t.escrita.clone()).ok_or_else(|| msg("Este terminal já foi encerrado."))?;
+        // A trava do mapa já foi solta: um programa parado não segura os outros.
+        let mut escrita = trancar(&escrita);
+        escrita.write_all(dados)?;
+        escrita.flush()?;
+        Ok(())
+    }
+
+    pub fn redimensionar(&self, id: u32, colunas: u16, linhas: u16) -> Resultado<()> {
+        if let Some(t) = trancar(&self.mapa).get(&id) {
+            t.master.resize(tamanho(colunas, linhas)).map_err(|e| msg(e.to_string()))?;
+        }
+        Ok(())
+    }
+
+    pub fn fechar(&self, id: u32) {
+        if let Some(mut t) = trancar(&self.mapa).remove(&id) {
+            let _ = t.matar.kill();
+        }
+    }
+
+    pub fn lista(&self) -> Vec<Info> {
+        let mut l: Vec<Info> = trancar(&self.mapa).values().map(|t| t.info.clone()).collect();
+        l.sort_by_key(|i| i.id);
+        l
+    }
+}

@@ -111,6 +111,7 @@ fn interpretar(projeto: &str, tipo: Tipo, arquivo: &str, conteudo: &str) -> Item
         criada: None,
         concluida: None,
         commits: vec![],
+        sessao: None,
         corpo: String::new(),
         versao: versao(conteudo),
         aviso: None,
@@ -162,6 +163,7 @@ fn interpretar(projeto: &str, tipo: Tipo, arquivo: &str, conteudo: &str) -> Item
         }
         item.concluida = campo(&mapa, "concluida");
         item.commits = vinculos(&mapa);
+        item.sessao = campo(&mapa, "sessao");
         if !avisos.is_empty() {
             item.aviso = Some(avisos.join("; "));
         }
@@ -421,6 +423,23 @@ pub fn salvar(dados: &Path, projeto: &str, tipo: Tipo, arquivo: &str, edicao: &E
     let mut mapa = cabecalho.unwrap_or_default();
     aplicar(&mut mapa, tipo, edicao);
     gravar_atomico(&destino, montar_documento(&mapa, &edicao.corpo).as_bytes())?;
+    ler(dados, projeto, tipo, arquivo)
+}
+
+pub fn entregar(dados: &Path, projeto: &str, arquivo: &str, sessao: &str) -> Resultado<Item> {
+    let tipo = Tipo::Tarefa;
+    let destino = caminho(dados, projeto, tipo, arquivo)?;
+    let conteudo = std::fs::read_to_string(&destino).map_err(|_| msg("Não consegui ler a tarefa."))?;
+    let atual = interpretar(projeto, tipo, arquivo, &conteudo);
+    if atual.aviso.is_some() {
+        return Err(msg("Corrija o aviso no arquivo antes de editar pelo app."));
+    }
+    let (cabecalho, corpo) = ler_documento(&conteudo).map_err(msg)?;
+    let mut mapa = cabecalho.unwrap_or_default();
+    definir(&mut mapa, "status", Some(Value::String("fazendo".into())));
+    definir(&mut mapa, "concluida", None);
+    definir(&mut mapa, "sessao", Some(Value::String(sessao.to_string())));
+    gravar_atomico(&destino, montar_documento(&mapa, &corpo).as_bytes())?;
     ler(dados, projeto, tipo, arquivo)
 }
 

@@ -89,6 +89,8 @@ pub struct Item {
     pub criada: Option<String>,
     pub concluida: Option<String>,
     pub commits: Vec<Vinculo>,
+    /// Sessão de IA a que a tarefa foi entregue.
+    pub sessao: Option<String>,
     pub corpo: String,
     pub versao: String,
     /// Preenchido quando o arquivo está com formato inválido: o app não o sobrescreve.

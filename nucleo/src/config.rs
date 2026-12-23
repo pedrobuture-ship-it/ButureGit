@@ -11,6 +11,12 @@ pub struct Programas {
     pub terminal: String,
     pub arquivos: String,
     pub lazygit: String,
+    /// Ferramentas de IA. Vazio volta ao nome padrão.
+    pub claude: String,
+    pub agy: String,
+    pub codex: String,
+    pub gemini: String,
+    pub opencode: String,
 }
 
 impl Default for Programas {
@@ -34,6 +40,8 @@ pub struct Config {
     /// Usados nos commits das notas quando o repositório não tem nome e e-mail.
     pub git_nome: String,
     pub git_email: String,
+    /// Aviso do sistema quando uma sessão de IA passa a esperar a pessoa.
+    pub avisar_sessoes: bool,
 }
 
 impl Default for Config {
@@ -50,6 +58,7 @@ impl Default for Config {
             programas: Programas::default(),
             git_nome: String::new(),
             git_email: String::new(),
+            avisar_sessoes: true,
         }
     }
 }

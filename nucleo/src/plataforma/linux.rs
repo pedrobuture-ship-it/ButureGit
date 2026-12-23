@@ -28,6 +28,11 @@ pub fn programas_padrao() -> Programas {
         terminal: "konsole --workdir {caminho}".into(),
         arquivos: "dolphin {caminho}".into(),
         lazygit: "konsole --workdir {caminho} -e lazygit".into(),
+        claude: "claude".into(),
+        agy: "agy".into(),
+        codex: "codex".into(),
+        gemini: "gemini".into(),
+        opencode: "opencode".into(),
     }
 }
 
