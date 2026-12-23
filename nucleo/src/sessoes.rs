@@ -92,6 +92,10 @@ pub struct Sessao {
     pub pid: Option<u32>,
     /// Terminal do app que já a mostra.
     pub terminal: Option<u32>,
+    /// Identificador da conversa, para retomá-la depois (só o Claude).
+    pub sessao_id: Option<String>,
+    /// Em quantos lugares a mesma conversa está aberta.
+    pub copias: u32,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -137,7 +141,7 @@ pub struct Processo {
     pub pasta: Option<PathBuf>,
 }
 
-fn id_valido(id: &str) -> bool {
+pub fn id_valido(id: &str) -> bool {
     !id.is_empty() && !id.starts_with('-') && id.len() <= 80 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
@@ -165,6 +169,8 @@ pub fn do_claude(json: &str) -> Resultado<Vec<Sessao>> {
             let segundo_plano = texto("kind") == Some("background");
             let id_anexo = texto("id").filter(|i| segundo_plano && id_valido(i)).map(str::to_string);
             Some(Sessao {
+                sessao_id: texto("sessionId").filter(|i| id_valido(i)).map(str::to_string),
+                copias: 1,
                 chave: format!("claude:{sessao}"),
                 ferramenta: Ferramenta::Claude,
                 ferramenta_nome: Ferramenta::Claude.nome(),
@@ -223,6 +229,8 @@ pub fn de_processos(processos: &[Processo]) -> Vec<Sessao> {
             }
             let pasta = p.pasta.as_ref()?.to_string_lossy().into_owned();
             Some(Sessao {
+                sessao_id: None,
+                copias: 1,
                 chave: format!("{}:{}", ferramenta.chave(), p.pid),
                 ferramenta,
                 ferramenta_nome: ferramenta.nome(),
@@ -378,6 +386,29 @@ pub fn args_retomar(f: Ferramenta) -> Vec<String> {
         Ferramenta::Opencode => &["--continue"],
     };
     args.iter().map(|s| s.to_string()).collect()
+}
+
+/// Continua uma conversa específica do Claude.
+pub fn args_conversa(sessao: &str) -> Vec<String> {
+    vec!["--resume".into(), sessao.into()]
+}
+
+/// A mesma conversa em dois processos vira um item só, preferindo o que está no app.
+pub fn juntar_copias(sessoes: &mut Vec<Sessao>) {
+    let mut saida: Vec<Sessao> = Vec::new();
+    for s in sessoes.drain(..) {
+        match saida.iter_mut().find(|o| o.chave == s.chave) {
+            Some(o) => {
+                let copias = o.copias + s.copias;
+                if o.terminal.is_none() && s.terminal.is_some() {
+                    *o = s;
+                }
+                o.copias = copias;
+            }
+            None => saida.push(s),
+        }
+    }
+    *sessoes = saida;
 }
 
 /// O identificador que o `claude --bg` mostra ao criar a sessão.

@@ -29,7 +29,12 @@ cd empacotamento && makepkg -si
 - **Sessões de IA**: veja e abra suas sessões de IA ao lado do projeto. Veja abaixo.
 - Fetch, pull (só avanço direto) e push (sem `--force`), com confirmação em pull e push.
 - Issues e PRs pelo GitHub CLI (`gh`), quando o remoto é do GitHub.
-- Busca, favoritos, repos ocultos e backup em `.zip`.
+- Barra lateral com **Abertos agora**, **Favoritos**, **Recentes** e **grupos** seus (crie, arraste os projetos,
+  botão direito para as ações) e filtro por nome.
+- **Ir para** (`Ctrl+P`; dentro do terminal, `Ctrl+Shift+P`): projetos, sessões e tarefas.
+- Ao reabrir, o app volta à tela em que você estava e oferece o que estava aberto nos terminais. Nada é retomado
+  sozinho.
+- Busca, repos ocultos e backup em `.zip`.
 
 ## Onde ficam as coisas
 
@@ -67,12 +72,14 @@ A tela **Sessões** mostra o que está aberto em cada projeto e quem está esper
 | Antigravity CLI, Codex, Gemini CLI, OpenCode | "aberta" | só as abertas no app |
 | Claude Desktop, Zed, Antigravity (apps) | o nome do app aberto, sem o projeto | não |
 
-- **Terminal** abre, dentro do app, o seu shell na pasta do projeto (o do sistema fica em **⋯ > Abrir no terminal do sistema**). Digite `claude` (ou outra
-  ferramenta) e o app reconhece a conversa. Custa o mesmo que fora do app: é o mesmo programa.
-- Uma sessão aberta em outro terminal não pode ser puxada para dentro do app. Saia dela com `/exit` e use
-  **Nova sessão > Retomar a última**. No Claude também dá para digitar `/bg` nela, que gasta um pouco mais.
-- Ao abrir uma sessão, a tela se divide: o projeto de um lado, o terminal do outro. Arraste a divisória, amplie
-  qualquer lado e troque de workspace pelas abas ou com `Ctrl+Tab`.
+- **Terminal** abre, dentro do app, o seu shell na pasta do projeto (o do sistema fica em **Abrir em**). Digite
+  `claude` (ou outra ferramenta) e o app reconhece a conversa. Custa o mesmo que fora do app: é o mesmo programa.
+- **O terminal segue o projeto**: cada um mostra o seu. **Fixar** (alfinete) deixa uma conversa visível em todas as
+  telas. Ele pode ficar à direita ou embaixo, e `Ctrl+'` mostra ou esconde.
+- Na tela Sessões a conversa abre ao lado da lista, com filtros por **esperando você** e **trabalhando**.
+- **Trazer para cá**: para uma conversa aberta em outro terminal. Saia dela lá (`/exit`) e o app a retoma sozinho.
+  No Claude também dá para digitar `/bg` nela, que gasta um pouco mais.
+- **Recentes** retoma conversas já encerradas do Claude. O app avisa quando a mesma conversa está em dois lugares.
 - **Nova sessão** abre a ferramenta no projeto, já com uma tarefa se você quiser. Para o Claude, dá para usar um
   worktree separado, para duas sessões não mexerem nos mesmos arquivos.
 - Arraste uma tarefa até o terminal (ou **Enviar para a sessão**): o pedido aparece escrito e só vai quando você
@@ -93,7 +100,8 @@ A tela **Sessões** mostra o que está aberto em cada projeto e quem está esper
 - O diff ignora programas externos (`diff.external`, `textconv`) e verificação de assinatura configurados no repositório.
 - "Sem push" compara com o último fetch.
 - Sessões de IA: os comandos são montados pelo app a partir de uma lista fixa, sem opções que pulem permissões. O app
-  lê pasta, nome e situação das sessões; não lê nem guarda as conversas.
+  lê pasta, nome e situação das sessões; não lê nem guarda o conteúdo das conversas. Para retomá-las, guarda o
+  identificador, o nome, a pasta e a data em `lateral.json`, na pasta de configurações (junto com os grupos).
 
 ## Desenvolver
 

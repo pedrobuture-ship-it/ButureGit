@@ -38,6 +38,7 @@ async function abrir(page: Page) {
       antes: [] as any[],
       revisoes: [] as any[],
       perdidos: [] as any[],
+      lateral: { grupos: [] as any[], recentes: [] as string[], conversas: [] as any[], aviso: null },
     };
     const agora = Math.floor(Date.now() / 1000);
     const commit = (n: number, titulo: string, pais: number[], coluna: number, extra: object = {}) => ({
@@ -53,7 +54,7 @@ async function abrir(page: Page) {
     const callbacks = new Map<number, (x: unknown) => void>();
     const sessao = (chave: string, situacao: string, extra: object) => ({
       chave, ferramenta: 'claude', ferramentaNome: 'Claude Code', nome: chave, pasta: '/repos/alfa', projeto: 'alfa', situacao,
-      esperando: null, inicio: Date.now() - 60000, viva: true, conectavel: true, instrucao: null, terminal: null, ...extra,
+      esperando: null, inicio: Date.now() - 60000, viva: true, conectavel: true, instrucao: null, terminal: null, sessaoId: null, copias: 1, ...extra,
     });
     (estado as any).painel = {
       sessoes: [
@@ -89,6 +90,23 @@ async function abrir(page: Page) {
         ? { novidades: 1, conflitos: [] }
         : { novidades: 1, conflitos: [{ caminho: 'tarefas/0001-velha.md', meu: 'texto daqui', deles: null }] },
       painel_sessoes: () => structuredClone((estado as any).painel),
+      lateral: () => estado.lateral,
+      mudar_lateral: ({ acao: a }) => {
+        const l = estado.lateral;
+        const grupo = (nome: string) => l.grupos.find((g) => g.nome === nome);
+        if (a.acao === 'visitar') l.recentes = [a.projeto, ...l.recentes.filter((r) => r !== a.projeto)];
+        if (a.acao === 'criarGrupo') l.grupos.push({ nome: a.nome.trim(), recolhido: false, projetos: [] });
+        if (a.acao === 'renomearGrupo') grupo(a.grupo).nome = a.nome.trim();
+        if (a.acao === 'excluirGrupo') l.grupos = l.grupos.filter((g) => g.nome !== a.grupo);
+        if (a.acao === 'recolher') grupo(a.grupo).recolhido = a.recolhido;
+        if (a.acao === 'mover') {
+          for (const g of l.grupos) g.projetos = g.projetos.filter((p: string) => p !== a.projeto);
+          if (a.grupo) grupo(a.grupo).projetos.push(a.projeto);
+        }
+        return l;
+      },
+      marcar: (a) => void Object.assign(estado.repos.find((r: any) => r.id === a.projeto)!, a.marca === 'favorito' ? { favorito: a.valor } : {}),
+      retomar_conversa: (a) => ligarTerminal(a, `claude:${a.sessao}`, true),
       abrir_sessao: (a) => ligarTerminal(a, a.chave, false),
       nova_sessao: (a) => ligarTerminal(a, null, true),
       retomar_sessao: (a) => ligarTerminal(a, null, true),
@@ -520,28 +538,25 @@ test('enviar notas: público pede liberação, mostra o que vai e o que parece s
   expect(erros).toEqual([]);
 });
 
-test('sessões: lista, abre ao lado do app, envia tarefa sem Enter e troca de workspace', async ({ page }) => {
+test('sessões: abre ao lado da lista, o terminal segue o projeto, fixa e muda de lugar', async ({ page }) => {
   const erros = await abrir(page);
-  await expect(page.getByRole('cell', { name: /repos\/alfa/ })).toContainText('2 IA');
   await page.getByRole('button', { name: 'Sessões', exact: true }).click();
-  await expect(page.getByText('Zed')).toBeVisible();
-  const fora = page.getByRole('article', { name: 'em outro terminal' });
-  await expect(fora).toContainText('/bg');
-  await expect(fora.getByRole('button', { name: 'Abrir' })).toHaveCount(0);
-
   await page.getByRole('article', { name: 'em segundo plano' }).getByRole('button', { name: 'Abrir' }).click();
   const painel = page.getByRole('region', { name: 'Sessões abertas' });
   await expect(painel).toContainText('sessao falsa pronta');
-  await expect(page.getByRole('heading', { name: 'alfa' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'alfa', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sessões' })).toBeVisible();
 
   // Abrir de novo leva ao mesmo terminal, com o cursor nele.
+  await page.getByRole('button', { name: 'Visão geral', exact: true }).click();
+  await expect(painel).toHaveCount(0);
   await page.getByRole('button', { name: 'Sessões', exact: true }).click();
   await page.getByRole('article', { name: 'em segundo plano' }).getByRole('button', { name: 'Abrir' }).click();
   await expect(painel.locator('.xterm-helper-textarea')).toBeFocused();
   expect(await chamadas(page, 'abrir_sessao')).toHaveLength(1);
 
-  // Meio a meio: a tarefa vai para o terminal pelo botão, sem Enter.
+  // No projeto, a tarefa vai para o terminal pelo botão, sem Enter.
+  await page.getByRole('button', { name: 'alfa', exact: true }).click();
+  await page.getByRole('tab', { name: /Tarefas/ }).click();
   await page.getByRole('button', { name: /Velha/ }).click();
   await page.getByRole('button', { name: 'Enviar para a sessão' }).click();
   await expect.poll(async () => (await chamadas(page, 'entregar_tarefa')).length).toBe(1);
@@ -558,31 +573,184 @@ test('sessões: lista, abre ao lado do app, envia tarefa sem Enter e troca de wo
   await page.mouse.up();
   await expect.poll(async () => (await chamadas(page, 'entregar_tarefa')).length).toBe(2);
 
-  // Cada workspace lembra a sua divisão.
+  // Cada projeto lembra a sua divisão, à direita ou embaixo.
   await page.getByRole('button', { name: 'Ampliar o terminal' }).click();
   await expect(page.getByRole('main')).toBeHidden();
   await page.getByRole('button', { name: 'Voltar à divisão' }).click();
   await page.getByRole('separator', { name: 'Largura do terminal' }).focus();
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByRole('separator', { name: 'Largura do terminal' })).toHaveAttribute('aria-valuenow', '45');
+  await page.getByRole('button', { name: 'Terminal embaixo' }).click();
+  await page.getByRole('separator', { name: 'Altura do terminal' }).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('separator', { name: 'Altura do terminal' })).toHaveAttribute('aria-valuenow', '50');
+  await page.getByRole('button', { name: 'Terminal à direita' }).click();
 
-  // Trocar de tela não apaga o terminal; o workspace traz o projeto de volta.
+  // Sem fixar, o terminal some em outras telas; Ctrl+Tab volta ao projeto com ele.
   await page.getByRole('button', { name: 'Visão geral', exact: true }).click();
-  await expect(painel).toContainText('sessao falsa pronta');
+  await expect(painel).toHaveCount(0);
   await page.keyboard.press('Control+Tab');
   await expect(page.getByRole('heading', { name: 'alfa' })).toBeVisible();
+  await expect(painel).toContainText('sessao falsa pronta');
+
+  // Fixado, aparece em todas as telas.
+  await painel.getByRole('button', { name: 'Fixar este terminal em todas as telas' }).click();
+  await page.getByRole('button', { name: 'Visão geral', exact: true }).click();
+  await expect(painel).toContainText('sessao falsa pronta');
+
+  // Ctrl+P é do programa no terminal; Ctrl+Shift+P abre o "Ir para".
+  await painel.locator('.xterm-helper-textarea').focus();
+  await page.keyboard.press('Control+p');
+  await expect(page.getByRole('combobox')).toHaveCount(0);
+  await page.keyboard.press('Control+Shift+P');
+  await expect(page.getByRole('combobox')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Ctrl+' esconde e mostra, inclusive de dentro do terminal.
+  await painel.locator('.xterm-helper-textarea').focus();
+  await page.keyboard.press("Control+'");
+  await expect(painel).toHaveCount(0);
+  await page.keyboard.press("Control+'");
+  await expect(painel).toContainText('sessao falsa pronta');
+  await painel.getByRole('button', { name: 'Soltar o terminal' }).click();
+  await expect(painel).toHaveCount(0);
 
   // Fechar uma conexão em segundo plano não pergunta nada.
+  await page.getByRole('button', { name: 'alfa', exact: true }).click();
   await painel.getByRole('button', { name: /^Fechar em segundo plano/ }).click();
   await expect(painel).toHaveCount(0);
   expect(await chamadas(page, 'fechar_terminal')).toHaveLength(1);
   expect(erros).toEqual([]);
 });
 
+test('lateral: filtro, grupos pelo menu e arrastando, favoritos e recentes', async ({ page }) => {
+  const erros = await abrir(page);
+  const lateral = page.getByRole('navigation', { name: 'Principal' });
+  // Quem tem IA aberta aparece primeiro.
+  await expect(lateral.getByRole('group', { name: 'Abertos agora' }).getByRole('button', { name: 'alfa' })).toBeVisible();
+
+  await lateral.getByRole('textbox', { name: 'Filtrar projetos' }).fill('bet');
+  await expect(lateral.getByRole('button', { name: 'alfa' })).toHaveCount(0);
+  await lateral.getByRole('textbox', { name: 'Filtrar projetos' }).press('Enter');
+  await expect(page.getByRole('heading', { name: 'beta' })).toBeVisible();
+  await expect(lateral.getByRole('group', { name: 'Recentes' }).getByRole('button', { name: 'beta' })).toBeVisible();
+
+  await lateral.getByRole('button', { name: 'Novo grupo' }).click();
+  await page.getByRole('textbox', { name: 'Nome do grupo' }).fill('Clientes');
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  const grupo = lateral.getByRole('group', { name: 'Grupo Clientes' });
+  await expect(grupo).toBeVisible();
+
+  // Arrastando um projeto para o grupo.
+  await lateral.getByRole('group', { name: 'Recentes' }).getByRole('button', { name: 'beta' }).dragTo(grupo.getByRole('button', { name: /Clientes/ }));
+  await expect(grupo.getByRole('button', { name: 'beta' })).toBeVisible();
+  await grupo.getByRole('button', { name: /Clientes/ }).click();
+  await expect(grupo.getByRole('button', { name: 'beta' })).toHaveCount(0);
+
+  // Pelo botão direito.
+  await lateral.getByRole('group', { name: 'Abertos agora' }).getByRole('button', { name: 'alfa' }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Mover para o grupo' }).click();
+  await page.getByRole('menuitem', { name: 'Clientes' }).click();
+  await grupo.getByRole('button', { name: /Clientes/ }).click();
+  await expect(grupo.getByRole('button', { name: 'alfa' })).toBeVisible();
+
+  await grupo.getByRole('button', { name: 'alfa' }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Favoritar' }).click();
+  await expect(lateral.getByRole('group', { name: 'Favoritos' }).getByRole('button', { name: 'alfa' })).toBeVisible();
+
+  await grupo.getByRole('button', { name: /Clientes/ }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: /Excluir o grupo/ }).click();
+  await expect(grupo).toHaveCount(0);
+  expect(erros).toEqual([]);
+});
+
+test('Ctrl+P pula para projeto e tarefa', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.keyboard.press('Control+p');
+  const busca = page.getByRole('combobox');
+  await busca.fill('beta');
+  await busca.press('Enter');
+  await expect(page.getByRole('heading', { name: 'beta' })).toBeVisible();
+
+  await page.keyboard.press('Control+p');
+  await busca.fill('velha');
+  await expect(page.getByRole('option')).toHaveCount(1);
+  await busca.press('Enter');
+  await expect(page.getByRole('heading', { name: 'alfa' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Título' })).toHaveValue('Velha');
+  expect(erros).toEqual([]);
+});
+
+test('sessões: trazer para cá espera a saída; recentes retoma; aviso de duas janelas', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.evaluate(() => {
+    const estado = (window as any).__simulado.estado;
+    Object.assign(estado.painel.sessoes[1], { sessaoId: 'abc', copias: 2 });
+    estado.lateral.conversas = [
+      { sessao: 'abc', nome: 'em outro terminal', pasta: '/repos/alfa', projeto: 'alfa', visto: Date.now() },
+      { sessao: 'velha', nome: 'Conversa de ontem', pasta: '/repos/alfa', projeto: 'alfa', visto: Date.now() - 86_400_000 },
+    ];
+  });
+  await page.getByRole('button', { name: 'Sessões', exact: true }).click();
+  const fora = page.getByRole('article', { name: 'em outro terminal' });
+  await expect(fora).toContainText('Aberta em 2 lugares');
+  await fora.getByRole('button', { name: 'Trazer para cá' }).click();
+  await expect(fora).toContainText('Saia dela no outro terminal');
+  expect(await chamadas(page, 'retomar_conversa')).toHaveLength(0);
+  await page.evaluate(() => (window as any).__simulado.estado.painel.sessoes.splice(1, 1));
+  await expect.poll(async () => (await chamadas(page, 'retomar_conversa')).length).toBe(1);
+  await expect(page.getByRole('region', { name: 'Sessões abertas' })).toContainText('sessao falsa pronta');
+
+  await page.getByRole('tab', { name: /Trabalhando/ }).click();
+  await expect(page.getByRole('article')).toHaveCount(1);
+  await page.getByRole('tab', { name: /Todas/ }).click();
+  await page.getByRole('article', { name: 'Conversa de ontem' }).getByRole('button', { name: 'Retomar' }).click();
+  await expect.poll(async () => (await chamadas(page, 'retomar_conversa')).length).toBe(2);
+  expect(((await chamadas(page, 'retomar_conversa')) as any[]).map((c) => c.args.sessao)).toEqual(['abc', 'velha']);
+  expect(erros).toEqual([]);
+});
+
+test('reabrir o app volta à tela e oferece o que estava aberto, sem abrir sozinho', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('cell', { name: /repos\/alfa/ }).click();
+  await page.getByRole('button', { name: 'Terminal', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Sessões abertas' })).toContainText('sessao falsa pronta');
+  await page.getByRole('tab', { name: /Notas/ }).click();
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'alfa' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /Notas/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('region', { name: 'Sessões abertas' })).toHaveCount(0);
+  expect(await chamadas(page, 'abrir_shell')).toHaveLength(0);
+  await page.getByRole('button', { name: 'Abrir o terminal' }).click();
+  await expect.poll(async () => (await chamadas(page, 'abrir_shell')).length).toBe(1);
+  await expect(page.getByRole('button', { name: 'Abrir o terminal' })).toHaveCount(0);
+  expect(erros).toEqual([]);
+});
+
+test('cabeçalho do projeto: menus e abas que não cabem', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('cell', { name: /repos\/alfa/ }).click();
+  await page.getByRole('button', { name: 'Abrir em' }).click();
+  await page.getByRole('menuitem', { name: 'lazygit' }).click();
+  expect(((await chamadas(page, 'abrir')) as any[]).map((c) => c.args.destino)).toEqual(['lazygit']);
+  await page.getByRole('button', { name: 'IA', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Retomar a última conversa' }).click();
+  await expect.poll(async () => (await chamadas(page, 'retomar_sessao')).length).toBe(1);
+
+  // Janela estreita: o que não cabe vai para o "⋯".
+  await page.setViewportSize({ width: 800, height: 700 });
+  await page.getByRole('button', { name: 'Mais abas' }).click();
+  await page.getByRole('menuitem', { name: /Branches/ }).click();
+  await expect(page.getByRole('tab', { name: /Branches/ })).toHaveAttribute('aria-selected', 'true');
+  expect(erros).toEqual([]);
+});
+
 test('nova sessão: avisa de sessão já aberta e só encerra depois de perguntar', async ({ page }) => {
   const erros = await abrir(page);
   await page.getByRole('cell', { name: /repos\/alfa/ }).click();
-  await page.getByRole('button', { name: 'Nova sessão', exact: true }).click();
+  await page.getByRole('button', { name: 'IA', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Nova sessão…' }).click();
   const dialogo = page.getByRole('dialog', { name: 'Nova sessão de IA' });
   await expect(dialogo).toContainText('Já há sessão aberta');
   await expect(dialogo.getByRole('checkbox', { name: /worktree separado/ })).toBeChecked();
@@ -610,6 +778,7 @@ test('terminal no app: abre o shell, só recebe tarefa com uma IA rodando e fech
   await expect(painel).toContainText('sessao falsa pronta');
 
   // Sem IA rodando, o pedido viraria um comando do shell: nada é escrito.
+  await page.getByRole('tab', { name: /Tarefas/ }).click();
   await page.getByRole('button', { name: /Velha/ }).click();
   await page.getByRole('button', { name: 'Enviar para a sessão' }).click();
   await expect(page.getByText('Abra uma IA neste terminal antes').first()).toBeVisible();

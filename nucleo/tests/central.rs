@@ -6,6 +6,7 @@ use std::sync::mpsc::{channel, Receiver};
 use std::time::Duration;
 
 use buturegit_nucleo::config::Config;
+use buturegit_nucleo::lateral::Acao;
 use buturegit_nucleo::modelos::{Edicao, Tipo};
 use buturegit_nucleo::servico::Servico;
 use buturegit_nucleo::sessoes::{Ferramenta, Situacao};
@@ -94,6 +95,7 @@ FIM
   ;;
   '') echo "conversa comum"; read x ;;
   Leia*) echo "conversa com pedido"; read x ;;
+  --resume) echo "retomada $2"; read x ;;
   --bg) echo 'backgrounded · feed0001' ;;
   attach) echo "conectado em $2 na pasta $(pwd)"; read x; echo "recebi:$x" ;;
 esac
@@ -239,4 +241,63 @@ fn shell_reconhece_a_sessao_que_roda_nele_e_encerra_junto() {
         std::thread::sleep(Duration::from_millis(50));
     }
     panic!("a sessão continuou viva depois de fechar o terminal");
+}
+
+#[test]
+fn lateral_guarda_grupos_recentes_e_nao_sobrescreve_arquivo_ilegivel() {
+    let c = cena();
+    let id = c.id.clone();
+    let caminho = c.repo.to_string_lossy().into_owned();
+    let l = c.servico.mudar_lateral(Acao::CriarGrupo { nome: " Clientes ".into() }).unwrap();
+    assert_eq!(l.grupos[0].nome, "Clientes");
+    assert!(c.servico.mudar_lateral(Acao::CriarGrupo { nome: "clientes".into() }).is_err());
+    let l = c.servico.mudar_lateral(Acao::Mover { projeto: id.clone(), grupo: Some("Clientes".into()) }).unwrap();
+    assert_eq!(l.grupos[0].projetos, vec![id.clone()]);
+    assert!(c.servico.mudar_lateral(Acao::Mover { projeto: "inventado".into(), grupo: None }).is_err());
+    let l = c.servico.mudar_lateral(Acao::Visitar { projeto: id.clone() }).unwrap();
+    assert_eq!(l.recentes, vec![id.clone()]);
+    let l = c.servico.mudar_lateral(Acao::RenomearGrupo { grupo: "Clientes".into(), nome: "Lojas".into() }).unwrap();
+    assert_eq!((l.grupos[0].nome.as_str(), l.grupos[0].projetos.len()), ("Lojas", 1));
+
+    let arquivo = c.tmp.path().join("config/lateral.json");
+    let texto = std::fs::read_to_string(&arquivo).unwrap();
+    assert!(texto.contains(&caminho));
+    // Campo que esta versão não conhece continua lá.
+    std::fs::write(&arquivo, texto.replacen('{', "{\"futuro\": 7,", 1)).unwrap();
+    c.servico.mudar_lateral(Acao::ExcluirGrupo { grupo: "Lojas".into() }).unwrap();
+    assert!(std::fs::read_to_string(&arquivo).unwrap().contains("futuro"));
+
+    std::fs::write(&arquivo, "quebrado").unwrap();
+    assert!(c.servico.mudar_lateral(Acao::Visitar { projeto: id }).is_err());
+    c.servico.painel_sessoes();
+    assert!(c.servico.lateral().aviso.is_some());
+    assert_eq!(std::fs::read_to_string(&arquivo).unwrap(), "quebrado");
+}
+
+#[test]
+fn conversa_vista_so_e_retomada_depois_de_fechada() {
+    let c = cena();
+    let repo = c.repo.display().to_string();
+    let lista = c.tmp.path().join("chamadas.txt.json");
+    let item = |pid: u32| {
+        format!(r#"{{"pid":{pid},"cwd":"{repo}","kind":"interactive","sessionId":"abc-1","name":"Loja nova","status":"idle"}}"#)
+    };
+    // A mesma conversa em dois processos vira um item só.
+    std::fs::write(&lista, format!("[{},{}]", item(1), item(2))).unwrap();
+    let painel = c.servico.painel_sessoes();
+    let claude: Vec<_> = painel.sessoes.iter().filter(|s| s.ferramenta == Ferramenta::Claude).collect();
+    assert_eq!((claude.len(), claude[0].copias), (1, 2));
+    assert_eq!(c.servico.lateral().conversas[0].nome, "Loja nova");
+
+    let erro = c.servico.retomar_conversa("abc-1", 80, 24, |_| {}).unwrap_err();
+    assert!(erro.to_string().contains("ainda está aberta"), "{erro}");
+    assert!(c.servico.retomar_conversa("--dangerously-skip-permissions", 80, 24, |_| {}).is_err());
+
+    std::fs::write(&lista, "[]").unwrap();
+    let (tx, rx) = channel();
+    let t = c.servico.retomar_conversa("abc-1", 80, 24, move |e| drop(tx.send(e))).unwrap();
+    ate_ver(&rx, "retomada abc-1");
+    assert_eq!((t.titulo.as_str(), t.projeto.as_deref()), ("Loja nova", Some(c.id.as_str())));
+    assert!(c.servico.retomar_conversa("abc-1", 80, 24, |_| {}).is_err(), "não abre duas vezes");
+    c.servico.fechar_terminal(t.id);
 }

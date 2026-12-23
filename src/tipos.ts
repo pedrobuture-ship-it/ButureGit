@@ -256,7 +256,36 @@ export interface Sessao {
   conectavel: boolean;
   instrucao: string | null;
   terminal: number | null;
+  /** Conversa do Claude, para retomar. */
+  sessaoId: string | null;
+  /** Em quantos lugares está aberta. */
+  copias: number;
 }
+export interface GrupoLateral {
+  nome: string;
+  recolhido: boolean;
+  projetos: string[];
+}
+export interface Conversa {
+  sessao: string;
+  nome: string;
+  pasta: string;
+  projeto: string | null;
+  visto: number;
+}
+export interface Lateral {
+  grupos: GrupoLateral[];
+  recentes: string[];
+  conversas: Conversa[];
+  aviso: string | null;
+}
+export type AcaoLateral =
+  | { acao: 'visitar'; projeto: string }
+  | { acao: 'criarGrupo'; nome: string }
+  | { acao: 'renomearGrupo'; grupo: string; nome: string }
+  | { acao: 'excluirGrupo'; grupo: string }
+  | { acao: 'recolher'; grupo: string; recolhido: boolean }
+  | { acao: 'mover'; projeto: string; grupo: string | null };
 export interface Painel {
   sessoes: Sessao[];
   apps: string[];

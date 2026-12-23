@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import {
   Badge, Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Menu, MenuItem, MenuList,
-  MenuPopover, MenuTrigger, Spinner, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow,
+  MenuPopover, MenuTrigger, MessageBar, MessageBarActions, MessageBarBody, Overflow, OverflowItem, Spinner, Tab, TabList, Table, TableBody,
+  TableCell, TableHeader, TableHeaderCell, TableRow, useIsOverflowItemVisible, useOverflowMenu,
 } from '@fluentui/react-components';
 import {
   ArrowDownload20Regular, ArrowUp20Regular, ArrowDown20Regular, Bot20Regular, BranchFork20Regular, Code20Regular,
-  Folder20Regular, Globe20Regular, MoreHorizontal20Regular, WindowConsole20Regular, ArrowLeft20Regular,
+  Folder20Regular, Globe20Regular, MoreHorizontal20Regular, WindowConsole20Regular, ArrowLeft20Regular, ChevronDown16Regular, Open20Regular,
 } from '@fluentui/react-icons';
 import { api, mensagemDe } from '../api';
 import { Itens } from '../componentes/Itens';
@@ -48,6 +49,27 @@ function GitHub({ repo }: { repo: Repo }) {
       ))}
     </>
   );
+}
+
+/** As abas que não couberam. */
+function MaisAbas({ abas, escolher }: { abas: { valor: Aba; nome: string }[]; escolher: (v: Aba) => void }) {
+  const { ref, isOverflowing } = useOverflowMenu<HTMLButtonElement>();
+  if (!isOverflowing) return null;
+  return (
+    <Menu>
+      <MenuTrigger disableButtonEnhancement>
+        <Button ref={ref} appearance="subtle" icon={<MoreHorizontal20Regular />} aria-label="Mais abas" />
+      </MenuTrigger>
+      <MenuPopover>
+        <MenuList>{abas.map((x) => <AbaEscondida key={x.valor} {...x} escolher={escolher} />)}</MenuList>
+      </MenuPopover>
+    </Menu>
+  );
+}
+
+function AbaEscondida({ valor, nome, escolher }: { valor: Aba; nome: string; escolher: (v: Aba) => void }) {
+  if (useIsOverflowItemVisible(valor)) return null;
+  return <MenuItem onClick={() => escolher(valor)}>{nome}</MenuItem>;
 }
 
 export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba: Aba; arquivo?: string; commit?: string; revisar?: boolean }) {
@@ -101,21 +123,69 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
 
   const github = repo.pagina?.startsWith('https://github.com/');
 
+  const ferramenta = central.painel.ferramentas.find((f) => f.instalada)?.ferramenta;
+  const anteriores = central.anteriores.filter((x) => x.projeto === repo.id);
+  const abas: { valor: Aba; nome: string }[] = [
+    { valor: 'resumo', nome: 'Resumo' },
+    { valor: 'commits', nome: `Commits (${repo.commits.toLocaleString('pt-BR')})` },
+    { valor: 'tarefas', nome: `Tarefas (${repo.tarefasAbertas})` },
+    { valor: 'notas', nome: `Notas (${repo.notas})` },
+    { valor: 'branches', nome: `Branches (${repo.branches.length})` },
+    ...(github ? [{ valor: 'github' as Aba, nome: 'GitHub' }] : []),
+  ];
+
   return (
     <div className={aba === 'commits' ? 'pagina cheia' : 'pagina'}>
-      <div className="cabecalho">
+      <div className="cabecalho projeto">
         <Button appearance="subtle" icon={<ArrowLeft20Regular />} aria-label="Voltar para a Visão geral" onClick={() => ir({ tela: 'geral' })} />
-        <h1>{repo.nome}</h1>
-        <Button icon={<Code20Regular />} onClick={() => abrir('editor')}>Editor</Button>
-        <Button icon={<WindowConsole20Regular />} onClick={() => void central.abrirShell(repo.id, repo.nome)}>Terminal</Button>
-        <Button icon={<Folder20Regular />} onClick={() => abrir('arquivos')}>Pasta</Button>
-        <Button icon={<BranchFork20Regular />} onClick={() => abrir('lazygit')}>lazygit</Button>
-        {repo.pagina && <Button icon={<Globe20Regular />} onClick={() => abrir('remoto')}>Remoto</Button>}
+        <h1 className="corta">{repo.nome}</h1>
+        <Badge appearance="outline" color="informative">{repo.branch ?? 'HEAD solto'}</Badge>
+        <span style={{ flex: 1 }} />
+        {ocupado && <Spinner size="tiny" aria-label={`${ocupado}…`} />}
+        {repo.remoto && (
+          <>
+            <Button appearance="subtle" icon={<ArrowDownload20Regular />} aria-label="Fetch" title="Fetch" disabled={!!ocupado} onClick={() => void remoto('Fetch', () => api.fetch(repo.id))} />
+            <Button appearance="subtle" icon={<ArrowDown20Regular />} aria-label="Pull" title="Pull" disabled={!!ocupado || !repo.branch} onClick={() => void pull()} />
+            <Button appearance="subtle" icon={<ArrowUp20Regular />} aria-label="Push" title="Push" disabled={!!ocupado || !repo.branch || !repo.commits} onClick={() => void push()} />
+          </>
+        )}
+        <Menu>
+          <MenuTrigger disableButtonEnhancement>
+            <Button appearance="primary" icon={<Bot20Regular />} aria-label="IA" title="Sessões de IA">
+              <span className="rotulo-botao">IA</span> <ChevronDown16Regular />
+            </Button>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem onClick={() => central.setNova({ projeto: repo.id })}>Nova sessão…</MenuItem>
+              {ferramenta && <MenuItem onClick={() => void central.retomar(repo.id, repo.nome, ferramenta)}>Retomar a última conversa</MenuItem>}
+              <MenuItem onClick={() => void tentar(() => api.copiarParaIa(repo.id), 'Pedido copiado')}>Copiar pedido para IA</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+        <Button icon={<WindowConsole20Regular />} aria-label="Terminal" title="Terminal dentro do app" onClick={() => void central.abrirShell(repo.id, repo.nome)}>
+          <span className="rotulo-botao">Terminal</span>
+        </Button>
+        <Menu>
+          <MenuTrigger disableButtonEnhancement>
+            <Button icon={<Open20Regular />} aria-label="Abrir em" title="Abrir em outro programa">
+              <span className="rotulo-botao">Abrir em</span> <ChevronDown16Regular />
+            </Button>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem icon={<Code20Regular />} onClick={() => abrir('editor')}>Editor</MenuItem>
+              <MenuItem icon={<Folder20Regular />} onClick={() => abrir('arquivos')}>Pasta</MenuItem>
+              <MenuItem icon={<BranchFork20Regular />} onClick={() => abrir('lazygit')}>lazygit</MenuItem>
+              <MenuItem icon={<WindowConsole20Regular />} onClick={() => abrir('terminal')}>Terminal do sistema</MenuItem>
+              {repo.pagina && <MenuItem icon={<Globe20Regular />} onClick={() => abrir('remoto')}>Site do remoto</MenuItem>}
+            </MenuList>
+          </MenuPopover>
+        </Menu>
         <Menu>
           <MenuTrigger disableButtonEnhancement><Button appearance="subtle" icon={<MoreHorizontal20Regular />} aria-label="Mais ações" /></MenuTrigger>
           <MenuPopover>
             <MenuList>
-              <MenuItem onClick={() => abrir('terminal')}>Abrir no terminal do sistema</MenuItem>
               <MenuItem onClick={() => void tentar(async () => { await api.marcar(repo.id, 'favorito', !repo.favorito); await atualizar(); })}>
                 {repo.favorito ? 'Tirar dos favoritos' : 'Favoritar'}
               </MenuItem>
@@ -127,35 +197,39 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
         </Menu>
       </div>
 
-      <div className="linha-flex">
-        <Badge appearance="outline" color="informative">{repo.branch ?? 'HEAD solto'}</Badge>
+      <div className="linha-flex selos">
         {repo.alteracoes > 0 && <Badge appearance="tint" color="warning">{repo.alteracoes} alteração(ões) sem commit</Badge>}
         {repo.semPush > 0 && <Badge appearance="tint" color="warning">{repo.semPush} commit(s) sem push</Badge>}
         {repo.atras > 0 && <Badge appearance="tint" color="informative">{repo.atras} atrás do remoto</Badge>}
         {!repo.remoto && <Badge appearance="tint" color="danger">Sem remoto</Badge>}
         <SelosIA projeto={repo.id} />
         {repo.notasProblema && <Badge appearance="tint" color="danger">Problema na ButureGitNotes</Badge>}
-        <span style={{ flex: 1 }} />
-        {ocupado && <Spinner size="tiny" label={`${ocupado}…`} />}
-        {repo.remoto && (
-          <>
-            <Button size="small" icon={<ArrowDownload20Regular />} disabled={!!ocupado} onClick={() => void remoto('Fetch', () => api.fetch(repo.id))}>Fetch</Button>
-            <Button size="small" icon={<ArrowDown20Regular />} disabled={!!ocupado || !repo.branch} onClick={() => void pull()}>Pull</Button>
-            <Button size="small" icon={<ArrowUp20Regular />} disabled={!!ocupado || !repo.branch || !repo.commits} onClick={() => void push()}>Push</Button>
-          </>
-        )}
-        <Button size="small" icon={<Bot20Regular />} onClick={() => void tentar(() => api.copiarParaIa(repo.id), 'Pedido copiado')}>Copiar para IA</Button>
-        <Button size="small" appearance="primary" onClick={() => central.setNova({ projeto: repo.id })}>Nova sessão</Button>
       </div>
 
-      <TabList selectedValue={aba} onTabSelect={(_, d) => ir({ tela: 'projeto', id, aba: d.value as Aba })}>
-        <Tab value="resumo">Resumo</Tab>
-        <Tab value="commits">Commits ({repo.commits.toLocaleString('pt-BR')})</Tab>
-        <Tab value="tarefas">Tarefas ({repo.tarefasAbertas})</Tab>
-        <Tab value="notas">Notas ({repo.notas})</Tab>
-        <Tab value="branches">Branches ({repo.branches.length})</Tab>
-        {github && <Tab value="github">GitHub</Tab>}
-      </TabList>
+      {anteriores.length > 0 && (
+        <MessageBar layout="multiline">
+          <MessageBarBody>Aberto quando o app foi fechado.</MessageBarBody>
+          <MessageBarActions>
+            {anteriores.map((x, i) => (
+              <Button key={i} size="small" onClick={() => void central.reabrir(x, repo.nome)}>
+                {x.sessao ? `Retomar "${x.titulo}"` : x.shell ? 'Abrir o terminal' : `Retomar ${x.titulo}`}
+              </Button>
+            ))}
+            <Button size="small" appearance="subtle" onClick={() => central.dispensar(repo.id)}>Dispensar</Button>
+          </MessageBarActions>
+        </MessageBar>
+      )}
+
+      <Overflow minimumVisible={2}>
+        <TabList className="abas-projeto" selectedValue={aba} onTabSelect={(_, d) => ir({ tela: 'projeto', id, aba: d.value as Aba })}>
+          {abas.map((x) => (
+            <OverflowItem key={x.valor} id={x.valor} priority={x.valor === aba ? 2 : 1}>
+              <Tab value={x.valor}>{x.nome}</Tab>
+            </OverflowItem>
+          ))}
+          <MaisAbas abas={abas} escolher={(v) => void ir({ tela: 'projeto', id, aba: v })} />
+        </TabList>
+      </Overflow>
 
       {aba === 'resumo' && <Notas repo={repo} />}
       {aba === 'resumo' && (

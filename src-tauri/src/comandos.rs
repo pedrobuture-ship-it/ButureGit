@@ -10,6 +10,8 @@ use buturegit_nucleo::servico::{Ligacao, Perdido, Revisoes, Servico, Tudo};
 use buturegit_nucleo::{Erro, Resultado};
 use serde::Serialize;
 use buturegit_nucleo::envio::{Destino, Escolha, PlanoEnvio, Recebimento};
+use buturegit_nucleo::lateral::Acao;
+use buturegit_nucleo::servico::Lateral;
 use buturegit_nucleo::sessoes::{Ferramenta, Painel};
 use buturegit_nucleo::terminal::{Evento, Info, Mensagem};
 use tauri::ipc::Channel;
@@ -423,6 +425,31 @@ pub async fn abrir_shell(
 #[tauri::command]
 pub async fn terminais_ocupados(estado: State<'_, Estado>) -> Resposta<Vec<u32>> {
     em_segundo_plano(estado, |s| Ok(s.terminais_ocupados())).await
+}
+
+#[tauri::command]
+pub async fn lateral(estado: State<'_, Estado>) -> Resposta<Lateral> {
+    em_segundo_plano(estado, |s| Ok(s.lateral())).await
+}
+
+#[tauri::command]
+pub async fn mudar_lateral(estado: State<'_, Estado>, acao: Acao) -> Resposta<Lateral> {
+    em_segundo_plano(estado, move |s| s.mudar_lateral(acao)).await
+}
+
+#[tauri::command]
+pub async fn retomar_conversa(
+    estado: State<'_, Estado>,
+    sessao: String,
+    colunas: u16,
+    linhas: u16,
+    canal: Channel<Mensagem>,
+) -> Resposta<Info> {
+    em_segundo_plano(estado, move |s| {
+        let receber = repassar(s.clone(), None, canal);
+        s.retomar_conversa(&sessao, colunas, linhas, receber)
+    })
+    .await
 }
 
 // Estes três não bloqueiam e rodam em ordem, para as teclas não se embaralharem.

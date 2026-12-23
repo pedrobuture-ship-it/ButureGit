@@ -1,39 +1,65 @@
-/** Estado da Central de IA: sessões detectadas, terminais abertos e workspaces. */
+/** Estado da Central de IA: sessões detectadas, terminais abertos e a barra lateral. */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { api } from './api';
 import type { Contexto } from './contexto';
-import { assinar, criarTela, escreverSemEnviar, fecharTela, ocupadas, telas, versaoAtual, type Ligar, type Tela } from './terminais';
-import type { Ferramenta, Painel, Rota, Sessao } from './tipos';
+import {
+  assinar, atalhoMostrar, criarTela, escreverSemEnviar, fecharTela, ocupadas, tela, telas, versaoAtual, type Ligar, type Tela,
+} from './terminais';
+import type { AcaoLateral, Ferramenta, Lateral, Painel, Rota, Sessao } from './tipos';
 
-export interface Espaco {
-  /** Id do projeto; vazio para sessões fora dos repositórios conhecidos. */
-  projeto: string;
-  rota: Rota;
-  /** Terminal em primeiro plano. */
-  tela: number | null;
-  /** Divisão deste workspace. */
+export type Cheio = 'nada' | 'app' | 'terminal';
+export type Posicao = 'direita' | 'baixo';
+interface Divisao {
   cheio: Cheio;
   proporcao: number;
 }
-export type Cheio = 'nada' | 'app' | 'terminal';
 export interface Arrasto {
   projeto: string;
   arquivo: string;
   titulo: string;
 }
+/** Um terminal que estava aberto quando o app foi fechado. */
+export interface Anterior {
+  projeto: string;
+  titulo: string;
+  shell: boolean;
+  sessao: string | null;
+  ferramenta: Ferramenta | null;
+}
 
 const VAZIO: Painel = { sessoes: [], apps: [], ferramentas: [], aviso: null };
+const SEM_LATERAL: Lateral = { grupos: [], recentes: [], conversas: [], aviso: null };
+
+export function ler<T>(chave: string, padrao: T): T {
+  try {
+    const texto = localStorage.getItem(chave);
+    return texto ? (JSON.parse(texto) as T) : padrao;
+  } catch {
+    return padrao;
+  }
+}
+const guardar = (chave: string, valor: unknown) => localStorage.setItem(chave, JSON.stringify(valor));
+/** Só redesenha quando algo mudou. */
+const seMudou = <T,>(novo: T) => (antigo: T) => (JSON.stringify(antigo) === JSON.stringify(novo) ? antigo : novo);
+const identidade = (a: Anterior) => `${a.projeto}|${a.sessao ?? (a.shell ? 'shell' : a.titulo)}`;
 
 export function useCriarCentral({ rota, ir, contexto }: {
   rota: Rota;
   ir: (r: Rota) => Promise<boolean>;
-  contexto: Pick<Contexto, 'perguntar' | 'tentar' | 'avisar' | 'atualizar'> & { avisarSistema: boolean };
+  contexto: Pick<Contexto, 'perguntar' | 'tentar' | 'avisar' | 'atualizar'> & { avisarSistema: boolean; repos: { id: string; nome: string }[] };
 }) {
-  const { perguntar, tentar, avisar, atualizar, avisarSistema } = contexto;
+  const { perguntar, tentar, avisar, atualizar, avisarSistema, repos } = contexto;
   const [painel, setPainel] = useState<Painel>(VAZIO);
-  const [espacos, setEspacos] = useState<Espaco[]>([]);
-  const [ativo, setAtivo] = useState<string | null>(null);
+  const [lateral, setLateral] = useState<Lateral>(SEM_LATERAL);
+  const [ativas, setAtivas] = useState<Record<string, number>>({});
+  const [divisoes, setDivisoes] = useState<Record<string, Divisao>>({});
+  const [posicao, setPosicao] = useState<Posicao>(() => ler<Posicao>('posicao', 'direita'));
+  const [fixado, setFixado] = useState<number | null>(null);
+  const [olhando, setOlhando] = useState<{ ref: number; onde: string } | null>(null);
+  const [escolhida, setEscolhida] = useState<number | null>(null);
+  const [trazendo, setTrazendo] = useState<Sessao | null>(null);
   const [nova, setNova] = useState<{ projeto?: string; tarefa?: string } | null>(null);
+  const rotas = useRef<Record<string, Rota>>({});
   // O `ref` decide; o estado só desenha o aviso de "solte aqui".
   const arrastoRef = useRef<Arrasto | null>(null);
   const [arrasto, desenharArrasto] = useState<Arrasto | null>(null);
@@ -43,26 +69,58 @@ export function useCriarCentral({ rota, ir, contexto }: {
   }, []);
   useSyncExternalStore(assinar, versaoAtual);
 
-  // Cada workspace tem a sua divisão; a última largura escolhida vale para os novos.
-  const atual = espacos.find((e) => e.projeto === ativo);
-  const cheio: Cheio = atual?.cheio ?? 'nada';
-  const proporcao = atual?.proporcao ?? 0.5;
-  const mudarAtual = useCallback((muda: (e: Espaco) => Partial<Espaco>) => {
-    setEspacos((lista) => lista.map((e) => (e.projeto === ativo ? { ...e, ...muda(e) } : e)));
-  }, [ativo]);
-  const setCheio = useCallback((c: Cheio) => mudarAtual(() => ({ cheio: c })), [mudarAtual]);
+  // ---- o que aparece no painel ----
+
+  const onde = rota.tela === 'projeto' ? rota.id : rota.tela;
+  const doProjeto = (p: string) => telas().filter((t) => (t.projeto ?? '') === p);
+  const presa = fixado === null ? undefined : tela(fixado);
+  const vendo = olhando?.onde === onde ? tela(olhando.ref) : undefined;
+  let grupo: Tela[] = [];
+  let atual: Tela | undefined;
+  if (presa) {
+    grupo = [presa, ...(rota.tela === 'projeto' ? doProjeto(rota.id).filter((t) => t !== presa) : [])];
+    if (vendo && !grupo.includes(vendo)) grupo.push(vendo);
+    atual = vendo ?? presa;
+  } else if (rota.tela === 'projeto') {
+    grupo = doProjeto(rota.id);
+    atual = grupo.find((t) => t.ref === ativas[rota.id]) ?? grupo[grupo.length - 1];
+  } else if (rota.tela === 'sessoes') {
+    atual = escolhida === null ? undefined : tela(escolhida);
+    grupo = atual ? doProjeto(atual.projeto ?? '') : [];
+  }
+  const chave = atual?.projeto ?? '';
+  const divisao = divisoes[chave] ?? { cheio: 'nada' as Cheio, proporcao: ler('proporcao', 0.5) };
+  const { cheio, proporcao } = divisao;
+
+  const mudarDivisao = useCallback((projeto: string, muda: (d: Divisao) => Partial<Divisao>) => {
+    setDivisoes((todas) => {
+      const antes = todas[projeto] ?? { cheio: 'nada' as Cheio, proporcao: ler('proporcao', 0.5) };
+      return { ...todas, [projeto]: { ...antes, ...muda(antes) } };
+    });
+  }, []);
+  const setCheio = useCallback((c: Cheio) => mudarDivisao(chave, () => ({ cheio: c })), [mudarDivisao, chave]);
   const setProporcao = useCallback((valor: number | ((antes: number) => number)) => {
-    mudarAtual((e) => {
-      const nova = Math.min(0.75, Math.max(0.25, typeof valor === 'function' ? valor(e.proporcao) : valor));
-      localStorage.setItem('proporcao', String(nova));
+    mudarDivisao(chave, (d) => {
+      const nova = Math.min(0.75, Math.max(0.25, typeof valor === 'function' ? valor(d.proporcao) : valor));
+      guardar('proporcao', nova);
       return { proporcao: nova };
     });
-  }, [mudarAtual]);
+  }, [mudarDivisao, chave]);
+  const trocarPosicao = useCallback(() => {
+    setPosicao((p) => {
+      const nova = p === 'direita' ? 'baixo' : 'direita';
+      guardar('posicao', nova);
+      return nova;
+    });
+  }, []);
+
+  // ---- detecção ----
 
   const atualizarPainel = useCallback(async () => {
     const p = await api.painelSessoes().catch(() => null);
-    // Sem mudança, não redesenha a interface.
-    if (p?.sessoes) setPainel((antigo) => (JSON.stringify(antigo) === JSON.stringify(p) ? antigo : p));
+    if (p?.sessoes) setPainel(seMudou(p));
+    const l = await api.lateral().catch(() => null);
+    if (l?.grupos) setLateral(seMudou(l));
   }, []);
 
   useEffect(() => {
@@ -77,11 +135,33 @@ export function useCriarCentral({ rota, ir, contexto }: {
       parou = true;
       window.clearTimeout(relogio);
     };
-  }, [atualizarPainel]);
+  }, [atualizarPainel, repos.length]);
+
+  const mudarLateral = useCallback(async (acao: AcaoLateral) => {
+    let ok = false;
+    await tentar(async () => {
+      const l = await api.mudarLateral(acao);
+      if (l?.grupos) setLateral(l);
+      ok = true;
+    });
+    return ok;
+  }, [tentar]);
+
+  // Cada projeto lembra a última tela, e entra nos recentes.
+  const visitado = rota.tela === 'projeto' ? rota.id : null;
+  useEffect(() => {
+    if (rota.tela === 'projeto') rotas.current[rota.id] = { tela: 'projeto', id: rota.id, aba: rota.aba };
+  }, [rota]);
+  useEffect(() => {
+    if (!visitado) return;
+    // Falhar aqui não é motivo para incomodar.
+    void api.mudarLateral({ acao: 'visitar', projeto: visitado }).then((l) => l?.grupos && setLateral(l), () => {});
+  }, [visitado, repos.length]);
+  const rotaDe = useCallback((id: string): Rota => rotas.current[id] ?? { tela: 'projeto', id, aba: 'resumo' }, []);
 
   // O terminal que está na frente da pessoa agora, se houver.
   const naTela = useRef<number | null>(null);
-  naTela.current = atual && cheio !== 'app' ? (telas().find((t) => t.ref === atual.tela)?.id ?? null) : null;
+  naTela.current = atual && cheio !== 'app' ? atual.id : null;
 
   // Avisa quando uma sessão passa a esperar a pessoa.
   const antes = useRef<Map<string, string> | null>(null);
@@ -89,8 +169,8 @@ export function useCriarCentral({ rota, ir, contexto }: {
     if (painel === VAZIO) return;
     if (antes.current) {
       for (const s of painel.sessoes) {
-        const olhando = document.hasFocus() && s.terminal !== null && s.terminal === naTela.current;
-        if (s.situacao === 'esperando' && antes.current.get(s.chave) !== 'esperando' && !olhando) {
+        const olho = document.hasFocus() && s.terminal !== null && s.terminal === naTela.current;
+        if (s.situacao === 'esperando' && antes.current.get(s.chave) !== 'esperando' && !olho) {
           const nome = s.nome ?? s.ferramentaNome;
           avisar(`${nome} está esperando você`, 'info');
           if (avisarSistema && !document.hasFocus()) void api.avisarSistema('Uma sessão de IA espera você', nome).catch(() => {});
@@ -100,27 +180,28 @@ export function useCriarCentral({ rota, ir, contexto }: {
     antes.current = new Map(painel.sessoes.map((s) => [s.chave, s.situacao]));
   }, [painel, avisar, avisarSistema]);
 
-  // Cada workspace lembra a última tela do seu projeto.
-  useEffect(() => {
-    if (rota.tela !== 'projeto') return;
-    setEspacos((lista) => lista.map((e) => (e.projeto === rota.id ? { ...e, rota } : e)));
-    if (espacos.some((e) => e.projeto === rota.id)) setAtivo(rota.id);
-  }, [rota]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ---- abrir e fechar ----
 
   const mostrar = useCallback(async (t: Tela) => {
     const projeto = t.projeto ?? '';
-    const existente = espacos.find((e) => e.projeto === projeto);
-    const destino: Rota = existente?.rota ?? (projeto ? { tela: 'projeto', id: projeto, aba: 'tarefas' } : { tela: 'sessoes' });
-    await ir(destino);
-    setEspacos((lista) =>
-      lista.some((e) => e.projeto === projeto)
-        ? lista.map((e) => (e.projeto === projeto ? { ...e, tela: t.ref, cheio: e.cheio === 'app' ? 'nada' : e.cheio } : e))
-        : [...lista, { projeto, rota: destino, tela: t.ref, cheio: 'nada', proporcao: Number(localStorage.getItem('proporcao')) || 0.5 }],
-    );
-    setAtivo(projeto);
+    let destino = onde;
+    // Em "Sessões" a conversa abre ao lado da lista, sem sair dali.
+    if (rota.tela !== 'sessoes') {
+      if (!projeto) {
+        if (!(await ir({ tela: 'sessoes' }))) return;
+        destino = 'sessoes';
+      } else if (!(rota.tela === 'projeto' && rota.id === projeto)) {
+        if (!(await ir(rotas.current[projeto] ?? { tela: 'projeto', id: projeto, aba: 'tarefas' }))) return;
+        destino = projeto;
+      }
+    }
+    setEscolhida(t.ref);
+    setAtivas((a) => ({ ...a, [projeto]: t.ref }));
+    setOlhando({ ref: t.ref, onde: destino });
+    mudarDivisao(projeto, (d) => ({ cheio: d.cheio === 'app' ? 'nada' : d.cheio }));
     // Um terminal que já estava na tela não é montado de novo: devolve o cursor a ele.
     requestAnimationFrame(() => t.xterm.focus());
-  }, [espacos, ir]);
+  }, [rota, onde, ir, mudarDivisao]);
 
   const abrirTela = useCallback(
     async (dados: { titulo: string; projeto: string | null; chave: string | null }, ligar: Ligar) => {
@@ -130,6 +211,12 @@ export function useCriarCentral({ rota, ir, contexto }: {
     },
     [mostrar],
   );
+
+  const escolherTela = useCallback((t: Tela) => {
+    setAtivas((a) => ({ ...a, [t.projeto ?? '']: t.ref }));
+    setOlhando({ ref: t.ref, onde });
+    setEscolhida(t.ref);
+  }, [onde]);
 
   const conectar = useCallback(async (s: Sessao) => {
     const aberta = telas().find((t) => !t.saiu && ((s.terminal !== null && t.id === s.terminal) || t.chave === s.chave));
@@ -141,9 +228,14 @@ export function useCriarCentral({ rota, ir, contexto }: {
     await abrirTela({ titulo: s.nome ?? s.ferramentaNome, projeto: s.projeto, chave: s.chave }, (c, l, canal) => api.abrirSessao(s.chave, c, l, canal));
   }, [abrirTela, avisar, mostrar]);
 
+  const nomeDaFerramenta = useCallback(
+    (f: Ferramenta) => painel.ferramentas.find((x) => x.ferramenta === f)?.nome ?? f,
+    [painel.ferramentas],
+  );
+
   const comecar = useCallback(
     async (projeto: string, nomeProjeto: string, ferramenta: Ferramenta, tarefa: string | null, worktree: boolean, fundo: boolean) => {
-      const nome = painel.ferramentas.find((f) => f.ferramenta === ferramenta)?.nome ?? ferramenta;
+      const nome = nomeDaFerramenta(ferramenta);
       let entregue = !tarefa;
       await abrirTela({ titulo: `${nome} · ${nomeProjeto}`, projeto, chave: null }, async (c, l, canal) => {
         const info = await api.novaSessao(projeto, ferramenta, tarefa, worktree, fundo, c, l, canal);
@@ -158,7 +250,7 @@ export function useCriarCentral({ rota, ir, contexto }: {
       });
       void atualizarPainel();
     },
-    [painel.ferramentas, abrirTela, tentar, atualizar, atualizarPainel],
+    [nomeDaFerramenta, abrirTela, tentar, atualizar, atualizarPainel],
   );
 
   const abrirShell = useCallback(
@@ -170,13 +262,34 @@ export function useCriarCentral({ rota, ir, contexto }: {
 
   const retomar = useCallback(
     async (projeto: string, nomeProjeto: string, ferramenta: Ferramenta) => {
-      const nome = painel.ferramentas.find((f) => f.ferramenta === ferramenta)?.nome ?? ferramenta;
-      await abrirTela({ titulo: `${nome} · ${nomeProjeto}`, projeto, chave: null }, (c, l, canal) =>
+      await abrirTela({ titulo: `${nomeDaFerramenta(ferramenta)} · ${nomeProjeto}`, projeto, chave: null }, (c, l, canal) =>
         api.retomarSessao(projeto, ferramenta, c, l, canal),
       );
     },
-    [painel.ferramentas, abrirTela],
+    [nomeDaFerramenta, abrirTela],
   );
+
+  const retomarConversa = useCallback(
+    async (sessao: string, titulo: string, projeto: string | null) => {
+      await abrirTela({ titulo: titulo || 'Claude Code', projeto, chave: `claude:${sessao}` }, (c, l, canal) =>
+        api.retomarConversa(sessao, c, l, canal),
+      );
+    },
+    [abrirTela],
+  );
+
+  // "Trazer para cá": espera a pessoa sair da conversa no outro terminal.
+  useEffect(() => {
+    // Sem a lista do Claude não dá para saber se ela já saiu.
+    if (!trazendo || painel.aviso) return;
+    const aberta = painel.sessoes.some(
+      (s) => s.viva && (trazendo.sessaoId ? s.sessaoId === trazendo.sessaoId : s.chave === trazendo.chave),
+    );
+    if (aberta) return;
+    setTrazendo(null);
+    if (trazendo.sessaoId) void retomarConversa(trazendo.sessaoId, trazendo.nome ?? '', trazendo.projeto);
+    else if (trazendo.projeto) void retomar(trazendo.projeto, trazendo.ferramentaNome, trazendo.ferramenta);
+  }, [painel, trazendo, retomar, retomarConversa]);
 
   const entregar = useCallback(
     async (t: Tela, projeto: string, arquivo: string) => {
@@ -194,9 +307,9 @@ export function useCriarCentral({ rota, ir, contexto }: {
     [tentar, atualizar, avisar],
   );
 
-  const tirarEspaco = useCallback((projeto: string) => {
-    setEspacos((lista) => lista.filter((e) => e.projeto !== projeto));
-    setAtivo((a) => (a === projeto ? null : a));
+  const soltarTela = useCallback((t: Tela) => {
+    fecharTela(t.ref);
+    setFixado((f) => (f === t.ref ? null : f));
   }, []);
 
   const fecharTerminal = useCallback(async (t: Tela) => {
@@ -204,46 +317,76 @@ export function useCriarCentral({ rota, ir, contexto }: {
       const ok = await perguntar({ titulo: 'Encerrar a sessão?', texto: `Fechar "${t.titulo}" encerra o que está rodando nele. Conversas com IA ficam salvas na ferramenta e dá para retomar.`, confirmar: 'Encerrar' });
       if (!ok) return;
     }
-    const projeto = t.projeto ?? '';
-    const outra = telas().find((x) => x.ref !== t.ref && (x.projeto ?? '') === projeto);
-    fecharTela(t.ref);
-    if (outra) setEspacos((lista) => lista.map((e) => (e.projeto === projeto ? { ...e, tela: outra.ref } : e)));
-    else tirarEspaco(projeto);
-  }, [perguntar, tirarEspaco]);
+    soltarTela(t);
+  }, [perguntar, soltarTela]);
 
-  const fecharEspaco = useCallback(async (projeto: string) => {
+  const fecharProjeto = useCallback(async (projeto: string) => {
     const suas = telas().filter((t) => (t.projeto ?? '') === projeto);
     const vivas = (await ocupadas(suas)).length;
-    if (vivas && !(await perguntar({ titulo: 'Fechar o workspace?', texto: `${vivas} terminal(is) com algo rodando serão encerrados.`, confirmar: 'Fechar' }))) return;
-    suas.forEach((t) => fecharTela(t.ref));
-    tirarEspaco(projeto);
-  }, [perguntar, tirarEspaco]);
+    if (vivas && !(await perguntar({ titulo: 'Fechar os terminais?', texto: `${vivas} terminal(is) com algo rodando serão encerrados.`, confirmar: 'Fechar' }))) return;
+    suas.forEach(soltarTela);
+  }, [perguntar, soltarTela]);
 
-  const selecionar = useCallback(async (projeto: string) => {
-    const e = espacos.find((x) => x.projeto === projeto);
-    if (e && (await ir(e.rota))) setAtivo(projeto);
-  }, [espacos, ir]);
+  const fixar = useCallback(() => {
+    if (!atual) return;
+    setFixado((f) => (f === atual.ref ? null : atual.ref));
+    setOlhando(null);
+    setAtivas((a) => ({ ...a, [atual.projeto ?? '']: atual.ref }));
+  }, [atual]);
 
-  const escolherTela = useCallback((projeto: string, ref: number) => {
-    setEspacos((lista) => lista.map((e) => (e.projeto === projeto ? { ...e, tela: ref } : e)));
-  }, []);
+  // ---- atalhos ----
 
-  // Ctrl+Tab alterna entre os workspaces.
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
-      if (!e.ctrlKey || e.key !== 'Tab' || espacos.length === 0) return;
+      if (atalhoMostrar(e)) {
+        e.preventDefault();
+        if (atual) return setCheio(cheio === 'app' ? 'nada' : 'app');
+        if (rota.tela === 'projeto') void abrirShell(rota.id, repos.find((r) => r.id === rota.id)?.nome ?? 'projeto');
+        return;
+      }
+      if (!e.ctrlKey || e.key !== 'Tab') return;
+      const abertos = [...new Set(telas().map((t) => t.projeto).filter((p): p is string => !!p))];
+      if (abertos.length === 0) return;
       e.preventDefault();
-      const i = espacos.findIndex((x) => x.projeto === ativo);
-      const proximo = (i + (e.shiftKey ? -1 : 1) + espacos.length) % espacos.length;
-      void selecionar(espacos[proximo].projeto);
+      const i = abertos.indexOf(visitado ?? '');
+      const proximo = abertos[(i + (e.shiftKey ? -1 : 1) + abertos.length) % abertos.length];
+      void ir(rotaDe(proximo));
     };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
-  }, [espacos, ativo, selecionar]);
+  }, [atual, cheio, setCheio, rota, visitado, repos, abrirShell, ir, rotaDe]);
+
+  // ---- o que estava aberto ao fechar ----
+
+  const [anteriores, setAnteriores] = useState<Anterior[]>(() => {
+    const todos = [...ler<Anterior[]>('terminais', []), ...ler<Anterior[]>('anteriores', [])];
+    return todos.filter((a, i) => todos.findIndex((b) => identidade(b) === identidade(a)) === i);
+  });
+  useEffect(() => guardar('anteriores', anteriores), [anteriores]);
+  const abertosAgora = JSON.stringify(
+    telas()
+      .filter((t) => !t.saiu && t.projeto)
+      .map((t): Anterior => {
+        const s = painel.sessoes.find((x) => x.viva && x.terminal !== null && x.terminal === t.id);
+        const daChave = t.chave?.startsWith('claude:') ? t.chave.slice('claude:'.length) : null;
+        return { projeto: t.projeto!, titulo: s?.nome ?? t.titulo, shell: t.shell, sessao: s?.sessaoId ?? daChave, ferramenta: s?.ferramenta ?? null };
+      }),
+  );
+  useEffect(() => localStorage.setItem('terminais', abertosAgora), [abertosAgora]);
+
+  const dispensar = useCallback((projeto: string) => setAnteriores((l) => l.filter((a) => a.projeto !== projeto)), []);
+  const reabrir = useCallback(async (a: Anterior, nomeProjeto: string) => {
+    setAnteriores((l) => l.filter((b) => identidade(b) !== identidade(a)));
+    if (a.sessao) await retomarConversa(a.sessao, a.titulo, a.projeto);
+    else if (!a.shell && a.ferramenta) await retomar(a.projeto, nomeProjeto, a.ferramenta);
+    else await abrirShell(a.projeto, nomeProjeto);
+  }, [abrirShell, retomar, retomarConversa]);
 
   return {
-    painel, atualizarPainel, espacos, ativo, cheio, setCheio, proporcao, setProporcao, nova, setNova, arrasto, arrastoRef, setArrasto,
-    conectar, comecar, abrirShell, retomar, entregar, fecharTerminal, fecharEspaco, selecionar, escolherTela, mostrar,
+    painel, atualizarPainel, lateral, mudarLateral, rotaDe,
+    atual, grupo, cheio, setCheio, proporcao, setProporcao, posicao, trocarPosicao, fixado, fixar,
+    nova, setNova, arrasto, arrastoRef, setArrasto, trazendo, setTrazendo, anteriores, reabrir, dispensar,
+    conectar, comecar, abrirShell, retomar, retomarConversa, entregar, fecharTerminal, fecharProjeto, escolherTela, mostrar,
   };
 }
 

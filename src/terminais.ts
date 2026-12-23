@@ -68,9 +68,13 @@ async function colar(t: Tela) {
   if (texto) t.xterm.paste(texto);
 }
 
+export const atalhoMostrar = (e: KeyboardEvent) => e.ctrlKey && (e.key === "'" || e.code === 'Backquote');
+export const atalhoPaletaNoTerminal = (e: KeyboardEvent) => e.ctrlKey && e.shiftKey && e.code === 'KeyP';
+const atalhoDoApp = (e: KeyboardEvent) => (e.ctrlKey && e.key === 'Tab') || atalhoMostrar(e) || atalhoPaletaNoTerminal(e);
+
 function teclas(t: Tela, e: KeyboardEvent) {
-  // Ctrl+Tab troca de workspace.
-  if (e.ctrlKey && e.key === 'Tab') return false;
+  // Estes são atalhos do app, não do programa no terminal.
+  if (atalhoDoApp(e)) return false;
   if (e.ctrlKey && e.shiftKey && (e.code === 'KeyC' || e.code === 'KeyV')) {
     e.preventDefault();
     if (e.type === 'keydown') {

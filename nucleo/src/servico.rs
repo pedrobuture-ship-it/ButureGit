@@ -16,7 +16,7 @@ use crate::erro::msg;
 use crate::modelos::{Edicao, Item, Panorama, RepoInfo, Tipo, Vinculo};
 use crate::sessoes::{self, Ferramenta, Painel, Sessao};
 use crate::terminal::{self, Comando, Evento, Terminais};
-use crate::{busca, cofre, envio, git, github, historico, plataforma, remoto, Resultado};
+use crate::{lateral, busca, cofre, envio, git, github, historico, plataforma, remoto, Resultado};
 
 const LEIA_ME: &str = include_str!("leia_me_ia.md");
 /// Versões anteriores: se o arquivo ainda é igual a uma delas, ninguém o editou.
@@ -178,6 +178,32 @@ fn trancar<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GrupoLateral {
+    pub nome: String,
+    pub recolhido: bool,
+    pub projetos: Vec<String>,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConversaLateral {
+    pub sessao: String,
+    pub nome: String,
+    pub pasta: String,
+    pub projeto: Option<String>,
+    pub visto: i64,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct Lateral {
+    pub grupos: Vec<GrupoLateral>,
+    pub recentes: Vec<String>,
+    pub conversas: Vec<ConversaLateral>,
+    pub aviso: Option<String>,
+}
+
 pub struct Servico {
     pasta_config: PathBuf,
     config: Mutex<Config>,
@@ -187,6 +213,8 @@ pub struct Servico {
     desfazer: Mutex<Vec<Desfazer>>,
     gh: Mutex<String>,
     terminais: Terminais,
+    /// Uma gravação por vez do `lateral.json`.
+    lateral: Mutex<()>,
     /// Última detecção: é daqui que saem os comandos, nunca da interface.
     sessoes: Mutex<Vec<Sessao>>,
     /// Sessões do Claude criadas pelo app: id curto e projeto.
@@ -203,7 +231,7 @@ impl Servico {
     pub fn novo(pasta_config: PathBuf) -> Self {
         let config = Config::carregar(&pasta_config);
         Servico { pasta_config, config: Mutex::new(config), repos: Mutex::new(vec![]), escrita: Mutex::new(()), desfazer: Mutex::new(vec![]), gh: Mutex::new("gh".into()),
-            terminais: Terminais::default(), sessoes: Mutex::new(vec![]), criadas: Mutex::new(HashMap::new()) }
+            terminais: Terminais::default(), lateral: Mutex::new(()), sessoes: Mutex::new(vec![]), criadas: Mutex::new(HashMap::new()) }
     }
 
     pub fn config(&self) -> Config {
@@ -441,8 +469,118 @@ impl Servico {
                 s.instrucao = None;
             }
         }
+        sessoes::juntar_copias(&mut painel.sessoes);
         *trancar(&self.sessoes) = painel.sessoes.clone();
+        self.lembrar_conversas(&painel.sessoes);
         painel
+    }
+
+    /// Guarda identificador, nome, pasta e data das conversas, para retomar depois.
+    fn lembrar_conversas(&self, sessoes: &[Sessao]) {
+        let agora = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
+        let vistas: Vec<lateral::Conversa> = sessoes
+            .iter()
+            .filter(|s| s.viva)
+            .filter_map(|s| {
+                Some(lateral::Conversa {
+                    sessao: s.sessao_id.clone()?,
+                    nome: s.nome.clone().unwrap_or_default(),
+                    pasta: s.pasta.clone(),
+                    visto: agora,
+                })
+            })
+            .collect();
+        if vistas.is_empty() {
+            return;
+        }
+        let _trava = trancar(&self.lateral);
+        // Arquivo ilegível fica como está.
+        let Ok(mut arquivo) = lateral::Arquivo::carregar(&self.pasta_config) else { return };
+        if arquivo.lembrar(vistas) {
+            let _ = arquivo.salvar(&self.pasta_config);
+        }
+    }
+
+    pub fn lateral(&self) -> Lateral {
+        let arquivo = lateral::Arquivo::carregar(&self.pasta_config);
+        let aviso = arquivo.as_ref().err().map(ToString::to_string);
+        let arquivo = arquivo.unwrap_or_default();
+        let repos: Vec<(String, String)> =
+            trancar(&self.repos).iter().map(|r| (r.id.clone(), r.caminho.clone())).collect();
+        let id = |caminho: &String| repos.iter().find(|(_, c)| c == caminho).map(|(i, _)| i.clone());
+        Lateral {
+            aviso,
+            grupos: arquivo
+                .grupos
+                .iter()
+                .map(|g| GrupoLateral { nome: g.nome.clone(), recolhido: g.recolhido, projetos: g.projetos.iter().filter_map(id).collect() })
+                .collect(),
+            recentes: arquivo.recentes.iter().filter_map(id).collect(),
+            conversas: arquivo
+                .conversas
+                .into_iter()
+                .filter(|c| Path::new(&c.pasta).is_dir())
+                .map(|c| ConversaLateral {
+                    projeto: sessoes::projeto_de(&c.pasta, &repos).map(str::to_string),
+                    sessao: c.sessao,
+                    nome: c.nome,
+                    pasta: c.pasta,
+                    visto: c.visto,
+                })
+                .collect(),
+        }
+    }
+
+    pub fn mudar_lateral(&self, acao: lateral::Acao) -> Resultado<Lateral> {
+        {
+            let _trava = trancar(&self.lateral);
+            let mut arquivo = lateral::Arquivo::carregar(&self.pasta_config)?;
+            arquivo.aplicar(acao, |id| self.repo(id).map(|r| r.caminho))?;
+            arquivo.salvar(&self.pasta_config)?;
+        }
+        Ok(self.lateral())
+    }
+
+    /// Continua uma conversa do Claude que já não está aberta em lugar nenhum.
+    pub fn retomar_conversa(
+        &self,
+        sessao: &str,
+        colunas: u16,
+        linhas: u16,
+        receber: impl Fn(Evento) + Send + 'static,
+    ) -> Resultado<terminal::Info> {
+        // Só conversas que o próprio app viu; o identificador nunca vira outra coisa.
+        let guardada = lateral::Arquivo::carregar(&self.pasta_config)?
+            .conversas
+            .into_iter()
+            .find(|c| c.sessao == sessao && sessoes::id_valido(&c.sessao))
+            .ok_or_else(|| msg("Não conheço essa conversa."))?;
+        let painel = self.painel_sessoes();
+        // Sem a lista não dá para saber se está aberta em outro lugar.
+        if let Some(aviso) = painel.aviso {
+            return Err(msg(format!("Não deu para conferir se a conversa está fechada: {aviso}")));
+        }
+        let chave = format!("claude:{sessao}");
+        if painel.sessoes.iter().any(|s| s.viva && s.sessao_id.as_deref() == Some(sessao))
+            || self.terminais.lista().iter().any(|t| t.chave.as_deref() == Some(chave.as_str()))
+        {
+            return Err(msg("Essa conversa ainda está aberta. Feche-a lá antes."));
+        }
+        let pasta = PathBuf::from(&guardada.pasta);
+        if !pasta.is_dir() {
+            return Err(msg("A pasta dessa conversa não existe mais."));
+        }
+        let repos: Vec<(String, String)> =
+            trancar(&self.repos).iter().map(|r| (r.id.clone(), r.caminho.clone())).collect();
+        let info = terminal::Info {
+            chave: Some(chave),
+            projeto: sessoes::projeto_de(&guardada.pasta, &repos).map(str::to_string),
+            titulo: if guardada.nome.is_empty() { "Claude Code".into() } else { guardada.nome },
+            encerra_ao_fechar: true,
+            ..Default::default()
+        };
+        let comando = self.comando_da(Ferramenta::Claude, sessoes::args_conversa(sessao), pasta)?;
+        self.terminais.abrir(&comando, info, colunas, linhas, receber)
     }
 
     pub fn terminais(&self) -> Vec<terminal::Info> {

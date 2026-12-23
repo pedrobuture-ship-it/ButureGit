@@ -3,7 +3,6 @@ import { Button } from '@fluentui/react-components';
 import { Add20Regular } from '@fluentui/react-icons';
 import { api } from '../api';
 import { useCentral } from '../central';
-import { telas } from '../terminais';
 import { ContextoApp, useApp } from '../contexto';
 import type { Item, Repo, Tipo } from '../tipos';
 import { ordenarTarefas } from '../util';
@@ -55,9 +54,8 @@ export function Itens({ repo, tipo, abrir }: { repo: Repo; tipo: Tipo; abrir?: s
   if (!itens) return null;
   const item = aberto ? (selecionado ?? (ultimo?.arquivo === aberto ? ultimo : null)) : null;
   const nome = tipo === 'tarefa' ? 'tarefa' : 'nota';
-  // O terminal em primeiro plano, se o workspace ativo for deste projeto.
-  const espaco = central.espacos.find((e) => e.projeto === central.ativo && e.projeto === repo.id);
-  const destino = telas().find((t) => t.ref === espaco?.tela && !t.saiu);
+  // O terminal em primeiro plano, se for deste projeto.
+  const destino = central.atual && central.atual.projeto === repo.id && !central.atual.saiu ? central.atual : undefined;
 
   return (
     <>

@@ -6,23 +6,31 @@ import {
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { api, mensagemDe } from './api';
-import { ContextoCentral, useCriarCentral } from './central';
+import { ContextoCentral, ler, useCriarCentral } from './central';
 import { BarraTitulo } from './componentes/BarraTitulo';
 import { NovaSessao } from './componentes/NovaSessao';
-import { PainelSessoes, Workspaces } from './componentes/PainelSessoes';
-import { Menu } from './componentes/Menu';
+import { Lateral } from './componentes/Lateral';
+import { PainelSessoes } from './componentes/PainelSessoes';
+import { Paleta } from './componentes/Paleta';
 import { ContextoApp, type Contexto, type Pergunta } from './contexto';
 import { claro, escuro } from './tema';
 import { Busca } from './telas/Busca';
 import { Configuracoes } from './telas/Configuracoes';
 import { Projeto } from './telas/Projeto';
 import { Sessoes } from './telas/Sessoes';
-import { ocupadas, telas, temaDosTerminais } from './terminais';
+import { atalhoPaletaNoTerminal, ocupadas, telas, temaDosTerminais } from './terminais';
 import { Tarefas } from './telas/Tarefas';
 import { VisaoGeral } from './telas/VisaoGeral';
 import type { Config, Panorama, Rota } from './tipos';
 
 const consultaEscuro = window.matchMedia('(prefers-color-scheme: dark)');
+
+/** A tela em que a pessoa estava. Detalhes abertos (arquivo, commit) não voltam. */
+function rotaGuardada(): Rota {
+  const r = ler<Rota | null>('rota', null);
+  if (r?.tela === 'projeto') return { tela: 'projeto', id: r.id, aba: r.aba };
+  return r && ['geral', 'tarefas', 'sessoes'].includes(r.tela) ? r : { tela: 'geral' };
+}
 
 export function App() {
   const [sistemaEscuro, setSistemaEscuro] = useState(consultaEscuro.matches);
@@ -47,7 +55,8 @@ export function App() {
 
 function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c: Config) => void }) {
   const [panorama, setPanorama] = useState<Panorama | null>(null);
-  const [rota, setRota] = useState<Rota>({ tela: 'geral' });
+  const [rota, setRota] = useState<Rota>(rotaGuardada);
+  const [paleta, setPaleta] = useState(false);
   const [revisao, setRevisao] = useState(0);
   const [carregando, setCarregando] = useState(true);
   const [erroInicial, setErroInicial] = useState('');
@@ -160,15 +169,34 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
   const central = useCriarCentral({
     rota,
     ir,
-    contexto: { perguntar, tentar, avisar, atualizar, avisarSistema: config?.avisarSessoes ?? false },
+    contexto: { perguntar, tentar, avisar, atualizar, avisarSistema: config?.avisarSessoes ?? false, repos: panorama?.repos ?? [] },
   });
-  const temPainel = central.cheio !== 'app' && central.espacos.some((e) => e.projeto === central.ativo);
+  const temPainel = !!central.atual && central.cheio !== 'app';
+  const embaixo = central.posicao === 'baixo';
+
+  useEffect(() => localStorage.setItem('rota', JSON.stringify(rota)), [rota]);
+  // O projeto guardado pode não existir mais.
+  useEffect(() => {
+    if (panorama && rota.tela === 'projeto' && !panorama.repos.some((r) => r.id === rota.id)) setRota({ tela: 'geral' });
+  }, [panorama]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Ctrl+P (no terminal, Ctrl+Shift+P: Ctrl+P é do programa que roda nele).
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (!atalhoPaletaNoTerminal(e) && !(e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p')) return;
+      e.preventDefault();
+      setPaleta(true);
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, []);
   const divisao = useRef<HTMLDivElement>(null);
 
   /** Arrastar a divisória muda a proporção entre o app e o terminal. */
   const arrastarDivisoria = (e: React.PointerEvent) => {
     const caixa = divisao.current!.getBoundingClientRect();
-    const mover = (m: PointerEvent) => central.setProporcao((m.clientX - caixa.left) / caixa.width);
+    const mover = (m: PointerEvent) =>
+      central.setProporcao(embaixo ? (m.clientY - caixa.top) / caixa.height : (m.clientX - caixa.left) / caixa.width);
     const soltar = () => {
       window.removeEventListener('pointermove', mover);
       window.removeEventListener('pointerup', soltar);
@@ -187,10 +215,9 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
         <ContextoApp.Provider value={{ panorama, config, revisao, carregando, atualizar, recarregarConfig, ir, avisar, tentar, perguntar, marcarSujo }}>
           <ContextoCentral.Provider value={central}>
             <div className="corpo">
-              <Menu rota={rota} />
+              <Lateral rota={rota} />
               <div className="mesa">
-                <Workspaces />
-                <div className="divisao" ref={divisao}>
+                <div className={embaixo ? 'divisao baixo' : 'divisao'} ref={divisao}>
                   <main className="conteudo" hidden={temPainel && central.cheio === 'terminal'} style={{ flex: temPainel ? central.proporcao : 1 }}>
                     {rota.tela === 'geral' && <VisaoGeral />}
                     {rota.tela === 'tarefas' && <Tarefas />}
@@ -203,11 +230,12 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
                     <>
                       {central.cheio === 'nada' && (
                         <div
-                          className="divisoria" role="separator" aria-orientation="vertical" aria-label="Largura do terminal" tabIndex={0}
+                          className="divisoria" role="separator" aria-orientation={embaixo ? 'horizontal' : 'vertical'}
+                          aria-label={embaixo ? 'Altura do terminal' : 'Largura do terminal'} tabIndex={0}
                           aria-valuenow={Math.round(central.proporcao * 100)}
                           onPointerDown={arrastarDivisoria}
                           onKeyDown={(e) => {
-                            const passo = e.key === 'ArrowLeft' ? -0.05 : e.key === 'ArrowRight' ? 0.05 : 0;
+                            const passo = e.key === (embaixo ? 'ArrowUp' : 'ArrowLeft') ? -0.05 : e.key === (embaixo ? 'ArrowDown' : 'ArrowRight') ? 0.05 : 0;
                             if (passo) central.setProporcao((p) => p + passo);
                           }}
                         />
@@ -221,6 +249,10 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
               </div>
             </div>
             <NovaSessao />
+            {paleta && <Paleta fechar={() => setPaleta(false)} />}
+            {central.atual && central.cheio === 'app' && (
+              <Button className="mostrar-terminal" appearance="primary" onClick={() => central.setCheio('nada')}>Mostrar terminal (Ctrl+')</Button>
+            )}
           </ContextoCentral.Provider>
         </ContextoApp.Provider>
       ) : (

@@ -1,5 +1,5 @@
 import { invoke, type Channel } from '@tauri-apps/api/core';
-import type { Config, Detalhe, DiffArquivo, Edicao, Historico, Ligacao, EntradaGitHub, Item, Panorama, Perdido, PlanoPush, Revisoes, Tipo, Tudo, Destino, Escolha, PlanoEnvio, Recebimento, Ferramenta, InfoTerminal, Mensagem, Painel } from './tipos';
+import type { Config, Detalhe, DiffArquivo, Edicao, Historico, Ligacao, EntradaGitHub, Item, Panorama, Perdido, PlanoPush, Revisoes, Tipo, Tudo, Destino, Escolha, PlanoEnvio, Recebimento, Ferramenta, InfoTerminal, Mensagem, Painel, Lateral, AcaoLateral } from './tipos';
 
 export interface Falha {
   mensagem: string;
@@ -71,6 +71,10 @@ export const api = {
     invoke<InfoTerminal>('nova_sessao', { projeto, ferramenta, tarefa, worktree, fundo, colunas, linhas, canal }),
   abrirShell: (projeto: string, colunas: number, linhas: number, canal: Channel<Mensagem>) =>
     invoke<InfoTerminal>('abrir_shell', { projeto, colunas, linhas, canal }),
+  lateral: () => invoke<Lateral>('lateral'),
+  mudarLateral: (acao: AcaoLateral) => invoke<Lateral>('mudar_lateral', { acao }),
+  retomarConversa: (sessao: string, colunas: number, linhas: number, canal: Channel<Mensagem>) =>
+    invoke<InfoTerminal>('retomar_conversa', { sessao, colunas, linhas, canal }),
   terminaisOcupados: () => invoke<number[]>('terminais_ocupados'),
   retomarSessao: (projeto: string, ferramenta: Ferramenta, colunas: number, linhas: number, canal: Channel<Mensagem>) =>
     invoke<InfoTerminal>('retomar_sessao', { projeto, ferramenta, colunas, linhas, canal }),
