@@ -8,6 +8,7 @@ import {
   ArrowDownload20Regular, ArrowUp20Regular, ArrowDown20Regular, Bot20Regular, BranchFork20Regular, Code20Regular,
   Folder20Regular, Globe20Regular, MoreHorizontal20Regular, WindowConsole20Regular, ArrowLeft20Regular, ChevronDown16Regular, Open20Regular,
 } from '@fluentui/react-icons';
+import { reagir } from '../mascote';
 import { api, mensagemDe } from '../api';
 import { Itens } from '../componentes/Itens';
 import { Notas } from '../componentes/Notas';
@@ -93,7 +94,10 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
     setOcupado(titulo);
     try {
       setSaida({ titulo: `${titulo} concluído`, texto: await acao() });
+      // O push já é percebido quando os números mudam.
+      if (titulo !== 'Push') reagir('baixou');
     } catch (e) {
+      reagir('erro');
       setSaida({ titulo: `${titulo} falhou`, texto: mensagemDe(e) });
     }
     setOcupado('');

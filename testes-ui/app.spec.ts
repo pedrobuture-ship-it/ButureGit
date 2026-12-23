@@ -817,3 +817,52 @@ test('mascote: IA esperando vira alerta, e o clique leva a ela', async ({ page }
   await expect(page.getByRole('region', { name: 'Sessões abertas' })).toContainText('sessao falsa pronta');
   expect(erros).toEqual([]);
 });
+
+test('mascote: reage a tarefa, commit, favorito, recente, aba e erro', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.evaluate(() => (window as any).__simulado.estado.painel.sessoes.splice(0, 2));
+  const mascote = page.getByRole('button', { name: /^Mascote:/ });
+  const vira = (frase: string) => expect(mascote).toHaveAccessibleName(`Mascote: ${frase}`, { timeout: 8000 });
+  const mudar = (parte: object) =>
+    page.evaluate((p) => {
+      Object.assign((window as any).__simulado.estado.repos[0], p);
+      (window as any).__simulado.mudarNoDisco('0001-velha.md', {});
+    }, parte);
+  await vira('de boas');
+
+  await mudar({ tarefasTotal: 4, tarefasAbertas: 4 });
+  await vira('bora!');
+  await mudar({ tarefasAbertas: 3 });
+  await vira('mandou bem!');
+  await vira('de boas');
+  await mudar({ commits: 11 });
+  await vira('commitou!');
+  await vira('de boas');
+
+  const lateral = page.getByRole('navigation', { name: 'Principal' });
+  await lateral.getByRole('button', { name: /Todos os projetos/ }).click();
+  const todos = lateral.getByRole('group', { name: 'Todos os projetos' });
+  await todos.getByRole('button', { name: 'alfa' }).click();
+  await page.getByRole('tab', { name: /Notas/ }).click();
+  await expect(mascote).not.toHaveAccessibleName('Mascote: de boas');
+  await todos.getByRole('button', { name: 'beta' }).click();
+  await todos.getByRole('button', { name: 'alfa' }).click();
+  await vira('lembro desse');
+
+  await mudar({ favorito: true });
+  await vira('de boas');
+  await todos.getByRole('button', { name: 'beta' }).click();
+  await todos.getByRole('button', { name: 'alfa' }).click();
+  await vira('esse é dos bons');
+  expect(erros).toEqual([]);
+});
+
+test('mascote: desligado fica parado; a opção é salva', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Configurações', exact: true }).click();
+  await page.getByRole('radio', { name: 'Desligado' }).check();
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await expect.poll(async () => (await chamadas(page, 'config_salvar')).length).toBe(1);
+  expect(((await chamadas(page, 'config_salvar')) as any[])[0].args.config.mascote).toBe('desligado');
+  expect(erros).toEqual([]);
+});

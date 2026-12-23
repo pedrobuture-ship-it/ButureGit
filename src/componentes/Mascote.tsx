@@ -89,6 +89,21 @@ const CARAS: Record<Humor, { olhos: ReactNode; boca: ReactNode; extra?: ReactNod
     olhos: <><Traco d="M268 380 L408 520 M408 380 L268 520" l={56} /><Traco d="M616 380 L756 520 M756 380 L616 520" l={56} /></>,
     boca: <Traco d="M370 720 Q440 660 510 720 T650 720" l={48} />,
   },
+  commit: {
+    olhos: <><Olho x={E} y={440} r={112} /><Traco d={risonho(D)} /></>,
+    boca: <Traco d={sorriso} l={48} />,
+    extra: <><circle className="nota" cx={820} cy={770} r={62} fill={TINTA} /><Traco d="M820 708 V620" l={36} /></>,
+  },
+  anotou: {
+    olhos: <><Traco d={risonho(E)} /><Traco d={risonho(D)} /></>,
+    boca: <Traco d="M420 680 Q512 720 604 680" l={48} />,
+    extra: <Letra x={720} y={880} tamanho={190} texto="✎" classe="nota" />,
+  },
+  baixou: {
+    olhos: <><Olho x={E} y={440} r={120} /><Olho x={D} y={440} r={120} /></>,
+    boca: <Traco d={sorriso} l={48} />,
+    extra: <Letra x={730} y={880} tamanho={220} texto="↓" classe="nota" />,
+  },
   piscadela: { olhos: <><Olho x={E} y={440} r={112} /><Traco d={risonho(D)} /></>, boca: <Traco d={sorriso} l={48} /> },
   surpreso: { olhos: <><Olho x={E} y={440} r={120} /><Olho x={D} y={440} r={120} /></>, boca: <ellipse cx={512} cy={700} rx={60} ry={74} fill={TINTA} /> },
   feliz: {
@@ -116,7 +131,7 @@ const CARAS: Record<Humor, { olhos: ReactNode; boca: ReactNode; extra?: ReactNod
 };
 
 /** `vez` muda a cada reação, para a animação recomeçar mesmo que a cara seja a mesma. */
-export function Mascote({ humor, vez = 0, modo, tamanho }: { humor: Humor; vez?: number; modo: Modo; tamanho: number }) {
+export function Mascote({ humor, vez = 0, virar = false, modo, tamanho }: { humor: Humor; vez?: number; virar?: boolean; modo: Modo; tamanho: number }) {
   const rosto = useRef<SVGGElement>(null);
   const [piscando, setPiscando] = useState(false);
   const cara = CARAS[humor];
@@ -163,7 +178,7 @@ export function Mascote({ humor, vez = 0, modo, tamanho }: { humor: Humor; vez?:
 
   return (
     <svg
-      key={vez} className={`mascote ${modo} humor-${humor}${piscando ? ' piscando' : ''}`}
+      key={vez} className={`mascote ${modo} humor-${humor}${virar ? ` virar ${vez % 2 ? 'esquerda' : 'direita'}` : ''}${piscando ? ' piscando' : ''}`}
       width={tamanho} height={tamanho} viewBox="0 0 1024 1024" aria-hidden
     >
       <rect x="64" y="64" width="896" height="896" rx="208" fill="#8ecbff" />

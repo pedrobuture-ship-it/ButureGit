@@ -31,6 +31,9 @@ cd empacotamento && makepkg -si
 - Issues e PRs pelo GitHub CLI (`gh`), quando o remoto é do GitHub.
 - Barra lateral com **Abertos agora**, **Favoritos**, **Recentes** e **grupos** seus (crie, arraste os projetos,
   botão direito para as ações) e filtro por nome.
+- **Mascote** no canto de cima: muda de cara com o que você faz (tarefa criada ou concluída, commit, push, erro,
+  troca de tela), fica concentrado com uma IA trabalhando, chama quando uma espera você (o clique leva até ela) e dorme
+  quando o app fica parado. Em Configurações: Animado, Calmo ou Desligado. É só desenho: não chama modelo nenhum.
 - **Ir para** (`Ctrl+P`; dentro do terminal, `Ctrl+Shift+P`): projetos, sessões e tarefas.
 - Ao reabrir, o app volta à tela em que você estava e oferece o que estava aberto nos terminais. Nada é retomado
   sozinho.

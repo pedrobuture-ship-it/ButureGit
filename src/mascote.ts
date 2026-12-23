@@ -1,36 +1,40 @@
 /** O humor do mascote: o que o app está fazendo vira uma cara. */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Repo } from './tipos';
 
 export type Humor =
   | 'deBoas' | 'trabalhando' | 'esperando' | 'dormindo' | 'novaTarefa' | 'feita' | 'favorito' | 'recente' | 'push' | 'erro'
-  | 'piscadela' | 'surpreso' | 'feliz' | 'bocejo' | 'assobio' | 'tonto';
+  | 'commit' | 'anotou' | 'baixou' | 'piscadela' | 'surpreso' | 'feliz' | 'bocejo' | 'assobio' | 'tonto';
 
 export type Modo = 'animado' | 'calmo' | 'desligado';
 
 export const FRASES: Record<Humor, string> = {
   deBoas: 'de boas', trabalhando: 'focado', esperando: 'te esperando', dormindo: 'zzz…', novaTarefa: 'bora!', feita: 'mandou bem!',
   favorito: 'esse é dos bons', recente: 'lembro desse', push: 'decolou!', erro: 'ih, deu ruim', piscadela: 'tamo junto', surpreso: 'opa!',
-  feliz: 'boa!', bocejo: 'que sono', assobio: 'fiu fiu', tonto: 'para, fiquei tonto',
+  feliz: 'boa!', bocejo: 'que sono', assobio: 'fiu fiu', tonto: 'para, fiquei tonto', commit: 'commitou!', anotou: 'anotado',
+  baixou: 'chegou coisa nova',
 };
 
 const SONO_MS = 5 * 60_000;
 const GRACINHAS: Humor[] = ['piscadela', 'feliz', 'bocejo', 'assobio', 'surpreso'];
 const AO_CLICAR: Humor[] = ['feliz', 'piscadela', 'surpreso', 'assobio'];
+/** Ao trocar de tela ou de aba. */
+export const AO_TROCAR: Humor[] = ['piscadela', 'surpreso', 'feliz', 'assobio'];
 export const sortear = <T,>(lista: T[]) => lista[Math.floor(Math.random() * lista.length)];
 
 /** Uma reação passageira só dá lugar a outra pelo menos tão importante. */
-const PESO: Partial<Record<Humor, number>> = { erro: 3, feita: 2, push: 2, novaTarefa: 1 };
+const PESO: Partial<Record<Humor, number>> = { erro: 3, feita: 2, push: 2, novaTarefa: 1, anotou: 1, commit: 1, baixou: 1 };
 /** No modo calmo, só o que importa. */
 const IMPORTANTES: Humor[] = ['erro', 'feita', 'push', 'esperando', 'trabalhando'];
 
-type Ouvinte = (h: Humor) => void;
+type Ouvinte = (h: Humor, virar?: boolean) => void;
 const ouvintes = new Set<Ouvinte>();
-/** Qualquer parte do app pode pedir uma reação. */
-export const reagir = (h: Humor) => ouvintes.forEach((o) => o(h));
+/** Qualquer parte do app pode pedir uma reação. Com `virar`, ele vira a cabeça (troca de tela). */
+export const reagir = (h: Humor, virar = false) => ouvintes.forEach((o) => o(h, virar));
 
 /** `base` é o que dura (uma IA trabalhando ou esperando); as reações passam por cima e voltam. */
 export function useHumor(base: 'deBoas' | 'trabalhando' | 'esperando', modo: Modo) {
-  const [reacao, setReacao] = useState<{ humor: Humor; vez: number } | null>(null);
+  const [reacao, setReacao] = useState<{ humor: Humor; vez: number; virar: boolean } | null>(null);
   const [dormindo, setDormindo] = useState(false);
   const atual = useRef<{ humor: Humor; ate: number } | null>(null);
   const relogio = useRef(0);
@@ -38,12 +42,12 @@ export function useHumor(base: 'deBoas' | 'trabalhando' | 'esperando', modo: Mod
   const cliques = useRef<number[]>([]);
 
   const mostrar = useCallback(
-    (humor: Humor, ms = humor === 'feita' ? 3500 : 2200) => {
+    (humor: Humor, virar = false, ms = humor === 'feita' ? 3500 : 2200) => {
       if (modo === 'desligado' || (modo === 'calmo' && !IMPORTANTES.includes(humor))) return;
       const agora = Date.now();
       if (atual.current && atual.current.ate > agora && (PESO[atual.current.humor] ?? 0) > (PESO[humor] ?? 0)) return;
       atual.current = { humor, ate: agora + ms };
-      setReacao({ humor, vez: ++vez.current });
+      setReacao({ humor, virar, vez: ++vez.current });
       window.clearTimeout(relogio.current);
       relogio.current = window.setTimeout(() => setReacao(null), ms);
     },
@@ -95,7 +99,7 @@ export function useHumor(base: 'deBoas' | 'trabalhando' | 'esperando', modo: Mod
     let proxima = 0;
     const agendar = () => {
       proxima = window.setTimeout(() => {
-        if (!document.hidden && !(atual.current && atual.current.ate > Date.now())) mostrar(sortear(GRACINHAS), 1600);
+        if (!document.hidden && !(atual.current && atual.current.ate > Date.now())) mostrar(sortear(GRACINHAS), false, 1600);
         agendar();
       }, 8000 + Math.random() * 7000);
     };
@@ -110,5 +114,31 @@ export function useHumor(base: 'deBoas' | 'trabalhando' | 'esperando', modo: Mod
   }, [mostrar]);
 
   const humor: Humor = modo === 'desligado' ? 'deBoas' : reacao?.humor ?? (base !== 'deBoas' ? base : dormindo ? 'dormindo' : 'deBoas');
-  return { humor, vez: reacao?.vez ?? 0, cutucar };
+  return { humor, vez: reacao?.vez ?? 0, virar: reacao?.virar ?? false, cutucar };
+}
+
+type Contagem = Pick<Repo, 'id' | 'commits' | 'semPush' | 'tarefasAbertas' | 'tarefasTotal' | 'notas' | 'favorito'>;
+
+/**
+ * Reage ao que mudou nos projetos. Comparar o antes e o depois pega também o que foi feito fora dos botões:
+ * um commit no terminal, ou uma tarefa que a IA marcou como feita no arquivo.
+ */
+export function useReacoesDosProjetos(repos: Contagem[]) {
+  const antes = useRef<Map<string, Contagem> | null>(null);
+  useEffect(() => {
+    const de = antes.current;
+    antes.current = new Map(repos.map((r) => [r.id, r]));
+    if (!de) return;
+    for (const r of repos) {
+      const a = de.get(r.id);
+      if (!a) continue;
+      // Excluir uma tarefa baixa os dois números: não é motivo de festa.
+      if (r.tarefasAbertas < a.tarefasAbertas && r.tarefasTotal >= a.tarefasTotal) reagir('feita');
+      else if (r.tarefasTotal > a.tarefasTotal) reagir('novaTarefa');
+      if (r.commits > a.commits) reagir('commit');
+      else if (r.semPush < a.semPush && r.commits === a.commits) reagir('push');
+      if (r.notas > a.notas) reagir('anotou');
+      if (r.favorito && !a.favorito) reagir('favorito');
+    }
+  }, [repos]);
 }

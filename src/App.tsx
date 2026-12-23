@@ -13,6 +13,7 @@ import { Lateral } from './componentes/Lateral';
 import { PainelSessoes } from './componentes/PainelSessoes';
 import { Paleta } from './componentes/Paleta';
 import { ContextoApp, type Contexto, type Pergunta } from './contexto';
+import { reagir } from './mascote';
 import { claro, escuro } from './tema';
 import { Busca } from './telas/Busca';
 import { Configuracoes } from './telas/Configuracoes';
@@ -67,7 +68,10 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
   const { dispatchToast } = useToastController('avisos');
 
   const avisar = useCallback<Contexto['avisar']>(
-    (texto, tipo = 'info') => dispatchToast(<Toast><ToastTitle>{texto}</ToastTitle></Toast>, { intent: tipo, timeout: tipo === 'error' ? 8000 : 3500 }),
+    (texto, tipo = 'info') => {
+      if (tipo === 'error') reagir('erro');
+      dispatchToast(<Toast><ToastTitle>{texto}</ToastTitle></Toast>, { intent: tipo, timeout: tipo === 'error' ? 8000 : 3500 });
+    },
     [dispatchToast],
   );
 

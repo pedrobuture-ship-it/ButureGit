@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Input, Menu, MenuDivider, MenuItem,
   MenuList, MenuPopover, MenuTrigger,
@@ -10,7 +10,7 @@ import {
 import { api } from '../api';
 import { ler, useCentral } from '../central';
 import { useApp } from '../contexto';
-import { FRASES, useHumor, type Modo } from '../mascote';
+import { AO_TROCAR, FRASES, reagir, sortear, useHumor, useReacoesDosProjetos, type Modo } from '../mascote';
 import { Mascote } from './Mascote';
 import { telas } from '../terminais';
 import type { Repo, Rota } from '../tipos';
@@ -46,7 +46,22 @@ export function Lateral({ rota }: { rota: Rota }) {
   const esperando = sessoes.filter((s) => s.situacao === 'esperando').length;
   const modo: Modo = config?.mascote ?? 'animado';
   const trabalhando = sessoes.some((s) => s.viva && s.situacao === 'trabalhando');
-  const { humor, vez, cutucar } = useHumor(esperando ? 'esperando' : trabalhando ? 'trabalhando' : 'deBoas', modo);
+  const { humor, vez, virar, cutucar } = useHumor(esperando ? 'esperando' : trabalhando ? 'trabalhando' : 'deBoas', modo);
+  useReacoesDosProjetos(panorama.repos);
+
+  // Trocar de tela, aba ou projeto muda a cara. Favorito e recente têm a sua.
+  const veioDe = useRef(rota);
+  useEffect(() => {
+    const de = veioDe.current;
+    veioDe.current = rota;
+    if (de === rota) return;
+    const projeto = rota.tela === 'projeto' && !(de.tela === 'projeto' && de.id === rota.id) ? repos.find((r) => r.id === rota.id) : undefined;
+    // A lista de recentes ainda é a de antes desta visita.
+    if (projeto?.favorito) reagir('favorito', true);
+    else if (projeto && central.lateral.recentes.includes(projeto.id)) reagir('recente', true);
+    else reagir(sortear(AO_TROCAR), true);
+  }, [rota]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const achados = filtro.trim() ? repos.filter((r) => semAcento(r.nome).includes(semAcento(filtro.trim()))) : null;
 
   const soltar = (grupo: string | null) => ({
@@ -139,7 +154,7 @@ export function Lateral({ rota }: { rota: Rota }) {
             void (s.conectavel || s.terminal !== null ? central.conectar(s) : ir({ tela: 'sessoes' }));
           }}
         >
-          <Mascote humor={humor} vez={vez} modo={modo} tamanho={recolhido ? 36 : 64} />
+          <Mascote humor={humor} vez={vez} virar={virar} modo={modo} tamanho={recolhido ? 36 : 64} />
         </button>
         {!recolhido && (
           <div className="quem">
