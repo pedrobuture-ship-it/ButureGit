@@ -44,6 +44,7 @@ fn main() {
                 let _ = janela.set_focus();
             }
         }))
+        .plugin(tauri_plugin_notification::init())
         .manage(Estado { servico: Arc::new(Servico::default()), area: Area::default(), vigia: Mutex::new(None) })
         .setup(|app| {
             ligar_vigia(app.handle());
@@ -96,6 +97,18 @@ fn main() {
             comandos::planejar_envio,
             comandos::enviar_notas,
             comandos::receber_notas,
+            comandos::painel_sessoes,
+            comandos::abrir_sessao,
+            comandos::nova_sessao,
+            comandos::retomar_sessao,
+            comandos::escrever_terminal,
+            comandos::redimensionar_terminal,
+            comandos::fechar_terminal,
+            comandos::pedido_para_ia,
+            comandos::entregar_tarefa,
+            comandos::ler_area,
+            comandos::escrever_area,
+            comandos::avisar_sistema,
         ])
         .run(tauri::generate_context!())
         .expect("não foi possível abrir o ButureGit");

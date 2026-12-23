@@ -26,6 +26,7 @@ cd empacotamento && makepkg -si
 - **ButureGitNotes** (opcional, por projeto): as tarefas e notas passam a morar na pasta `ButureGitNotes/` na raiz do
   repositório, em uma branch só delas (`buturegit-notes`). Veja abaixo.
 - **Copiar para IA**: um pedido pronto apontando para os arquivos.
+- **Sessões de IA**: veja e abra suas sessões de IA ao lado do projeto. Veja abaixo.
 - Fetch, pull (só avanço direto) e push (sem `--force`), com confirmação em pull e push.
 - Issues e PRs pelo GitHub CLI (`gh`), quando o remoto é do GitHub.
 - Busca, favoritos, repos ocultos e backup em `.zip`.
@@ -56,6 +57,29 @@ No Resumo do projeto, **Criar ButureGitNotes**. Nada é enviado nesse momento.
 - `git clean -ffdx` (com dois `f`) apaga a pasta; o que já foi enviado volta com **Recriar a pasta** e **Receber notas**.
 - **Desativar** traz tudo de volta para a pasta de dados. A branch continua existindo.
 
+## Sessões de IA
+
+A tela **Sessões** mostra o que está aberto em cada projeto e quem está esperando você.
+
+| Ferramenta | O que aparece | Abrir dentro do app |
+|---|---|---|
+| Claude Code | nome e situação (trabalhando, esperando você, terminou…) | sessões em segundo plano |
+| Antigravity CLI, Codex, Gemini CLI, OpenCode | "aberta" | só as que o app criar ou retomar |
+| Claude Desktop, Zed, Antigravity (apps) | o nome do app aberto, sem o projeto | não |
+
+- Uma sessão do Claude aberta em outro terminal entra no app depois que você digita `/bg` nela. O app não consegue
+  puxar a janela de outro programa para dentro dele.
+- Ao abrir uma sessão, a tela se divide: o projeto de um lado, o terminal do outro. Arraste a divisória, amplie
+  qualquer lado e troque de workspace pelas abas ou com `Ctrl+Tab`.
+- **Nova sessão** abre a ferramenta no projeto, já com uma tarefa se você quiser. Para o Claude, dá para usar um
+  worktree separado, para duas sessões não mexerem nos mesmos arquivos.
+- Arraste uma tarefa até o terminal (ou **Enviar para a sessão**): o pedido aparece escrito e só vai quando você
+  apertar Enter. Ao **começar** uma sessão com uma tarefa, o pedido vai direto.
+- Copiar e colar no terminal: `Ctrl+Shift+C` e `Ctrl+Shift+V`.
+- Fechar o app não encerra as sessões do Claude em segundo plano. As outras abertas pelo app são encerradas, e ele
+  pergunta antes.
+- Codex, Gemini CLI e OpenCode seguem a documentação deles, mas ainda não foram testados com as ferramentas reais.
+
 ## Segurança
 
 - A varredura e a aba Commits só leem os repositórios. Eles só mudam quando você clica em Fetch, Pull, Push ou usa a
@@ -65,6 +89,8 @@ No Resumo do projeto, **Criar ButureGitNotes**. Nada é enviado nesse momento.
   oculte repositórios em que você não confia.
 - O diff ignora programas externos (`diff.external`, `textconv`) e verificação de assinatura configurados no repositório.
 - "Sem push" compara com o último fetch.
+- Sessões de IA: os comandos são montados pelo app a partir de uma lista fixa, sem opções que pulem permissões. O app
+  lê pasta, nome e situação das sessões; não lê nem guarda as conversas.
 
 ## Desenvolver
 

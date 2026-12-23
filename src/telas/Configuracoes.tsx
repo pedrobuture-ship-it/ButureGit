@@ -87,6 +87,9 @@ export function Configuracoes() {
 
       <section className="painel formulario">
         <h2>Seus dados</h2>
+        <Switch checked={rascunho.avisarSessoes} label="Avisar quando uma sessão de IA esperar por mim" onChange={(_, d) => mudar({ avisarSessoes: d.checked })} />
+        {programa('claude', 'Claude Code (comando)')}
+        {programa('agy', 'Antigravity CLI (comando)')}
         <Field label="Nome para os commits das notas" hint="Só é usado quando o repositório não tem nome e e-mail do git.">
           <Input value={rascunho.gitNome} onChange={(_, d) => mudar({ gitNome: d.value })} />
         </Field>

@@ -77,6 +77,7 @@ export interface Item extends Edicao {
   criada: string | null;
   concluida: string | null;
   commits: Vinculo[];
+  sessao: string | null;
   versao: string;
   aviso: string | null;
 }
@@ -92,7 +93,8 @@ export interface Config {
   diasParado: number;
   gitNome: string;
   gitEmail: string;
-  programas: { editor: string; terminal: string; arquivos: string; lazygit: string };
+  avisarSessoes: boolean;
+  programas: { editor: string; terminal: string; arquivos: string; lazygit: string; claude: string; agy: string; codex: string; gemini: string; opencode: string };
 }
 
 export interface Tudo {
@@ -120,6 +122,7 @@ export type Rota =
   | { tela: 'geral' }
   | { tela: 'tarefas' }
   | { tela: 'busca' }
+  | { tela: 'sessoes' }
   | { tela: 'config' }
   | { tela: 'projeto'; id: string; aba: Aba; arquivo?: string; commit?: string; revisar?: boolean };
 
@@ -236,3 +239,35 @@ export interface Recebimento {
   novidades: number;
   conflitos: Conflito[];
 }
+
+export type Ferramenta = 'claude' | 'antigravity' | 'codex' | 'gemini' | 'opencode';
+export type Situacao = 'esperando' | 'falhou' | 'trabalhando' | 'ociosa' | 'aberta' | 'terminou' | 'parada';
+export interface Sessao {
+  chave: string;
+  ferramenta: Ferramenta;
+  ferramentaNome: string;
+  nome: string | null;
+  pasta: string;
+  projeto: string | null;
+  situacao: Situacao;
+  esperando: string | null;
+  inicio: number | null;
+  viva: boolean;
+  conectavel: boolean;
+  instrucao: string | null;
+  terminal: number | null;
+}
+export interface Painel {
+  sessoes: Sessao[];
+  apps: string[];
+  ferramentas: { ferramenta: Ferramenta; nome: string; instalada: boolean }[];
+  aviso: string | null;
+}
+export interface InfoTerminal {
+  id: number;
+  chave: string | null;
+  projeto: string | null;
+  titulo: string;
+  encerraAoFechar: boolean;
+}
+export type Mensagem = { tipo: 'dados'; base64: string } | { tipo: 'saiu'; codigo: number; continuar: string | null };

@@ -10,6 +10,8 @@ import {
 import { api, mensagemDe } from '../api';
 import { Itens } from '../componentes/Itens';
 import { Notas } from '../componentes/Notas';
+import { SelosIA } from '../componentes/SelosSessao';
+import { useCentral } from '../central';
 import { useApp } from '../contexto';
 import { Commits } from './Commits';
 import type { Aba, EntradaGitHub, Repo } from '../tipos';
@@ -51,6 +53,7 @@ function GitHub({ repo }: { repo: Repo }) {
 export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba: Aba; arquivo?: string; commit?: string; revisar?: boolean }) {
   const { panorama, ir, tentar, atualizar, perguntar } = useApp();
   const [ocupado, setOcupado] = useState('');
+  const central = useCentral();
   const [saida, setSaida] = useState<{ titulo: string; texto: string } | null>(null);
   const repo = panorama.repos.find((r) => r.id === id);
 
@@ -129,6 +132,7 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
         {repo.semPush > 0 && <Badge appearance="tint" color="warning">{repo.semPush} commit(s) sem push</Badge>}
         {repo.atras > 0 && <Badge appearance="tint" color="informative">{repo.atras} atrás do remoto</Badge>}
         {!repo.remoto && <Badge appearance="tint" color="danger">Sem remoto</Badge>}
+        <SelosIA projeto={repo.id} />
         {repo.notasProblema && <Badge appearance="tint" color="danger">Problema na ButureGitNotes</Badge>}
         <span style={{ flex: 1 }} />
         {ocupado && <Spinner size="tiny" label={`${ocupado}…`} />}
@@ -140,6 +144,7 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
           </>
         )}
         <Button size="small" icon={<Bot20Regular />} onClick={() => void tentar(() => api.copiarParaIa(repo.id), 'Pedido copiado')}>Copiar para IA</Button>
+        <Button size="small" appearance="primary" onClick={() => central.setNova({ projeto: repo.id })}>Nova sessão</Button>
       </div>
 
       <TabList selectedValue={aba} onTabSelect={(_, d) => ir({ tela: 'projeto', id, aba: d.value as Aba })}>

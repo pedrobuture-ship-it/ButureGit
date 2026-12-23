@@ -6,13 +6,18 @@ import {
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { api, mensagemDe } from './api';
+import { ContextoCentral, useCriarCentral } from './central';
 import { BarraTitulo } from './componentes/BarraTitulo';
+import { NovaSessao } from './componentes/NovaSessao';
+import { PainelSessoes, Workspaces } from './componentes/PainelSessoes';
 import { Menu } from './componentes/Menu';
 import { ContextoApp, type Contexto, type Pergunta } from './contexto';
 import { claro, escuro } from './tema';
 import { Busca } from './telas/Busca';
 import { Configuracoes } from './telas/Configuracoes';
 import { Projeto } from './telas/Projeto';
+import { Sessoes } from './telas/Sessoes';
+import { telas, temaDosTerminais } from './terminais';
 import { Tarefas } from './telas/Tarefas';
 import { VisaoGeral } from './telas/VisaoGeral';
 import type { Config, Panorama, Rota } from './tipos';
@@ -30,6 +35,8 @@ export function App() {
   }, []);
 
   const usarEscuro = config?.tema === 'escuro' || ((config?.tema ?? 'sistema') === 'sistema' && sistemaEscuro);
+
+  useEffect(() => temaDosTerminais(usarEscuro), [usarEscuro]);
 
   return (
     <FluentProvider theme={usarEscuro ? escuro : claro} className={usarEscuro ? 'escuro' : undefined}>
@@ -95,8 +102,10 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
   }, [perguntar]);
 
   const ir = useCallback(
-    (nova: Rota) => {
-      void descartar().then((ok) => ok && setRota(nova));
+    async (nova: Rota) => {
+      const ok = await descartar();
+      if (ok) setRota(nova);
+      return ok;
     },
     [descartar],
   );
@@ -123,7 +132,12 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
       void atualizar();
     });
     const fechando = getCurrentWindow().onCloseRequested(async (e) => {
-      if (!(await descartar())) e.preventDefault();
+      if (!(await descartar())) return e.preventDefault();
+      // Sessões em segundo plano continuam; as outras morrem com o app.
+      const vivas = telas().filter((t) => !t.saiu && t.encerraAoFechar).length;
+      if (vivas && !(await perguntar({ titulo: 'Fechar o ButureGit?', texto: `${vivas} sessão(ões) de IA abertas aqui serão encerradas.`, confirmar: 'Fechar' }))) {
+        e.preventDefault();
+      }
     });
     const aoFocar = () => void atualizar();
     window.addEventListener('focus', aoFocar);
@@ -134,13 +148,34 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
       window.removeEventListener('focus', aoFocar);
       window.clearInterval(relogio);
     };
-  }, [atualizar, recarregarConfig, descartar]);
+  }, [atualizar, recarregarConfig, descartar, perguntar]);
 
   const marcarSujo = useCallback((v: boolean) => { sujo.current = v; }, []);
 
   const responder = (ok: boolean) => {
     pergunta?.responder(ok);
     setPergunta(null);
+  };
+
+  const central = useCriarCentral({
+    rota,
+    ir,
+    contexto: { perguntar, tentar, avisar, atualizar, avisarSistema: config?.avisarSessoes ?? false },
+  });
+  const temPainel = central.cheio !== 'app' && central.espacos.some((e) => e.projeto === central.ativo);
+  const divisao = useRef<HTMLDivElement>(null);
+
+  /** Arrastar a divisória muda a proporção entre o app e o terminal. */
+  const arrastarDivisoria = (e: React.PointerEvent) => {
+    const caixa = divisao.current!.getBoundingClientRect();
+    const mover = (m: PointerEvent) => central.setProporcao((m.clientX - caixa.left) / caixa.width);
+    const soltar = () => {
+      window.removeEventListener('pointermove', mover);
+      window.removeEventListener('pointerup', soltar);
+    };
+    window.addEventListener('pointermove', mover);
+    window.addEventListener('pointerup', soltar);
+    e.preventDefault();
   };
 
   const pronto = panorama && config;
@@ -150,16 +185,43 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
       <BarraTitulo />
       {pronto ? (
         <ContextoApp.Provider value={{ panorama, config, revisao, carregando, atualizar, recarregarConfig, ir, avisar, tentar, perguntar, marcarSujo }}>
-          <div className="corpo">
-            <Menu rota={rota} />
-            <main className="conteudo">
-              {rota.tela === 'geral' && <VisaoGeral />}
-              {rota.tela === 'tarefas' && <Tarefas />}
-              {rota.tela === 'busca' && <Busca />}
-              {rota.tela === 'config' && <Configuracoes />}
-              {rota.tela === 'projeto' && <Projeto key={rota.id} id={rota.id} aba={rota.aba} arquivo={rota.arquivo} commit={rota.commit} revisar={rota.revisar} />}
-            </main>
-          </div>
+          <ContextoCentral.Provider value={central}>
+            <div className="corpo">
+              <Menu rota={rota} />
+              <div className="mesa">
+                <Workspaces />
+                <div className="divisao" ref={divisao}>
+                  <main className="conteudo" hidden={temPainel && central.cheio === 'terminal'} style={{ flex: temPainel ? central.proporcao : 1 }}>
+                    {rota.tela === 'geral' && <VisaoGeral />}
+                    {rota.tela === 'tarefas' && <Tarefas />}
+                    {rota.tela === 'busca' && <Busca />}
+                    {rota.tela === 'sessoes' && <Sessoes />}
+                    {rota.tela === 'config' && <Configuracoes />}
+                    {rota.tela === 'projeto' && <Projeto key={rota.id} id={rota.id} aba={rota.aba} arquivo={rota.arquivo} commit={rota.commit} revisar={rota.revisar} />}
+                  </main>
+                  {temPainel && (
+                    <>
+                      {central.cheio === 'nada' && (
+                        <div
+                          className="divisoria" role="separator" aria-orientation="vertical" aria-label="Largura do terminal" tabIndex={0}
+                          aria-valuenow={Math.round(central.proporcao * 100)}
+                          onPointerDown={arrastarDivisoria}
+                          onKeyDown={(e) => {
+                            const passo = e.key === 'ArrowLeft' ? -0.05 : e.key === 'ArrowRight' ? 0.05 : 0;
+                            if (passo) central.setProporcao((p) => p + passo);
+                          }}
+                        />
+                      )}
+                      <div className="lado-terminal" style={{ flex: central.cheio === 'terminal' ? 1 : 1 - central.proporcao }}>
+                        <PainelSessoes />
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+            <NovaSessao />
+          </ContextoCentral.Provider>
         </ContextoApp.Provider>
       ) : (
         <div className="vazio">{erroInicial ? erroInicial : <Spinner label="Procurando seus repositórios..." />}</div>

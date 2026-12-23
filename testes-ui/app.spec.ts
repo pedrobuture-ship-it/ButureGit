@@ -51,11 +51,27 @@ async function abrir(page: Page) {
       commit(1, 'Primeiro commit', [], 0, { refs: [{ nome: 'v1', tipo: 'tag' }] }),
     ];
     const callbacks = new Map<number, (x: unknown) => void>();
+    const sessao = (chave: string, situacao: string, extra: object) => ({
+      chave, ferramenta: 'claude', ferramentaNome: 'Claude Code', nome: chave, pasta: '/repos/alfa', projeto: 'alfa', situacao,
+      esperando: null, inicio: Date.now() - 60000, viva: true, conectavel: true, instrucao: null, terminal: null, ...extra,
+    });
+    (estado as any).painel = {
+      sessoes: [
+        sessao('em segundo plano', 'trabalhando', {}),
+        sessao('em outro terminal', 'ociosa', { conectavel: false, instrucao: 'digite /bg nessa sessão' }),
+      ],
+      apps: ['Zed'], aviso: null,
+      ferramentas: [{ ferramenta: 'claude', nome: 'Claude Code', instalada: true }],
+    };
+    const ligarTerminal = (a: any, chave: string | null, encerraAoFechar: boolean) => {
+      setTimeout(() => a.canal.onmessage({ tipo: 'dados', base64: btoa('\x1b[?2004hsessao falsa pronta\r\n') }), 50);
+      return { id: 7, chave, projeto: 'alfa', titulo: 'x', encerraAoFechar };
+    };
     let proximo = 1;
     const comandos: Record<string, (a: any) => unknown> = {
       config_ler: () => ({
         pastas: ['/repos'], incluirOcultas: false, profundidade: 6, ocultos: [], favoritos: [], pastaDados: '/dados',
-        tema: 'sistema', diasParado: 30, gitNome: '', gitEmail: '', programas: { editor: 'kate', terminal: 'konsole', arquivos: 'dolphin', lazygit: 'lazygit' },
+        tema: 'sistema', diasParado: 30, gitNome: '', gitEmail: '', avisarSessoes: true, programas: { editor: 'kate', terminal: 'konsole', arquivos: 'dolphin', lazygit: 'lazygit' },
       }),
       ativar_notas: (a) => Object.assign(estado.repos.find((r: any) => r.id === a.projeto)!, { notasNoRepo: true, notasPendentes: 3, notasCopia: true }) && null,
       desativar_notas: (a) => Object.assign(estado.repos.find((r: any) => r.id === a.projeto)!, { notasNoRepo: false, notasPendentes: 0 }) && null,
@@ -70,6 +86,16 @@ async function abrir(page: Page) {
       receber_notas: (a) => Object.keys(a.escolhas).length
         ? { novidades: 1, conflitos: [] }
         : { novidades: 1, conflitos: [{ caminho: 'tarefas/0001-velha.md', meu: 'texto daqui', deles: null }] },
+      painel_sessoes: () => structuredClone((estado as any).painel),
+      abrir_sessao: (a) => ligarTerminal(a, a.chave, false),
+      nova_sessao: (a) => ligarTerminal(a, null, true),
+      retomar_sessao: (a) => ligarTerminal(a, null, true),
+      escrever_terminal: () => null,
+      redimensionar_terminal: () => null,
+      fechar_terminal: () => null,
+      avisar_sistema: () => null,
+      pedido_para_ia: () => 'Leia primeiro as instruções\nDepois leia a tarefa',
+      entregar_tarefa: (a) => Object.assign(estado.tarefas.find((t) => t.arquivo === a.arquivo)!, { status: 'fazendo', sessao: a.sessao }),
       panorama: () => ({ repos: estado.repos, orfaos: [], varridoEm: 0 }),
       itens: (a) => (a.tipo === 'tarefa' && a.projeto === 'alfa' ? estado.tarefas : []),
       todas_tarefas: () => ({ projetos: [{ id: 'alfa', nome: 'alfa', caminho: '/repos/alfa' }], tarefas: estado.tarefas }),
@@ -487,5 +513,79 @@ test('enviar notas: público pede liberação, mostra o que vai e o que parece s
   await expect(dialogo).toHaveCount(0);
   const [, segunda] = (await chamadas(page, 'receber_notas')) as any[];
   expect(segunda.args.escolhas).toEqual({ 'tarefas/0001-velha.md': 'meu' });
+  expect(erros).toEqual([]);
+});
+
+test('sessões: lista, abre ao lado do app, envia tarefa sem Enter e troca de workspace', async ({ page }) => {
+  const erros = await abrir(page);
+  await expect(page.getByRole('cell', { name: /repos\/alfa/ })).toContainText('2 IA');
+  await page.getByRole('button', { name: 'Sessões', exact: true }).click();
+  await expect(page.getByText('Zed')).toBeVisible();
+  const fora = page.getByRole('article', { name: 'em outro terminal' });
+  await expect(fora).toContainText('/bg');
+  await expect(fora.getByRole('button', { name: 'Abrir' })).toHaveCount(0);
+
+  await page.getByRole('article', { name: 'em segundo plano' }).getByRole('button', { name: 'Abrir' }).click();
+  const painel = page.getByRole('region', { name: 'Sessões abertas' });
+  await expect(painel).toContainText('sessao falsa pronta');
+  await expect(page.getByRole('heading', { name: 'alfa' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'alfa', exact: true })).toBeVisible();
+
+  // Meio a meio: a tarefa vai para o terminal pelo botão, sem Enter.
+  await page.getByRole('button', { name: /Velha/ }).click();
+  await page.getByRole('button', { name: 'Enviar para a sessão' }).click();
+  await expect.poll(async () => (await chamadas(page, 'entregar_tarefa')).length).toBe(1);
+  const escrito = ((await chamadas(page, 'escrever_terminal')) as any[]).map((c) => c.args.dados).join('');
+  expect(escrito).toContain('Leia primeiro');
+  expect(escrito.startsWith('\x1b[200~') && escrito.endsWith('\x1b[201~')).toBe(true);
+
+  // Arrastando também, com o mouse.
+  await page.getByRole('button', { name: /De hoje/ }).hover();
+  await page.mouse.down();
+  await page.locator('.area-terminal').hover();
+  await page.locator('.area-terminal').hover({ position: { x: 60, y: 60 } });
+  await expect(page.getByText('Solte para escrever')).toBeVisible();
+  await page.mouse.up();
+  await expect.poll(async () => (await chamadas(page, 'entregar_tarefa')).length).toBe(2);
+
+  // Cada workspace lembra a sua divisão.
+  await page.getByRole('button', { name: 'Ampliar o terminal' }).click();
+  await expect(page.getByRole('main')).toBeHidden();
+  await page.getByRole('button', { name: 'Voltar à divisão' }).click();
+  await page.getByRole('separator', { name: 'Largura do terminal' }).focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByRole('separator', { name: 'Largura do terminal' })).toHaveAttribute('aria-valuenow', '45');
+
+  // Trocar de tela não apaga o terminal; o workspace traz o projeto de volta.
+  await page.getByRole('button', { name: 'Visão geral', exact: true }).click();
+  await expect(painel).toContainText('sessao falsa pronta');
+  await page.keyboard.press('Control+Tab');
+  await expect(page.getByRole('heading', { name: 'alfa' })).toBeVisible();
+
+  // Fechar uma conexão em segundo plano não pergunta nada.
+  await painel.getByRole('button', { name: /^Fechar em segundo plano/ }).click();
+  await expect(painel).toHaveCount(0);
+  expect(await chamadas(page, 'fechar_terminal')).toHaveLength(1);
+  expect(erros).toEqual([]);
+});
+
+test('nova sessão: avisa de sessão já aberta e só encerra depois de perguntar', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('cell', { name: /repos\/alfa/ }).click();
+  await page.getByRole('button', { name: 'Nova sessão', exact: true }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Nova sessão de IA' });
+  await expect(dialogo).toContainText('Já há sessão aberta');
+  await expect(dialogo.getByRole('checkbox', { name: /worktree separado/ })).toBeChecked();
+  await dialogo.getByLabel('Tarefa (opcional)').selectOption('0001-velha.md');
+  await expect(dialogo).toContainText('já começa trabalhando');
+  await dialogo.getByRole('button', { name: 'Começar' }).click();
+  await expect(page.getByRole('region', { name: 'Sessões abertas' })).toContainText('sessao falsa pronta');
+  const [nova] = (await chamadas(page, 'nova_sessao')) as any[];
+  expect([nova.args.tarefa, nova.args.worktree]).toEqual(['0001-velha.md', true]);
+
+  await page.getByRole('button', { name: /^Fechar Claude Code/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Encerrar a sessão?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  expect(await chamadas(page, 'fechar_terminal')).toHaveLength(0);
   expect(erros).toEqual([]);
 });

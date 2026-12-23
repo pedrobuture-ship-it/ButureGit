@@ -89,7 +89,8 @@ pub fn achar_programa(programa: &str) -> Option<PathBuf> {
     let pessoais = [".local/bin", "bin", ".npm-global/bin", ".bun/bin", ".cargo/bin"].map(|p| pasta_pessoal().join(p));
     let do_path: Vec<PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
     do_path.iter().chain(&pessoais).find_map(|pasta| {
-        extensoes.iter().map(|e| pasta.join(nome).with_extension(e)).find(|c| c.is_file())
+        // Acrescenta em vez de trocar: "python3.12" tem ponto no nome.
+        extensoes.iter().map(|e| pasta.join(if e.is_empty() { nome.into() } else { format!("{nome}.{e}") })).find(|c| c.is_file())
     })
 }
 

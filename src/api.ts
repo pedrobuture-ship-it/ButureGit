@@ -1,5 +1,5 @@
-import { invoke } from '@tauri-apps/api/core';
-import type { Config, Detalhe, DiffArquivo, Edicao, Historico, Ligacao, EntradaGitHub, Item, Panorama, Perdido, PlanoPush, Revisoes, Tipo, Tudo, Destino, Escolha, PlanoEnvio, Recebimento } from './tipos';
+import { invoke, type Channel } from '@tauri-apps/api/core';
+import type { Config, Detalhe, DiffArquivo, Edicao, Historico, Ligacao, EntradaGitHub, Item, Panorama, Perdido, PlanoPush, Revisoes, Tipo, Tudo, Destino, Escolha, PlanoEnvio, Recebimento, Ferramenta, InfoTerminal, Mensagem, Painel } from './tipos';
 
 export interface Falha {
   mensagem: string;
@@ -64,6 +64,21 @@ export const api = {
   planejarEnvio: (projeto: string) => invoke<PlanoEnvio>('planejar_envio', { projeto }),
   enviarNotas: (projeto: string, plano: PlanoEnvio) => invoke<void>('enviar_notas', { projeto, plano }),
   receberNotas: (projeto: string, escolhas: Record<string, Escolha>) => invoke<Recebimento>('receber_notas', { projeto, escolhas }),
+  painelSessoes: () => invoke<Painel>('painel_sessoes'),
+  abrirSessao: (chave: string, colunas: number, linhas: number, canal: Channel<Mensagem>) =>
+    invoke<InfoTerminal>('abrir_sessao', { chave, colunas, linhas, canal }),
+  novaSessao: (projeto: string, ferramenta: Ferramenta, tarefa: string | null, worktree: boolean, colunas: number, linhas: number, canal: Channel<Mensagem>) =>
+    invoke<InfoTerminal>('nova_sessao', { projeto, ferramenta, tarefa, worktree, colunas, linhas, canal }),
+  retomarSessao: (projeto: string, ferramenta: Ferramenta, colunas: number, linhas: number, canal: Channel<Mensagem>) =>
+    invoke<InfoTerminal>('retomar_sessao', { projeto, ferramenta, colunas, linhas, canal }),
+  escreverTerminal: (id: number, dados: string) => invoke<void>('escrever_terminal', { id, dados }),
+  redimensionarTerminal: (id: number, colunas: number, linhas: number) => invoke<void>('redimensionar_terminal', { id, colunas, linhas }),
+  fecharTerminal: (id: number) => invoke<void>('fechar_terminal', { id }),
+  pedidoParaIa: (projeto: string, arquivo: string) => invoke<string>('pedido_para_ia', { projeto, arquivo }),
+  entregarTarefa: (projeto: string, arquivo: string, sessao: string) => invoke<Item>('entregar_tarefa', { projeto, arquivo, sessao }),
+  lerArea: () => invoke<string>('ler_area'),
+  escreverArea: (texto: string) => invoke<void>('escrever_area', { texto }),
+  avisarSistema: (titulo: string, texto: string) => invoke<void>('avisar_sistema', { titulo, texto }),
   desfazer: (numero: number) => invoke<Item>('desfazer', { numero }),
   github: (projeto: string) => invoke<{ issues: EntradaGitHub[]; prs: EntradaGitHub[] }>('github', { projeto }),
 };

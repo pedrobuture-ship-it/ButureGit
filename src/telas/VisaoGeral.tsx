@@ -8,6 +8,7 @@ import {
   Star16Filled, Star16Regular,
 } from '@fluentui/react-icons';
 import { api } from '../api';
+import { SelosIA } from '../componentes/SelosSessao';
 import { useApp } from '../contexto';
 import type { Orfao, Repo } from '../tipos';
 import { estaParado, haQuanto, semCommit } from '../util';
@@ -176,6 +177,7 @@ export function VisaoGeral() {
                     />
                     <span className="nome-repo">
                       <span className="corta">{r.nome}</span>
+                      <SelosIA projeto={r.id} />
                       <span className="fraco corta" title={r.caminho}>{r.caminho}</span>
                     </span>
                   </div>

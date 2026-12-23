@@ -10,6 +10,9 @@ use buturegit_nucleo::servico::{Ligacao, Perdido, Revisoes, Servico, Tudo};
 use buturegit_nucleo::{Erro, Resultado};
 use serde::Serialize;
 use buturegit_nucleo::envio::{Destino, Escolha, PlanoEnvio, Recebimento};
+use buturegit_nucleo::sessoes::{Ferramenta, Painel};
+use buturegit_nucleo::terminal::{Evento, Info, Mensagem};
+use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 
 use crate::Estado;
@@ -325,4 +328,125 @@ pub async fn receber_notas(
     escolhas: std::collections::HashMap<String, Escolha>,
 ) -> Resposta<Recebimento> {
     em_segundo_plano(estado, move |s| s.receber_notas(&projeto, &escolhas)).await
+}
+
+// ---- central de IA ----
+
+/// Leva o que o terminal produz até a interface.
+fn repassar(servico: Arc<Servico>, projeto: Option<String>, canal: Channel<Mensagem>) -> impl Fn(Evento) + Send + 'static {
+    move |evento| {
+        let mensagem = match evento {
+            Evento::Dados(bytes) => Mensagem::dados(&bytes),
+            Evento::Saiu { codigo, fim } => {
+                let continuar = projeto.as_deref().filter(|_| codigo == 0).and_then(|p| servico.registrar_criada(p, &fim));
+                Mensagem::Saiu { codigo, continuar }
+            }
+        };
+        // Se a janela já fechou, não há a quem avisar.
+        let _ = canal.send(mensagem);
+    }
+}
+
+#[tauri::command]
+pub async fn painel_sessoes(estado: State<'_, Estado>) -> Resposta<Painel> {
+    em_segundo_plano(estado, |s| Ok(s.painel_sessoes())).await
+}
+
+#[tauri::command]
+pub async fn abrir_sessao(
+    estado: State<'_, Estado>,
+    chave: String,
+    colunas: u16,
+    linhas: u16,
+    canal: Channel<Mensagem>,
+) -> Resposta<Info> {
+    em_segundo_plano(estado, move |s| {
+        let receber = repassar(s.clone(), None, canal);
+        s.abrir_sessao(&chave, colunas, linhas, receber)
+    })
+    .await
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn nova_sessao(
+    estado: State<'_, Estado>,
+    projeto: String,
+    ferramenta: Ferramenta,
+    tarefa: Option<String>,
+    worktree: bool,
+    colunas: u16,
+    linhas: u16,
+    canal: Channel<Mensagem>,
+) -> Resposta<Info> {
+    em_segundo_plano(estado, move |s| {
+        // Só o Claude nasce em segundo plano e pede uma conexão em seguida.
+        let continuar = (ferramenta == Ferramenta::Claude).then(|| projeto.clone());
+        let receber = repassar(s.clone(), continuar, canal);
+        s.nova_sessao(&projeto, ferramenta, tarefa.as_deref(), worktree, colunas, linhas, receber)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn retomar_sessao(
+    estado: State<'_, Estado>,
+    projeto: String,
+    ferramenta: Ferramenta,
+    colunas: u16,
+    linhas: u16,
+    canal: Channel<Mensagem>,
+) -> Resposta<Info> {
+    em_segundo_plano(estado, move |s| {
+        let receber = repassar(s.clone(), None, canal);
+        s.retomar_sessao(&projeto, ferramenta, colunas, linhas, receber)
+    })
+    .await
+}
+
+// Estes três não bloqueiam e rodam em ordem, para as teclas não se embaralharem.
+#[tauri::command]
+pub fn escrever_terminal(estado: State<'_, Estado>, id: u32, dados: String) -> Resposta<()> {
+    Ok(estado.servico.escrever_terminal(id, dados.as_bytes())?)
+}
+
+#[tauri::command]
+pub fn redimensionar_terminal(estado: State<'_, Estado>, id: u32, colunas: u16, linhas: u16) -> Resposta<()> {
+    Ok(estado.servico.redimensionar_terminal(id, colunas, linhas)?)
+}
+
+#[tauri::command]
+pub fn fechar_terminal(estado: State<'_, Estado>, id: u32) {
+    estado.servico.fechar_terminal(id);
+}
+
+#[tauri::command]
+pub async fn pedido_para_ia(estado: State<'_, Estado>, projeto: String, arquivo: String) -> Resposta<String> {
+    em_segundo_plano(estado, move |s| s.pedido_para_ia(&projeto, Some((Tipo::Tarefa, &arquivo)))).await
+}
+
+#[tauri::command]
+pub async fn entregar_tarefa(estado: State<'_, Estado>, projeto: String, arquivo: String, sessao: String) -> Resposta<Item> {
+    em_segundo_plano(estado, move |s| s.entregar_tarefa(&projeto, &arquivo, &sessao)).await
+}
+
+#[tauri::command]
+pub fn ler_area(estado: State<'_, Estado>) -> Resposta<String> {
+    Ok(estado.area.texto()?)
+}
+
+#[tauri::command]
+pub fn escrever_area(estado: State<'_, Estado>, texto: String) -> Resposta<()> {
+    Ok(estado.area.copiar(texto)?)
+}
+
+#[tauri::command]
+pub fn avisar_sistema(app: AppHandle, titulo: String, texto: String) -> Resposta<()> {
+    use tauri_plugin_notification::NotificationExt;
+    app.notification()
+        .builder()
+        .title(titulo)
+        .body(texto)
+        .show()
+        .map_err(|e| Falha { mensagem: format!("Não consegui mostrar o aviso: {e}"), atual: None })
 }

@@ -22,6 +22,10 @@ impl Area {
         self.usar(|c| c.set_text(texto))
     }
 
+    pub fn texto(&self) -> Resultado<String> {
+        self.usar(|c| c.get_text())
+    }
+
     /// Imagem copiada (um print, por exemplo), já convertida para PNG.
     pub fn imagem_png(&self) -> Resultado<Vec<u8>> {
         let imagem = self.usar(|c| c.get_image())?;

@@ -4,8 +4,11 @@ use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use base64::engine::general_purpose::STANDARD as B64;
+use base64::Engine;
 use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, PtySize};
 use serde::Serialize;
 
@@ -53,10 +56,27 @@ pub enum Evento {
     Saiu { codigo: u32, fim: String },
 }
 
+/// O que a interface recebe de um terminal.
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "tipo", rename_all = "camelCase")]
+pub enum Mensagem {
+    Dados { base64: String },
+    /// `continuar` traz a sessão a que se conectar em seguida (`claude --bg`).
+    Saiu { codigo: u32, continuar: Option<String> },
+}
+
+impl Mensagem {
+    pub fn dados(bytes: &[u8]) -> Mensagem {
+        Mensagem::Dados { base64: B64.encode(bytes) }
+    }
+}
+
 struct Terminal {
     info: Info,
     master: Box<dyn MasterPty + Send>,
-    escrita: Arc<Mutex<Box<dyn Write + Send>>>,
+    /// Quem escreve é uma thread própria: um programa parado não trava o app, e a
+    /// ordem das teclas se mantém.
+    escrita: Sender<Vec<u8>>,
     matar: Box<dyn ChildKiller + Send + Sync>,
 }
 
@@ -102,14 +122,22 @@ impl Terminais {
         // Sem isto a leitura nunca vê o fim quando o programa sai.
         drop(par.slave);
         let mut leitura = par.master.try_clone_reader().map_err(|e| falha("Terminal sem leitura", &e))?;
-        let escrita = par.master.take_writer().map_err(|e| falha("Terminal sem escrita", &e))?;
+        let mut saida = par.master.take_writer().map_err(|e| falha("Terminal sem escrita", &e))?;
+        let (escrita, teclas) = channel::<Vec<u8>>();
+        std::thread::spawn(move || {
+            while let Ok(dados) = teclas.recv() {
+                if saida.write_all(&dados).and_then(|()| saida.flush()).is_err() {
+                    break;
+                }
+            }
+        });
 
         info.id = self.ultimo.fetch_add(1, Ordering::Relaxed) + 1;
         info.pid = filho.process_id();
         let terminal = Terminal {
             info: info.clone(),
             master: par.master,
-            escrita: Arc::new(Mutex::new(escrita)),
+            escrita,
             matar: filho.clone_killer(),
         };
         trancar(&self.mapa).insert(info.id, terminal);
@@ -138,12 +166,10 @@ impl Terminais {
     }
 
     pub fn escrever(&self, id: u32, dados: &[u8]) -> Resultado<()> {
-        let escrita = trancar(&self.mapa).get(&id).map(|t| t.escrita.clone()).ok_or_else(|| msg("Este terminal já foi encerrado."))?;
-        // A trava do mapa já foi solta: um programa parado não segura os outros.
-        let mut escrita = trancar(&escrita);
-        escrita.write_all(dados)?;
-        escrita.flush()?;
-        Ok(())
+        trancar(&self.mapa)
+            .get(&id)
+            .and_then(|t| t.escrita.send(dados.to_vec()).ok())
+            .ok_or_else(|| msg("Este terminal já foi encerrado."))
     }
 
     pub fn redimensionar(&self, id: u32, colunas: u16, linhas: u16) -> Resultado<()> {

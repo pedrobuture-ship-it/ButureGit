@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@fluentui/react-components';
 import { Add20Regular } from '@fluentui/react-icons';
 import { api } from '../api';
+import { useCentral } from '../central';
+import { telas } from '../terminais';
 import { ContextoApp, useApp } from '../contexto';
 import type { Item, Repo, Tipo } from '../tipos';
 import { ordenarTarefas } from '../util';
@@ -11,6 +13,7 @@ import { SelosTarefa } from './Selos';
 /** Lista de tarefas ou notas de um projeto, com o editor ao lado. */
 export function Itens({ repo, tipo, abrir }: { repo: Repo; tipo: Tipo; abrir?: string }) {
   const { revisao, tentar, marcarSujo, perguntar } = useApp();
+  const central = useCentral();
   const [itens, setItens] = useState<Item[] | null>(null);
   // `''` é um item novo; `null`, nada aberto.
   const [aberto, setAberto] = useState<string | null>(abrir ?? null);
@@ -52,6 +55,9 @@ export function Itens({ repo, tipo, abrir }: { repo: Repo; tipo: Tipo; abrir?: s
   if (!itens) return null;
   const item = aberto ? (selecionado ?? (ultimo?.arquivo === aberto ? ultimo : null)) : null;
   const nome = tipo === 'tarefa' ? 'tarefa' : 'nota';
+  // O terminal em primeiro plano, se o workspace ativo for deste projeto.
+  const espaco = central.espacos.find((e) => e.projeto === central.ativo && e.projeto === repo.id);
+  const destino = telas().find((t) => t.ref === espaco?.tela && !t.saiu);
 
   return (
     <>
@@ -59,6 +65,11 @@ export function Itens({ repo, tipo, abrir }: { repo: Repo; tipo: Tipo; abrir?: s
         <Button appearance="primary" icon={<Add20Regular />} onClick={() => void escolher('')}>
           {tipo === 'tarefa' ? 'Nova tarefa' : 'Nova nota'}
         </Button>
+        {tipo === 'tarefa' && item && !item.aviso && (
+          destino
+            ? <Button disabled={sujo} onClick={() => void central.entregar(destino, repo.id, item.arquivo)}>Enviar para a sessão</Button>
+            : <Button disabled={sujo} onClick={() => central.setNova({ projeto: repo.id, tarefa: item.arquivo })}>Começar sessão com ela</Button>
+        )}
       </div>
       {itens.length === 0 && aberto === null ? (
         <div className="painel vazio">Nenhuma {nome} ainda.</div>
@@ -67,7 +78,16 @@ export function Itens({ repo, tipo, abrir }: { repo: Repo; tipo: Tipo; abrir?: s
           <div className="painel lista">
             {itens.length === 0 && <div className="vazio">Nenhuma {nome} ainda.</div>}
             {itens.map((i) => (
-              <button key={i.arquivo} className={i.status === 'feita' && tipo === 'tarefa' ? 'item feita' : 'item'} aria-current={i.arquivo === aberto} onClick={() => void escolher(i.arquivo)}>
+              <button
+                key={i.arquivo} className={i.status === 'feita' && tipo === 'tarefa' ? 'item feita' : 'item'} aria-current={i.arquivo === aberto} onClick={() => void escolher(i.arquivo)}
+                draggable={!!destino && tipo === 'tarefa' && !i.aviso}
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = 'copy';
+                  e.dataTransfer.setData('application/x-buturegit-tarefa', i.arquivo);
+                  central.setArrasto({ projeto: repo.id, arquivo: i.arquivo, titulo: i.titulo });
+                }}
+                onDragEnd={() => central.setArrasto(null)}
+              >
                 <span className="nome-item">{i.titulo}</span>
                 {tipo === 'tarefa' ? (
                   <SelosTarefa tarefa={i} branches={repo.branches.map((b) => b.nome)} />

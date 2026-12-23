@@ -15,7 +15,8 @@ export interface Contexto {
   carregando: boolean;
   atualizar: () => Promise<void>;
   recarregarConfig: () => Promise<void>;
-  ir: (rota: Rota) => void;
+  /** `false` se a pessoa preferiu ficar (há edição não salva). */
+  ir: (rota: Rota) => Promise<boolean>;
   avisar: (texto: string, tipo?: 'success' | 'error' | 'info') => void;
   /** Executa uma ação e mostra o erro, se houver. */
   tentar: (acao: () => Promise<unknown>, sucesso?: string) => Promise<boolean>;
