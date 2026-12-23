@@ -346,8 +346,8 @@ html:not(:has(.escuro)) .area-terminal { background: #fafafa; }
 .menu.recolhido .cabeca { flex-direction: column; padding: 4px 0; }
 .mascote { display: block; overflow: visible; }
 .mascote .rosto { transition: transform .15s ease-out; }
-.mascote .olhos { transform-origin: 512px 450px; transition: transform .08s; }
-.mascote.piscando .olhos { transform: scaleY(.1); }
+.mascote .olho { transform-box: fill-box; transform-origin: center; transition: transform .08s; }
+.mascote.piscando .olho { transform: scaleY(.25); }
 .mascote:not(.desligado) { animation: chegar .35s cubic-bezier(.3, 1.6, .5, 1); transform-origin: 50% 60%; }
 .mascote.virar { animation: virar .5s ease-out; }
 .mascote.virar.direita { animation-name: virar-direita; }

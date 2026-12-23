@@ -31,103 +31,92 @@ const Traco = ({ d, l = 52 }: { d: string; l?: number }) => (
   <path d={d} fill="none" stroke={TINTA} strokeWidth={l} strokeLinecap="round" strokeLinejoin="round" />
 );
 
-function Estrela({ x, y, r }: { x: number; y: number; r: number }) {
-  const pontos = Array.from({ length: 10 }, (_, i) => {
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    const q = i % 2 ? r * 0.45 : r;
-    return `${(x + Math.cos(a) * q).toFixed(1)},${(y + Math.sin(a) * q).toFixed(1)}`;
-  }).join(' ');
-  return <polygon points={pontos} fill={TINTA} stroke={TINTA} strokeWidth={28} strokeLinejoin="round" />;
-}
-
 const Letra = ({ x, y, tamanho, texto, classe }: { x: number; y: number; tamanho: number; texto: string; classe: string }) => (
   <text className={classe} x={x} y={y} fontSize={tamanho} fontWeight={800} fill={TINTA}>{texto}</text>
 );
 
+const Brilho = ({ x, y, r }: { x: number; y: number; r: number }) => <circle cx={x} cy={y} r={r} fill="#fff" />;
+
 const CONFETES = ['#ffd335', '#ff5c8a', '#6ccb5f', '#ff5c8a', '#ffd335', '#ffffff', '#6ccb5f', '#b388ff'];
 
-const E = 338;
-const D = 686;
-const risonho = (x: number, y = 450) => `M${x - 102} ${y} Q${x} ${y - 78} ${x + 102} ${y}`;
-const sorriso = 'M410 670 Q512 730 614 670';
+/** Onde fica um olho: centro, tamanho e quanto está apertado (1 é redondo). */
+type Def = [x: number, y: number, r: number, aperto?: number];
+const E = 348;
+const D = 676;
+const R = 122;
+/** Os dois olhos olhando para um lado, maiores, menores ou apertados. */
+const par = (dx = 0, y = 450, r = R, aperto = 1): [Def, Def] => [[E + dx, y, r, aperto], [D + dx, y, r, aperto]];
 
-const CARAS: Record<Humor, { olhos: ReactNode; boca: ReactNode; extra?: ReactNode }> = {
-  deBoas: { olhos: <><Traco d={risonho(E)} /><Traco d={risonho(D)} /></>, boca: <Traco d={sorriso} l={48} /> },
-  trabalhando: { olhos: <><Traco d="M262 360 L400 450 L262 540" l={60} /><Traco d="M762 360 L624 450 L762 540" l={60} /></>, boca: <Traco d="M430 690 H594" l={48} /> },
+const sorriso = 'M424 672 Q512 724 600 672';
+
+/** Toda cara tem os dois olhos: é o que faz dele o mesmo personagem. */
+const CARAS: Record<Humor, { olhos: [Def, Def]; boca: ReactNode; extra?: ReactNode }> = {
+  deBoas: { olhos: par(), boca: <Traco d={sorriso} l={48} /> },
+  trabalhando: {
+    olhos: par(0, 470, R, 0.62),
+    boca: <Traco d="M440 680 H584" l={48} />,
+    extra: <><Traco d="M250 340 H446" /><Traco d="M578 340 H774" /></>,
+  },
   esperando: {
-    olhos: <><Olho x={E} y={460} r={140} /><Olho x={D} y={460} r={140} /></>,
-    boca: <circle cx={512} cy={706} r={56} fill={TINTA} />,
-    extra: <Letra x={770} y={310} tamanho={240} texto="!" classe="alerta" />,
+    olhos: par(0, 450, 148),
+    boca: <circle cx={512} cy={716} r={54} fill={TINTA} />,
+    extra: <Letra x={780} y={290} tamanho={230} texto="!" classe="alerta" />,
   },
   dormindo: {
-    olhos: <><Traco d="M240 480 H436" l={56} /><Traco d="M588 480 H784" l={56} /></>,
-    boca: <circle cx={512} cy={680} r={44} fill={TINTA} />,
-    extra: <><Letra x={680} y={330} tamanho={130} texto="z" classe="zzz" /><Letra x={760} y={250} tamanho={190} texto="Z" classe="zzz segundo" /></>,
+    olhos: par(0, 500, R, 0.42),
+    boca: <circle cx={512} cy={690} r={42} fill={TINTA} />,
+    extra: <><Letra x={680} y={350} tamanho={130} texto="z" classe="zzz" /><Letra x={760} y={270} tamanho={190} texto="Z" classe="zzz segundo" /></>,
   },
   novaTarefa: {
-    olhos: <><Olho x={E} y={450} r={112} /><Olho x={D} y={450} r={112} /></>,
+    olhos: par(0, 470, 114),
     boca: <Traco d="M432 700 H592" l={48} />,
-    extra: <><Traco d="M230 270 L420 320" /><Traco d="M794 270 L604 320" /></>,
+    extra: <><Traco d="M236 270 L428 326" /><Traco d="M788 270 L596 326" /></>,
   },
   feita: {
-    olhos: <><Traco d="M236 480 L338 376 L440 480" l={60} /><Traco d="M584 480 L686 376 L788 480" l={60} /></>,
-    boca: <path d="M380 600 H644 C636 790 388 790 380 600 Z" fill={TINTA} stroke={TINTA} strokeWidth={30} strokeLinejoin="round" />,
+    olhos: par(0, 420, 130),
+    boca: <path d="M384 610 H640 C632 800 392 800 384 610 Z" fill={TINTA} stroke={TINTA} strokeWidth={30} strokeLinejoin="round" />,
     extra: CONFETES.map((cor, i) => {
       const a = (i / CONFETES.length) * Math.PI * 2 + 0.3;
       const destino = { '--dx': `${Math.round(Math.cos(a) * 470)}px`, '--dy': `${Math.round(Math.sin(a) * 470)}px` } as CSSProperties;
       return <rect key={i} className="confete" style={destino} x={484} y={497} width={70} height={38} rx={12} fill={cor} />;
     }),
   },
-  favorito: { olhos: <><Estrela x={E} y={440} r={140} /><Estrela x={D} y={440} r={140} /></>, boca: <Traco d="M390 660 Q512 770 634 660" l={48} /> },
-  recente: { olhos: <><Olho x={E - 62} y={450} r={104} /><Olho x={D - 62} y={450} r={104} /></>, boca: <Traco d="M380 690 Q450 650 520 690" l={48} /> },
+  favorito: {
+    olhos: par(0, 440, 142),
+    boca: <Traco d="M390 660 Q512 770 634 660" l={48} />,
+    extra: <><Brilho x={E + 44} y={392} r={38} /><Brilho x={E - 36} y={486} r={18} /><Brilho x={D + 44} y={392} r={38} /><Brilho x={D - 36} y={486} r={18} /></>,
+  },
+  recente: { olhos: par(-72, 440, 112), boca: <Traco d="M384 690 Q452 650 520 690" l={48} /> },
   push: {
-    olhos: <><Olho x={E} y={420} r={108} /><Traco d={risonho(D, 420)} /></>,
-    boca: <Traco d="M390 660 Q512 780 634 660" l={48} />,
+    olhos: par(46, 396, 116),
+    boca: <Traco d="M400 660 Q512 770 624 660" l={48} />,
     extra: <Letra x={700} y={880} tamanho={200} texto="🚀" classe="foguete" />,
   },
   erro: {
-    olhos: <><Traco d="M268 380 L408 520 M408 380 L268 520" l={56} /><Traco d="M616 380 L756 520 M756 380 L616 520" l={56} /></>,
+    olhos: [[E, 480, 96], [D, 480, 96]],
     boca: <Traco d="M370 720 Q440 660 510 720 T650 720" l={48} />,
+    extra: <><Traco d="M250 350 L420 300" /><Traco d="M774 350 L604 300" /></>,
   },
   commit: {
-    olhos: <><Olho x={E} y={440} r={112} /><Traco d={risonho(D)} /></>,
+    olhos: par(30, 450),
     boca: <Traco d={sorriso} l={48} />,
-    extra: <><circle className="nota" cx={820} cy={770} r={62} fill={TINTA} /><Traco d="M820 708 V620" l={36} /></>,
+    extra: <><circle className="nota" cx={820} cy={780} r={60} fill={TINTA} /><Traco d="M820 720 V640" l={36} /></>,
   },
-  anotou: {
-    olhos: <><Traco d={risonho(E)} /><Traco d={risonho(D)} /></>,
-    boca: <Traco d="M420 680 Q512 720 604 680" l={48} />,
-    extra: <Letra x={720} y={880} tamanho={190} texto="✎" classe="nota" />,
-  },
-  baixou: {
-    olhos: <><Olho x={E} y={440} r={120} /><Olho x={D} y={440} r={120} /></>,
-    boca: <Traco d={sorriso} l={48} />,
-    extra: <Letra x={730} y={880} tamanho={220} texto="↓" classe="nota" />,
-  },
-  piscadela: { olhos: <><Olho x={E} y={440} r={112} /><Traco d={risonho(D)} /></>, boca: <Traco d={sorriso} l={48} /> },
-  surpreso: { olhos: <><Olho x={E} y={440} r={120} /><Olho x={D} y={440} r={120} /></>, boca: <ellipse cx={512} cy={700} rx={60} ry={74} fill={TINTA} /> },
+  anotou: { olhos: par(38, 500, 112), boca: <Traco d="M424 692 Q500 726 576 692" l={48} />, extra: <Letra x={720} y={880} tamanho={190} texto="✎" classe="nota" /> },
+  baixou: { olhos: par(0, 500), boca: <circle cx={512} cy={720} r={40} fill={TINTA} />, extra: <Letra x={730} y={880} tamanho={220} texto="↓" classe="nota" /> },
+  piscadela: { olhos: [[E, 450, R], [D, 450, R, 0.42]], boca: <Traco d="M424 664 Q530 750 620 650" l={48} /> },
+  surpreso: { olhos: par(0, 430, 140), boca: <ellipse cx={512} cy={712} rx={58} ry={72} fill={TINTA} /> },
   feliz: {
-    olhos: <><Traco d={risonho(E)} l={60} /><Traco d={risonho(D)} l={60} /></>,
-    boca: <path d="M392 620 H632 C624 770 400 770 392 620 Z" fill={TINTA} stroke={TINTA} strokeWidth={30} strokeLinejoin="round" />,
+    olhos: par(0, 430),
+    boca: <path d="M392 626 H632 C624 776 400 776 392 626 Z" fill={TINTA} stroke={TINTA} strokeWidth={30} strokeLinejoin="round" />,
   },
-  bocejo: {
-    olhos: <><Traco d="M238 440 Q338 500 438 440" /><Traco d="M586 440 Q686 500 786 440" /></>,
-    boca: <ellipse cx={512} cy={710} rx={92} ry={112} fill={TINTA} />,
-  },
+  bocejo: { olhos: par(0, 400, R, 0.48), boca: <ellipse cx={512} cy={690} rx={96} ry={126} fill={TINTA} /> },
   assobio: {
-    olhos: <><Olho x={E + 30} y={400} r={96} /><Olho x={D + 30} y={400} r={96} /></>,
+    olhos: par(48, 408, 108),
     boca: <circle cx={590} cy={690} r={46} fill="none" stroke={TINTA} strokeWidth={42} />,
     extra: <Letra x={730} y={720} tamanho={200} texto="♪" classe="nota" />,
   },
-  tonto: {
-    olhos: (
-      <>
-        <Traco d="M338 450 a28 28 0 1 1 28 28 a58 58 0 1 1 -58 -58 a90 90 0 1 1 90 90" l={36} />
-        <Traco d="M686 450 a28 28 0 1 1 28 28 a58 58 0 1 1 -58 -58 a90 90 0 1 1 90 90" l={36} />
-      </>
-    ),
-    boca: <Traco d="M370 710 Q440 660 510 710 T650 710" l={48} />,
-  },
+  tonto: { olhos: [[E, 420, 142], [D, 490, 80]], boca: <Traco d="M370 710 Q440 660 510 710 T650 710" l={48} /> },
 };
 
 /** `vez` muda a cada reação, para a animação recomeçar mesmo que a cara seja a mesma. */
@@ -183,7 +172,11 @@ export function Mascote({ humor, vez = 0, virar = false, modo, tamanho }: { humo
     >
       <rect x="64" y="64" width="896" height="896" rx="208" fill="#8ecbff" />
       <g ref={rosto} className="rosto">
-        <g className="olhos">{cara.olhos}</g>
+        {cara.olhos.map(([x, y, r, aperto = 1], i) => (
+          <g key={i} transform={`translate(0 ${y * (1 - aperto)}) scale(1 ${aperto})`}>
+            <g className="olho"><Olho x={x} y={y} r={r} /></g>
+          </g>
+        ))}
         {cara.boca}
       </g>
       {cara.extra}
