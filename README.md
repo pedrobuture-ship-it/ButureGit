@@ -50,7 +50,8 @@ npx playwright test       # testes da interface, com dados simulados
 ## Windows
 
 O código específico está em `nucleo/src/plataforma/windows.rs`. O workflow `.github/workflows/windows.yml`
-gera o instalador quando o projeto estiver no GitHub. **Ainda não foi executado em um Windows.**
+roda os testes do núcleo e gera o instalador (manualmente, na aba Actions, ou ao criar uma tag `v*`).
+**O instalador ainda não foi testado em um Windows de verdade**: nunca foi instalado nem aberto.
 
 ## Fonte
 
