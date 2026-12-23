@@ -12,7 +12,7 @@ use crate::Resultado;
 
 const LIMITE: Duration = Duration::from_secs(120);
 
-fn executar(dir: &Path, args: &[&str]) -> Resultado<String> {
+pub(crate) fn executar(dir: &Path, args: &[&str]) -> Resultado<String> {
     let mut filho = git::comando(dir).args(args).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
     let ler = |mut fluxo: Box<dyn Read + Send>| {
         std::thread::spawn(move || {

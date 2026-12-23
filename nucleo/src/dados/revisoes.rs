@@ -125,3 +125,64 @@ pub fn gravar(dados: &Path, projeto: &str, nova: &Revisao) -> Resultado<Vec<Revi
     gravar_atomico(&arquivo(dados, projeto)?, montar_documento(&mapa, &corpo).as_bytes())?;
     Ok(revisoes)
 }
+
+/// Junta o `revisoes.md` de dois PCs, commit por commit: revisão feita em qualquer
+/// um deles não se perde. `None` se algum arquivo não puder ser lido com segurança.
+pub fn juntar_textos(meu: &str, base: Option<&str>, dele: &str) -> Option<String> {
+    let abrir = |t: &str| {
+        let (mapa, corpo) = ler_documento(t).ok()?;
+        let mapa = mapa.unwrap_or_default();
+        matches!(mapa.get("revisoes"), None | Some(Value::Sequence(_) | Value::Null)).then_some((mapa, corpo))
+    };
+    let (mut mapa, corpo) = abrir(meu)?;
+    let meus = lista(&mapa);
+    let deles = lista(&abrir(dele)?.0);
+    let antes = match base {
+        Some(b) => lista(&abrir(b)?.0),
+        None => vec![],
+    };
+    let achar = |lista: &[Value], hash: &str| {
+        lista.iter().find(|v| interpretar(v).is_some_and(|r| mesmo_commit(&r.hash, hash))).cloned()
+    };
+    let mut valores = Vec::new();
+    let mut vistos: Vec<String> = Vec::new();
+    for valor in meus.iter().chain(&deles) {
+        let Some(r) = interpretar(valor) else {
+            // O que o app não entende é mantido como está.
+            if !valores.contains(valor) {
+                valores.push(valor.clone());
+            }
+            continue;
+        };
+        if vistos.iter().any(|h| mesmo_commit(h, &r.hash)) {
+            continue;
+        }
+        vistos.push(r.hash.clone());
+        let (m, d, b) = (achar(&meus, &r.hash), achar(&deles, &r.hash), achar(&antes, &r.hash));
+        let fica = if m == d || d == b {
+            m
+        } else if m == b {
+            d
+        } else {
+            match (m, d) {
+                (Some(Value::Mapping(mut m)), Some(d)) => {
+                    let outra = interpretar(&d)?;
+                    let minha = interpretar(&Value::Mapping(m.clone()))?;
+                    definir(&mut m, "revisado", Some(Value::Bool(minha.revisado || outra.revisado)));
+                    if !outra.comentario.is_empty() && !minha.comentario.contains(&outra.comentario) {
+                        let junto = format!("{}\n{}", minha.comentario, outra.comentario);
+                        definir(&mut m, "comentario", Some(Value::String(junto.trim().to_string())));
+                    }
+                    Some(Value::Mapping(m))
+                }
+                (m, d) => m.or(d),
+            }
+        };
+        valores.extend(fica);
+    }
+    let ler_todas = |v: &[Value]| v.iter().filter_map(interpretar).collect::<Vec<_>>();
+    let corpo_nosso = corpo.trim().is_empty() || corpo.trim() == relatorio(&ler_todas(&meus)).trim();
+    let corpo = if corpo_nosso { relatorio(&ler_todas(&valores)) } else { corpo };
+    definir(&mut mapa, "revisoes", Some(Value::Sequence(valores)));
+    Some(montar_documento(&mapa, &corpo))
+}

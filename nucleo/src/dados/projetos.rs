@@ -176,13 +176,12 @@ pub fn religar(dados: &Path, orfao: &str, repo: &RepoInfo) -> Resultado<()> {
     gravar(dados, orfao, alvo.cabecalho, repo)
 }
 
-/// Liga ou desliga uma marca (`true`) no cabeçalho do projeto.
-pub fn marcar_campo(dados: &Path, id: &str, chave: &str, valor: bool) -> Resultado<()> {
-    let base = pasta_base(dados, id)?;
-    let arquivo = base.join("projeto.md");
+/// Grava (ou, com `None`, tira) um campo do cabeçalho do projeto.
+pub fn definir_campo(dados: &Path, id: &str, chave: &str, valor: Option<Value>) -> Resultado<()> {
+    let arquivo = pasta_base(dados, id)?.join("projeto.md");
     let conteudo = std::fs::read_to_string(&arquivo)?;
     let (cabecalho, corpo) = super::ler_documento(&conteudo).map_err(msg)?;
     let mut cabecalho = cabecalho.unwrap_or_default();
-    definir(&mut cabecalho, chave, valor.then_some(Value::Bool(true)));
+    definir(&mut cabecalho, chave, valor);
     gravar_atomico(&arquivo, montar_documento(&cabecalho, &corpo).as_bytes())
 }

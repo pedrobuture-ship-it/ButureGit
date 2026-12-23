@@ -1,5 +1,6 @@
 //! Operações do app. A interface só se refere a projetos pelo `id`,
 //! nunca por caminho, e por isso não alcança arquivos fora da lista.
+use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
@@ -13,7 +14,7 @@ use crate::config::{self, Config};
 use crate::dados::{self, anexos, itens, projetos, revisoes};
 use crate::erro::msg;
 use crate::modelos::{Edicao, Item, Panorama, RepoInfo, Tipo, Vinculo};
-use crate::{busca, cofre, git, github, historico, plataforma, remoto, Resultado};
+use crate::{busca, cofre, envio, git, github, historico, plataforma, remoto, Resultado};
 
 const LEIA_ME: &str = include_str!("leia_me_ia.md");
 /// Versões anteriores: se o arquivo ainda é igual a uma delas, ninguém o editou.
@@ -83,7 +84,8 @@ fn situar_notas(dados: &Path, r: &mut RepoInfo) {
         r.notas_problema = Some("A pasta ButureGitNotes sumiu ou saiu da branch das notas.".into());
         return;
     }
-    r.notas_pendentes = cofre::alteracoes(&pasta).map_or(0, |a| a.len() as u32);
+    // Sem remoto não há o que "enviar".
+    r.notas_pendentes = if r.remoto.is_some() { envio::quantas_pendentes(repo, &pasta) } else { 0 };
 }
 
 /// Copia os arquivos de um projeto entre `dados/` e a ButureGitNotes. Arquivo
@@ -181,6 +183,7 @@ pub struct Servico {
     /// Serializa gravações e varreduras na pasta de dados.
     escrita: Mutex<()>,
     desfazer: Mutex<Vec<Desfazer>>,
+    gh: Mutex<String>,
 }
 
 impl Default for Servico {
@@ -192,7 +195,7 @@ impl Default for Servico {
 impl Servico {
     pub fn novo(pasta_config: PathBuf) -> Self {
         let config = Config::carregar(&pasta_config);
-        Servico { pasta_config, config: Mutex::new(config), repos: Mutex::new(vec![]), escrita: Mutex::new(()), desfazer: Mutex::new(vec![]) }
+        Servico { pasta_config, config: Mutex::new(config), repos: Mutex::new(vec![]), escrita: Mutex::new(()), desfazer: Mutex::new(vec![]), gh: Mutex::new("gh".into()) }
     }
 
     pub fn config(&self) -> Config {
@@ -291,10 +294,12 @@ impl Servico {
             return Ok(());
         }
         let base = dados::pasta_base(&dados, projeto)?;
+        // Se outro PC já enviou notas, partimos delas. Sem rede, seguimos assim mesmo.
+        let _ = envio::buscar(&repo);
         let pasta = cofre::criar_pasta(&repo, &identidade)?;
         cofre::preparar(&pasta)?;
         copiar_conteudo(&base, &pasta, false)?;
-        projetos::marcar_campo(&dados, projeto, "notas_no_repo", true)?;
+        projetos::definir_campo(&dados, projeto, "notas_no_repo", Some(true.into()))?;
         // Só depois de tudo copiado e marcado o original sai do caminho.
         let copia = base.join(COPIA).join(Local::now().format("%Y%m%d-%H%M%S").to_string());
         for nome in ["tarefas", "concluidas", "notas", "anexos", "revisoes.md"] {
@@ -328,7 +333,84 @@ impl Servico {
             cofre::commitar(&pasta, &identidade, "Notas antes de desativar")?;
             cofre::remover(&repo)?;
         }
-        projetos::marcar_campo(&dados, projeto, "notas_no_repo", false)
+        projetos::definir_campo(&dados, projeto, "notas_no_repo", None)
+    }
+
+    /// Troca o `gh` usado para descobrir se um repositório é público (testes).
+    pub fn usar_gh(&self, comando: &str) {
+        *trancar(&self.gh) = comando.to_string();
+    }
+
+    fn pasta_das_notas(&self, projeto: &str) -> Resultado<(PathBuf, PathBuf)> {
+        let repo = self.caminho_repo(projeto)?;
+        let pasta = repo.join(cofre::PASTA);
+        if dados::repo_das_notas(&self.dados(), projeto).is_none() || !cofre::valida(&pasta) {
+            return Err(msg("A ButureGitNotes deste projeto não está ativa."));
+        }
+        Ok((repo, pasta))
+    }
+
+    /// Para onde as notas iriam e quem consegue ler lá.
+    pub fn destino_das_notas(&self, projeto: &str) -> Resultado<envio::Destino> {
+        let gh = trancar(&self.gh).clone();
+        envio::destino(&self.caminho_repo(projeto)?, &gh)
+    }
+
+    fn liberado(&self, projeto: &str, destino: &envio::Destino) -> Resultado<bool> {
+        let cabecalho = dados::cabecalho_projeto(&dados::pasta_base(&self.dados(), projeto)?);
+        // A liberação vale para um endereço: se o remoto mudar, pergunta de novo.
+        Ok(dados::campo(&cabecalho, "envio_liberado").as_deref() == Some(destino.url.as_str()))
+    }
+
+    pub fn liberar_envio(&self, projeto: &str, liberar: bool) -> Resultado<()> {
+        let url = self.destino_das_notas(projeto)?.url;
+        let _trava = trancar(&self.escrita);
+        projetos::definir_campo(&self.dados(), projeto, "envio_liberado", liberar.then(|| url.into()))
+    }
+
+    pub fn planejar_envio(&self, projeto: &str) -> Resultado<envio::PlanoEnvio> {
+        let (repo, pasta) = self.pasta_das_notas(projeto)?;
+        let destino = self.destino_das_notas(projeto)?;
+        // A rede fica fora da trava, para não segurar a gravação das tarefas.
+        envio::buscar(&repo)?;
+        let liberado = self.liberado(projeto, &destino)?;
+        let _trava = trancar(&self.escrita);
+        envio::planejar(&repo, &pasta, destino, liberado)
+    }
+
+    pub fn enviar_notas(&self, projeto: &str, confirmado: &envio::PlanoEnvio) -> Resultado<()> {
+        let (repo, pasta) = self.pasta_das_notas(projeto)?;
+        let identidade = self.identidade(&repo)?;
+        // Nada do que a interface mandou vale sozinho: conferimos de novo.
+        let destino = self.destino_das_notas(projeto)?;
+        let liberado = self.liberado(projeto, &destino)?;
+        if destino != confirmado.destino || liberado != confirmado.liberado {
+            return Err(msg("O destino mudou desde a confirmação. Confira de novo."));
+        }
+        {
+            let _trava = trancar(&self.escrita);
+            envio::gravar(&repo, &pasta, &identidade, confirmado)?;
+        }
+        envio::enviar(&repo, &pasta, &destino.remoto)
+    }
+
+    pub fn receber_notas(
+        &self,
+        projeto: &str,
+        escolhas: &HashMap<String, envio::Escolha>,
+    ) -> Resultado<envio::Recebimento> {
+        let (repo, pasta) = self.pasta_das_notas(projeto)?;
+        let identidade = self.identidade(&repo)?;
+        envio::buscar(&repo)?;
+        let _trava = trancar(&self.escrita);
+        let feito = envio::juntar(&repo, &pasta, &identidade, escolhas)?;
+        if feito.conflitos.is_empty() && !feito.vindos.is_empty() {
+            itens::renumerar(&pasta, &feito.vindos)?;
+        }
+        if feito.conflitos.is_empty() {
+            itens::organizar(&self.dados(), projeto);
+        }
+        Ok(feito)
     }
 
     /// Manda para a lixeira a cópia feita ao ativar as notas.

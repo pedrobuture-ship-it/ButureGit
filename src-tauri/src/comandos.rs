@@ -9,6 +9,7 @@ use buturegit_nucleo::remoto::PlanoPush;
 use buturegit_nucleo::servico::{Ligacao, Perdido, Revisoes, Servico, Tudo};
 use buturegit_nucleo::{Erro, Resultado};
 use serde::Serialize;
+use buturegit_nucleo::envio::{Destino, Escolha, PlanoEnvio, Recebimento};
 use tauri::{AppHandle, State};
 
 use crate::Estado;
@@ -295,4 +296,33 @@ pub async fn desativar_notas(estado: State<'_, Estado>, projeto: String) -> Resp
 #[tauri::command]
 pub async fn descartar_copia(estado: State<'_, Estado>, projeto: String) -> Resposta<()> {
     em_segundo_plano(estado, move |s| s.descartar_copia(&projeto)).await
+}
+
+#[tauri::command]
+pub async fn destino_das_notas(estado: State<'_, Estado>, projeto: String) -> Resposta<Destino> {
+    em_segundo_plano(estado, move |s| s.destino_das_notas(&projeto)).await
+}
+
+#[tauri::command]
+pub async fn liberar_envio(estado: State<'_, Estado>, projeto: String, liberar: bool) -> Resposta<()> {
+    em_segundo_plano(estado, move |s| s.liberar_envio(&projeto, liberar)).await
+}
+
+#[tauri::command]
+pub async fn planejar_envio(estado: State<'_, Estado>, projeto: String) -> Resposta<PlanoEnvio> {
+    em_segundo_plano(estado, move |s| s.planejar_envio(&projeto)).await
+}
+
+#[tauri::command]
+pub async fn enviar_notas(estado: State<'_, Estado>, projeto: String, plano: PlanoEnvio) -> Resposta<()> {
+    em_segundo_plano(estado, move |s| s.enviar_notas(&projeto, &plano)).await
+}
+
+#[tauri::command]
+pub async fn receber_notas(
+    estado: State<'_, Estado>,
+    projeto: String,
+    escolhas: std::collections::HashMap<String, Escolha>,
+) -> Resposta<Recebimento> {
+    em_segundo_plano(estado, move |s| s.receber_notas(&projeto, &escolhas)).await
 }

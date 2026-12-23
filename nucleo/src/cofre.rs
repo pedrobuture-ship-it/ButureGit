@@ -15,11 +15,14 @@ pub const BRANCH: &str = "buturegit-notes";
 pub const MARCA: &str = "<!-- ButureGitNotes v1 -->";
 const REGRA_OCULTAR: &str = "/ButureGitNotes/";
 /// Só isto vai para a branch. Código ou workflows colocados na pasta ficam fora.
-pub const PERMITIDOS: [&str; 7] = ["README.md", "tarefas", "concluidas", "notas", "anexos", "revisoes.md", "vercel.json"];
+pub const PERMITIDOS: [&str; 8] =
+    ["README.md", "tarefas", "concluidas", "notas", "anexos", "revisoes.md", "vercel.json", "netlify.toml"];
 
 const README: &str = include_str!("cofre_readme.md");
-/// Impede a Vercel de gerar uma prévia a cada envio desta branch.
-const VERCEL: &str = "{\n  \"git\": { \"deploymentEnabled\": false }\n}\n";
+// Impedem a Vercel e a Netlify de gerar uma prévia a cada envio das notas. Valem
+// só para esta branch, mesmo que um dia o arquivo vá parar em outra.
+const VERCEL: &str = "{\n  \"git\": { \"deploymentEnabled\": { \"buturegit-notes\": false } }\n}\n";
+const NETLIFY: &str = "[build]\n  ignore = '[ \"$BRANCH\" = \"buturegit-notes\" ]'\n";
 
 #[derive(Debug, Clone)]
 pub struct Identidade {
@@ -173,7 +176,8 @@ pub fn criar_pasta(repo: &Path, identidade: &Identidade) -> Resultado<PathBuf> {
 /// Só comandos de baixo nível, sem passar pelo índice do projeto.
 fn commit_inicial(repo: &Path, identidade: &Identidade) -> Resultado<String> {
     let mut entradas = String::new();
-    for (nome, conteudo) in [("README.md", README), ("vercel.json", VERCEL)] {
+    // O git exige os nomes em ordem.
+    for (nome, conteudo) in [("README.md", README), ("netlify.toml", NETLIFY), ("vercel.json", VERCEL)] {
         let blob = com_entrada(repo, &["hash-object", "-w", "--stdin"], conteudo)?;
         entradas += &format!("100644 blob {blob}\t{nome}\n");
     }
@@ -221,8 +225,10 @@ pub fn preparar(pasta: &Path) -> Resultado<()> {
     if !pasta.join("README.md").exists() {
         gravar_atomico(&pasta.join("README.md"), README.as_bytes())?;
     }
-    if !pasta.join("vercel.json").exists() {
-        gravar_atomico(&pasta.join("vercel.json"), VERCEL.as_bytes())?;
+    for (nome, conteudo) in [("vercel.json", VERCEL), ("netlify.toml", NETLIFY)] {
+        if !pasta.join(nome).exists() {
+            gravar_atomico(&pasta.join(nome), conteudo.as_bytes())?;
+        }
     }
     Ok(())
 }
@@ -258,6 +264,16 @@ pub fn commitar(pasta: &Path, identidade: &Identidade, mensagem: &str) -> Result
     if !valida(pasta) {
         return Err(msg("A pasta das notas não está na branch das notas. Não vou fazer commit."));
     }
+    preparar_indice(pasta)?;
+    if rodar(pasta, None, &["diff", "--cached", "--name-only", "--no-ext-diff"])?.is_empty() {
+        return Ok(false);
+    }
+    rodar(pasta, Some(identidade), &["commit", "-q", "--no-verify", "-m", mensagem])?;
+    Ok(true)
+}
+
+/// Leva para o índice da branch das notas tudo que mudou nas notas, e só nelas.
+pub(crate) fn preparar_indice(pasta: &Path) -> Resultado<()> {
     // Só os nomes da lista; os que não existem nem estão no índice ficam de fora.
     let nomes: Vec<&str> = PERMITIDOS
         .iter()
@@ -271,11 +287,7 @@ pub fn commitar(pasta: &Path, identidade: &Identidade, mensagem: &str) -> Result
         args.push(":(exclude,glob)**/.*");
         rodar(pasta, None, &args)?;
     }
-    if rodar(pasta, None, &["diff", "--cached", "--name-only", "--no-ext-diff"])?.is_empty() {
-        return Ok(false);
-    }
-    rodar(pasta, Some(identidade), &["commit", "-q", "--no-verify", "-m", mensagem])?;
-    Ok(true)
+    Ok(())
 }
 
 /// Remove a pasta, mantendo a branch. Chame só depois de `commitar`.

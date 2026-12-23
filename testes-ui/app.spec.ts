@@ -59,6 +59,17 @@ async function abrir(page: Page) {
       }),
       ativar_notas: (a) => Object.assign(estado.repos.find((r: any) => r.id === a.projeto)!, { notasNoRepo: true, notasPendentes: 3, notasCopia: true }) && null,
       desativar_notas: (a) => Object.assign(estado.repos.find((r: any) => r.id === a.projeto)!, { notasNoRepo: false, notasPendentes: 0 }) && null,
+      destino_das_notas: () => ({ remoto: 'origin', url: 'https://github.com/a/b.git', visibilidade: 'publico', semEscrita: false }),
+      planejar_envio: () => ({
+        destino: { remoto: 'origin', url: 'https://github.com/a/b.git', visibilidade: 'publico', semEscrita: false },
+        liberado: estado.chamadas.some((c) => c.cmd === 'liberar_envio'), atras: 0, haOQueEnviar: true, assinatura: 'x',
+        arquivos: [{ situacao: 'A', caminho: 'tarefas/0001-velha.md' }], suspeitas: [{ arquivo: 'notas/x.md', tipo: 'token do GitHub' }],
+      }),
+      liberar_envio: () => null,
+      enviar_notas: () => null,
+      receber_notas: (a) => Object.keys(a.escolhas).length
+        ? { novidades: 1, conflitos: [] }
+        : { novidades: 1, conflitos: [{ caminho: 'tarefas/0001-velha.md', meu: 'texto daqui', deles: null }] },
       panorama: () => ({ repos: estado.repos, orfaos: [], varridoEm: 0 }),
       itens: (a) => (a.tipo === 'tarefa' && a.projeto === 'alfa' ? estado.tarefas : []),
       todas_tarefas: () => ({ projetos: [{ id: 'alfa', nome: 'alfa', caminho: '/repos/alfa' }], tarefas: estado.tarefas }),
@@ -435,11 +446,46 @@ test('cria a ButureGitNotes só depois de confirmar, e desativa', async ({ page 
 
   await cartao.getByRole('button', { name: 'Criar ButureGitNotes' }).click();
   await dialogo.getByRole('button', { name: 'Criar ButureGitNotes' }).click();
-  await expect(cartao).toContainText('3 arquivo(s) das notas mudaram');
+  await expect(cartao).toContainText('3 arquivo(s) das notas ainda não foram enviados');
   await expect(page.getByText('/repos/alfa/ButureGitNotes/')).toBeVisible();
 
   await cartao.getByRole('button', { name: 'Desativar' }).click();
   await dialogo.getByRole('button', { name: 'Desativar' }).click();
   await expect(cartao.getByRole('button', { name: 'Criar ButureGitNotes' })).toBeVisible();
+  expect(erros).toEqual([]);
+});
+
+test('enviar notas: público pede liberação, mostra o que vai e o que parece segredo', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('cell', { name: /repos\/alfa/ }).click();
+  const cartao = page.getByRole('region', { name: 'ButureGitNotes' });
+  await cartao.getByRole('button', { name: 'Criar ButureGitNotes' }).click();
+  const dialogo = page.getByRole('dialog');
+  await expect(dialogo).toContainText('é público');
+  await dialogo.getByRole('button', { name: 'Criar ButureGitNotes' }).click();
+
+  await cartao.getByRole('button', { name: 'Enviar notas' }).click();
+  await expect(dialogo).toContainText('Liberar o envio');
+  await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+  expect(await chamadas(page, 'liberar_envio')).toHaveLength(0);
+  expect(await chamadas(page, 'enviar_notas')).toHaveLength(0);
+
+  await cartao.getByRole('button', { name: 'Enviar notas' }).click();
+  await dialogo.getByRole('button', { name: 'Liberar' }).click();
+  const envio = page.getByRole('dialog', { name: 'Enviar as notas?' });
+  await expect(envio).toContainText('tarefas/0001-velha.md');
+  await expect(envio).toContainText('token do GitHub');
+  expect(await chamadas(page, 'enviar_notas')).toHaveLength(0);
+  await envio.getByRole('button', { name: 'Enviar mesmo assim' }).click();
+  await expect.poll(async () => (await chamadas(page, 'enviar_notas')).length).toBe(1);
+
+  await cartao.getByRole('button', { name: 'Receber notas' }).click();
+  await expect(dialogo).toContainText('(apagado)');
+  await expect(dialogo.getByRole('button', { name: 'Juntar' })).toBeDisabled();
+  await dialogo.getByRole('radio', { name: 'A deste PC' }).check();
+  await dialogo.getByRole('button', { name: 'Juntar' }).click();
+  await expect(dialogo).toHaveCount(0);
+  const [, segunda] = (await chamadas(page, 'receber_notas')) as any[];
+  expect(segunda.args.escolhas).toEqual({ 'tarefas/0001-velha.md': 'meu' });
   expect(erros).toEqual([]);
 });

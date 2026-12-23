@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { Config, Detalhe, DiffArquivo, Edicao, Historico, Ligacao, EntradaGitHub, Item, Panorama, Perdido, PlanoPush, Revisoes, Tipo, Tudo } from './tipos';
+import type { Config, Detalhe, DiffArquivo, Edicao, Historico, Ligacao, EntradaGitHub, Item, Panorama, Perdido, PlanoPush, Revisoes, Tipo, Tudo, Destino, Escolha, PlanoEnvio, Recebimento } from './tipos';
 
 export interface Falha {
   mensagem: string;
@@ -59,6 +59,11 @@ export const api = {
   ativarNotas: (projeto: string) => invoke<void>('ativar_notas', { projeto }),
   desativarNotas: (projeto: string) => invoke<void>('desativar_notas', { projeto }),
   descartarCopia: (projeto: string) => invoke<void>('descartar_copia', { projeto }),
+  destinoDasNotas: (projeto: string) => invoke<Destino>('destino_das_notas', { projeto }),
+  liberarEnvio: (projeto: string, liberar: boolean) => invoke<void>('liberar_envio', { projeto, liberar }),
+  planejarEnvio: (projeto: string) => invoke<PlanoEnvio>('planejar_envio', { projeto }),
+  enviarNotas: (projeto: string, plano: PlanoEnvio) => invoke<void>('enviar_notas', { projeto, plano }),
+  receberNotas: (projeto: string, escolhas: Record<string, Escolha>) => invoke<Recebimento>('receber_notas', { projeto, escolhas }),
   desfazer: (numero: number) => invoke<Item>('desfazer', { numero }),
   github: (projeto: string) => invoke<{ issues: EntradaGitHub[]; prs: EntradaGitHub[] }>('github', { projeto }),
 };

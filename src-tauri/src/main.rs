@@ -91,6 +91,11 @@ fn main() {
             comandos::ativar_notas,
             comandos::desativar_notas,
             comandos::descartar_copia,
+            comandos::destino_das_notas,
+            comandos::liberar_envio,
+            comandos::planejar_envio,
+            comandos::enviar_notas,
+            comandos::receber_notas,
         ])
         .run(tauri::generate_context!())
         .expect("não foi possível abrir o ButureGit");

@@ -4,7 +4,7 @@ import {
   TableCell, TableHeader, TableHeaderCell, TableRow,
 } from '@fluentui/react-components';
 import {
-  ArrowSync20Regular, CloudDismiss16Regular, CloudArrowUp16Regular, Clock16Regular, Edit16Regular, ArrowDownload20Regular,
+  ArrowSync20Regular, CloudDismiss16Regular, CloudArrowUp16Regular, Clock16Regular, Edit16Regular, ArrowDownload20Regular, Note16Regular,
   Star16Filled, Star16Regular,
 } from '@fluentui/react-icons';
 import { api } from '../api';
@@ -12,7 +12,7 @@ import { useApp } from '../contexto';
 import type { Orfao, Repo } from '../tipos';
 import { estaParado, haQuanto, semCommit } from '../util';
 
-type Alerta = 'commit' | 'push' | 'remoto' | 'parado';
+type Alerta = 'commit' | 'push' | 'remoto' | 'parado' | 'notas';
 type Coluna = 'nome' | 'commits' | 'ultimoCommit' | 'alteracoes' | 'semPush' | 'aRevisar' | 'tarefasAbertas' | 'notas';
 
 const numero = (n: number) => n.toLocaleString('pt-BR');
@@ -50,6 +50,7 @@ export function VisaoGeral() {
     push: (r) => r.semPush > 0,
     remoto: (r) => !r.remoto && !r.erro,
     parado: (r) => estaParado(r, config.diasParado),
+    notas: (r) => r.notasPendentes > 0 || !!r.notasProblema,
   };
 
   const lista = useMemo(() => {
@@ -91,6 +92,8 @@ export function VisaoGeral() {
     ['remoto', 'Sem remoto', CloudDismiss16Regular],
     ['parado', `Parados há ${config.diasParado}+ dias`, Clock16Regular],
   ];
+  // Só aparece para quem usa a ButureGitNotes.
+  if (repos.some((r) => r.notasNoRepo)) alertas.push(['notas', 'Notas por enviar', Note16Regular]);
 
   const cabecalho = (coluna: Coluna, nome: string, largura?: number) => (
     <TableHeaderCell

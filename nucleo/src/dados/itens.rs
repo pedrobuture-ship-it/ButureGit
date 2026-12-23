@@ -29,6 +29,44 @@ pub fn caminho(dados: &Path, projeto: &str, tipo: Tipo, arquivo: &str) -> Result
 
 const CONCLUIDAS: &str = "concluidas";
 
+fn numero(nome: &str) -> Option<u32> {
+    nome.split(['-', '.']).next()?.parse().ok()
+}
+
+/// Dois PCs podem ter criado tarefas com o mesmo número. A que veio do remoto
+/// (`vindos`, caminhos relativos à pasta) ganha o próximo livre.
+pub fn renumerar(pasta: &Path, vindos: &[String]) -> Resultado<()> {
+    let todas = || -> Vec<(&'static str, String)> {
+        ["tarefas", CONCLUIDAS]
+            .into_iter()
+            .flat_map(|s| {
+                let nomes = std::fs::read_dir(pasta.join(s)).into_iter().flatten().flatten();
+                nomes.map(move |e| (s, e.file_name().to_string_lossy().into_owned()))
+            })
+            .filter(|(_, n)| n.ends_with(".md") && !n.starts_with('.'))
+            .collect()
+    };
+    let veio = |sub: &str, nome: &str| vindos.iter().any(|v| *v == format!("{sub}/{nome}"));
+    for (sub, nome) in todas() {
+        let atuais = todas();
+        let Some(n) = numero(&nome) else { continue };
+        if !veio(sub, &nome) || !atuais.iter().any(|(s, m)| numero(m) == Some(n) && !veio(s, m)) {
+            continue;
+        }
+        let proximo = atuais.iter().filter_map(|(_, m)| numero(m)).max().unwrap_or(0) + 1;
+        let origem = pasta.join(sub).join(&nome);
+        let resto = nome.split_once('-').map_or(nome.as_str(), |(_, r)| r);
+        let destino = pasta.join(sub).join(format!("{proximo:04}-{resto}"));
+        let conteudo = std::fs::read_to_string(&origem)?;
+        if let Ok((Some(mut mapa), corpo)) = ler_documento(&conteudo) {
+            mapa.insert("id".into(), Value::Number(proximo.into()));
+            gravar_atomico(&origem, montar_documento(&mapa, &corpo).as_bytes())?;
+        }
+        std::fs::rename(origem, destino)?;
+    }
+    Ok(())
+}
+
 /// Na ButureGitNotes, tarefa feita mora em `concluidas/`. Move o que estiver
 /// fora do lugar (inclusive o que uma IA marcou direto no arquivo).
 pub fn organizar(dados: &Path, projeto: &str) {

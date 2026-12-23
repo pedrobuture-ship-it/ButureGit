@@ -209,3 +209,30 @@ export interface Perdido {
   titulo: string;
   sugestao: string | null;
 }
+
+export type Visibilidade = 'privado' | 'publico' | 'desconhecida';
+export type Escolha = 'meu' | 'deles' | 'ambos';
+export interface Destino {
+  remoto: string;
+  url: string;
+  visibilidade: Visibilidade;
+  semEscrita: boolean;
+}
+export interface PlanoEnvio {
+  destino: Destino;
+  liberado: boolean;
+  arquivos: { situacao: string; caminho: string }[];
+  suspeitas: { arquivo: string; tipo: string }[];
+  atras: number;
+  haOQueEnviar: boolean;
+  assinatura: string;
+}
+export interface Conflito {
+  caminho: string;
+  meu: string | null;
+  deles: string | null;
+}
+export interface Recebimento {
+  novidades: number;
+  conflitos: Conflito[];
+}

@@ -239,3 +239,9 @@ pre.saida { white-space: pre-wrap; max-height: 300px; overflow: auto; font-size:
 .cartao-notas { padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; }
 .cartao-notas h2 { font-size: 16px; margin: 0; }
 .cartao-notas p { margin: 0; }
+.envio ul { margin: 4px 0; padding-left: 0; list-style: none; max-height: 240px; overflow: auto; }
+.envio li { margin: 2px 0; overflow-wrap: anywhere; }
+.dialogo-largo { max-width: min(900px, 94vw); }
+.conflito { border: 1px solid var(--colorNeutralStroke2); border-radius: 8px; margin: 0 0 12px; min-width: 0; }
+.versoes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.versoes pre { max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }

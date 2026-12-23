@@ -4,6 +4,7 @@ pub mod busca;
 pub mod cofre;
 pub mod config;
 pub mod dados;
+pub mod envio;
 pub mod erro;
 pub mod git;
 pub mod github;
