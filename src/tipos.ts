@@ -117,7 +117,7 @@ export interface EntradaGitHub {
   url: string;
 }
 
-export type Aba = 'resumo' | 'commits' | 'tarefas' | 'notas' | 'branches' | 'github';
+export type Aba = 'resumo' | 'alteracoes' | 'commits' | 'tarefas' | 'notas' | 'branches' | 'github';
 
 export type Rota =
   | { tela: 'geral' }
@@ -319,3 +319,30 @@ export interface InfoTerminal {
   shell: boolean;
 }
 export type Mensagem = { tipo: 'dados'; base64: string } | { tipo: 'saiu'; codigo: number; continuar: string | null };
+
+export interface Mudanca {
+  caminho: string;
+  antigo: string | null;
+  situacao: string;
+  novo: boolean;
+  parcial: boolean;
+  submodulo: boolean;
+  /** Muda quando o arquivo é gravado de novo. */
+  versao: string;
+}
+
+export interface Alteracoes {
+  branch: string | null;
+  impedimento: string | null;
+  arquivos: Mudanca[];
+}
+
+/** Conversa guardada por uma ferramenta de IA neste computador. */
+export interface Antiga {
+  ferramenta: Ferramenta;
+  ferramentaNome: string;
+  id: string;
+  titulo: string;
+  pasta: string;
+  quando: number;
+}

@@ -5,7 +5,7 @@ import type { Contexto } from './contexto';
 import {
   assinar, atalhoMostrar, criarTela, escreverSemEnviar, fecharTela, ocupadas, tela, telas, versaoAtual, type Ligar, type Tela,
 } from './terminais';
-import type { AcaoLateral, Ferramenta, Lateral, Painel, Rota, Sessao } from './tipos';
+import type { Antiga, AcaoLateral, Ferramenta, Lateral, Painel, Rota, Sessao } from './tipos';
 
 export type Cheio = 'nada' | 'app' | 'terminal';
 export type Posicao = 'direita' | 'baixo';
@@ -281,6 +281,17 @@ export function useCriarCentral({ rota, ir, contexto }: {
     [abrirTela],
   );
 
+  /** Uma conversa da lista do projeto: mostra o terminal dela ou a retoma. */
+  const retomarAntiga = useCallback(
+    async (c: Antiga, projeto: string) => {
+      const chave = `${c.ferramenta === 'antigravity' ? 'agy' : c.ferramenta}:${c.id}`;
+      const aberta = telas().find((t) => !t.saiu && t.chave === chave);
+      if (aberta) return mostrar(aberta);
+      await abrirTela({ titulo: c.titulo, projeto, chave }, (col, lin, canal) => api.retomarAntiga(projeto, c.ferramenta, c.id, col, lin, canal));
+    },
+    [abrirTela, mostrar],
+  );
+
   // "Trazer para cá": espera a pessoa sair da conversa no outro terminal.
   useEffect(() => {
     // Sem a lista do Claude não dá para saber se ela já saiu.
@@ -389,7 +400,7 @@ export function useCriarCentral({ rota, ir, contexto }: {
     painel, atualizarPainel, lateral, mudarLateral, rotaDe,
     atual, grupo, cheio, setCheio, proporcao, setProporcao, posicao, trocarPosicao, fixado, fixar,
     nova, setNova, arrasto, arrastoRef, setArrasto, trazendo, setTrazendo, anteriores, reabrir, dispensar,
-    conectar, comecar, abrirShell, retomar, retomarConversa, entregar, fecharTerminal, fecharProjeto, escolherTela, mostrar,
+    conectar, comecar, abrirShell, retomar, retomarConversa, retomarAntiga, entregar, fecharTerminal, fecharProjeto, escolherTela, mostrar,
   };
 }
 

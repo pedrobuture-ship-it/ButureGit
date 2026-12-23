@@ -211,7 +211,10 @@ export function DetalheCommit({ projeto, hash, tarefas, ligadas, revisao, quanto
                   <Button size="small" appearance="subtle" icon={telaCheia ? <ArrowMinimize16Regular /> : <ArrowMaximize16Regular />} onClick={aoTelaCheia} />
                 </Tooltip>
               </div>
-              <Diff key={`${detalhe.hash}:${arquivo.caminho}`} projeto={projeto} hash={detalhe.hash} arquivo={arquivo} lados={lados} />
+              <Diff
+                key={`${detalhe.hash}:${arquivo.caminho}`} arquivo={arquivo} lados={lados} versao={detalhe.hash}
+                carregar={(completo) => api.diff(projeto, detalhe.hash, arquivo.caminho, arquivo.antigo, completo)}
+              />
             </>
           ) : (
             <div className="vazio">{detalhe.pais.length > 1 ? 'Este merge não mudou arquivos em relação ao primeiro pai.' : 'Este commit não tem arquivos.'}</div>

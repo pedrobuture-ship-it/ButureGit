@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Spinner } from '@fluentui/react-components';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { api, mensagemDe } from '../api';
+import { mensagemDe } from '../api';
 import { linguagemDe, realcar } from '../realce';
 import type { Arquivo, DiffArquivo, LinhaDiff } from '../tipos';
 
@@ -93,22 +93,27 @@ function Corpo({ diff, linguagem, lados }: { diff: DiffArquivo; linguagem: strin
   );
 }
 
-/** O que mudou em um arquivo de um commit. */
-export function Diff({ projeto, hash, arquivo, lados }: { projeto: string; hash: string; arquivo: Arquivo; lados: boolean }) {
+/** O que mudou em um arquivo. `versao` diz quando ler de novo. */
+export function Diff({ arquivo, lados, versao, carregar }: {
+  arquivo: Pick<Arquivo, 'caminho' | 'antigo' | 'submodulo'>;
+  lados: boolean;
+  versao: string;
+  carregar: (completo: boolean) => Promise<DiffArquivo>;
+}) {
   const [diff, setDiff] = useState<DiffArquivo | null>(null);
   const [erro, setErro] = useState('');
   const [completo, setCompleto] = useState(false);
+  const ler = useRef(carregar);
+  ler.current = carregar;
 
   useEffect(() => {
     let vivo = true;
-    setDiff(null);
-    setErro('');
-    api.diff(projeto, hash, arquivo.caminho, arquivo.antigo, completo).then(
-      (d) => vivo && setDiff(d),
+    ler.current(completo).then(
+      (d) => { if (vivo) { setDiff(d); setErro(''); } },
       (e) => vivo && setErro(mensagemDe(e)),
     );
     return () => { vivo = false; };
-  }, [projeto, hash, arquivo.caminho, arquivo.antigo, completo]);
+  }, [versao, completo]);
 
   if (erro) return <div className="vazio">{erro}</div>;
   if (!diff) return <div className="vazio"><Spinner size="tiny" label="Lendo as mudanças…" /></div>;

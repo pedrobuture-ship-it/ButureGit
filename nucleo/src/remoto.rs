@@ -13,7 +13,22 @@ use crate::Resultado;
 const LIMITE: Duration = Duration::from_secs(120);
 
 pub(crate) fn executar(dir: &Path, args: &[&str]) -> Resultado<String> {
-    let mut filho = git::comando(dir).args(args).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+    executar_com(dir, args, None, LIMITE)
+}
+
+/// Como `executar`, podendo mandar uma entrada e esperar mais (ganchos de commit).
+pub(crate) fn executar_com(dir: &Path, args: &[&str], entrada: Option<Vec<u8>>, limite: Duration) -> Resultado<String> {
+    let mut comando = git::comando(dir);
+    comando.args(args).stdout(Stdio::piped()).stderr(Stdio::piped());
+    if entrada.is_some() {
+        comando.stdin(Stdio::piped());
+    }
+    let mut filho = comando.spawn()?;
+    if let Some((bytes, mut destino)) = entrada.zip(filho.stdin.take()) {
+        std::thread::spawn(move || {
+            let _ = std::io::Write::write_all(&mut destino, &bytes);
+        });
+    }
     let ler = |mut fluxo: Box<dyn Read + Send>| {
         std::thread::spawn(move || {
             let mut b = Vec::new();
@@ -28,10 +43,10 @@ pub(crate) fn executar(dir: &Path, args: &[&str]) -> Resultado<String> {
         if let Some(estado) = filho.try_wait()? {
             break estado;
         }
-        if inicio.elapsed() > LIMITE {
+        if inicio.elapsed() > limite {
             let _ = filho.kill();
             let _ = filho.wait();
-            return Err(msg("O git demorou mais de 2 minutos e foi interrompido."));
+            return Err(msg(format!("O git demorou mais de {} minutos e foi interrompido.", limite.as_secs() / 60)));
         }
         std::thread::sleep(Duration::from_millis(50));
     };

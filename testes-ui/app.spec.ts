@@ -68,6 +68,12 @@ async function abrir(page: Page) {
       apps: ['Zed'], aviso: null,
       ferramentas: [{ ferramenta: 'claude', nome: 'Claude Code', instalada: true }],
     };
+    const mudanca = (caminho: string, situacao: string) => ({ caminho, antigo: null, situacao, novo: situacao === 'A', parcial: false, submodulo: false, versao: '1' });
+    (estado as any).mudancas = [mudanca('docs/novo.md', 'A'), mudanca('src/login.ts', 'M')];
+    (estado as any).antigas = Array.from({ length: 12 }, (_, i) => ({
+      ferramenta: i === 1 ? 'antigravity' : 'claude', ferramentaNome: i === 1 ? 'Antigravity CLI' : 'Claude Code', id: `c${i}`,
+      titulo: i === 0 ? 'Corrigir o login' : `Conversa ${i}`, pasta: i === 1 ? '/repos/alfa/src' : '/repos/alfa', quando: Date.now() - (i + 1) * 3_600_000,
+    }));
     let ocupados: number[] = [];
     const ligarTerminal = (a: any, chave: string | null, encerraAoFechar: boolean, shell = false) => {
       ocupados = encerraAoFechar ? [7] : [];
@@ -195,6 +201,22 @@ async function abrir(page: Page) {
         return e.item;
       },
       copiar_para_ia: () => null,
+      alteracoes: () => ({ branch: 'main', impedimento: (estado as any).impedimento ?? null, arquivos: (estado as any).mudancas }),
+      diff_alteracao: (a) => ({
+        binario: false, totalLinhas: 1, cortado: false,
+        blocos: [{ cabecalho: '@@ -0,0 +1 @@', linhas: [{ tipo: '+', antes: null, depois: 1, texto: `linha de ${a.caminho}` }] }],
+      }),
+      commitar: (a) => {
+        (estado as any).mudancas = (estado as any).mudancas.filter((m: any) => !a.caminhos.includes(m.caminho));
+        const hash = '9'.repeat(40);
+        estado.commits.unshift(commit(9, a.mensagem, [4], 0));
+        Object.assign(estado.repos[0], { semPush: 3, alteracoes: (estado as any).mudancas.length });
+        return hash;
+      },
+      planejar_push: () => ({ branch: 'main', remoto: 'origin', destino: 'main', commits: 3, criaUpstream: false }),
+      push: () => 'enviado',
+      conversas: (a) => a.projeto === 'alfa' ? (estado as any).antigas : [],
+      retomar_antiga: (a) => ligarTerminal(a, `claude:${a.id}`, true),
       criar_item: (a) => {
         const t = { ...tarefa('0004-nova.md', a.edicao.titulo, null), ...a.edicao };
         estado.tarefas.push(t);
@@ -877,11 +899,11 @@ test('reabrir o app volta à tela e oferece o que estava aberto, sem abrir sozin
   await page.getByRole('cell', { name: /repos\/alfa/ }).click();
   await page.getByRole('button', { name: 'Terminal', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Sessões abertas' })).toContainText('sessao falsa pronta');
-  await page.getByRole('tab', { name: /Notas/ }).click();
+  await page.getByRole('tab', { name: /Tarefas/ }).click();
 
   await page.reload();
   await expect(page.getByRole('heading', { name: 'alfa' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: /Notas/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: /Tarefas/ })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('region', { name: 'Sessões abertas' })).toHaveCount(0);
   expect(await chamadas(page, 'abrir_shell')).toHaveLength(0);
   await page.getByRole('button', { name: 'Abrir o terminal' }).click();
@@ -1027,4 +1049,73 @@ test('mascote: desligado fica parado; a opção é salva', async ({ page }) => {
   await expect.poll(async () => (await chamadas(page, 'config_salvar')).length).toBe(1);
   expect(((await chamadas(page, 'config_salvar')) as any[])[0].args.config.mascote).toBe('desligado');
   expect(erros).toEqual([]);
+});
+
+test('resumo: informações recolhem e continuam recolhidas; conversas antigas retomam', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'alfa', exact: true }).first().click();
+  const conversas = page.locator('.conversas');
+  await expect(conversas.getByRole('listitem')).toHaveCount(10);
+  await expect(conversas.getByText('Corrigir o login')).toBeVisible();
+  await expect(conversas.getByText(/Antigravity CLI · .* · src/)).toBeVisible();
+  await conversas.getByRole('button', { name: 'Mostrar todas (12)' }).click();
+  await expect(conversas.getByRole('listitem')).toHaveCount(12);
+  await conversas.getByRole('searchbox', { name: 'Procurar conversa' }).fill('login');
+  await expect(conversas.getByRole('listitem')).toHaveCount(1);
+
+  const info = page.getByRole('button', { name: 'Informações do repositório' });
+  await expect(page.getByText('/repos/alfa', { exact: true })).toBeVisible();
+  await info.click();
+  await expect(page.getByText('/repos/alfa', { exact: true })).toBeHidden();
+  await page.getByRole('tab', { name: /^Tarefas/ }).click();
+  await page.getByRole('tab', { name: 'Resumo' }).click();
+  await expect(info).toHaveAttribute('aria-expanded', 'false');
+
+  await page.getByRole('button', { name: 'Retomar Corrigir o login' }).click();
+  await expect.poll(async () => (await chamadas(page, 'retomar_antiga')).length).toBe(1);
+  expect((await chamadas(page, 'retomar_antiga'))[0].args).toMatchObject({ projeto: 'alfa', ferramenta: 'claude', id: 'c0' });
+  expect(erros).toEqual([]);
+});
+
+test('alterações: marcar, commitar ligando a tarefa e fazer push só depois de confirmar', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'alfa', exact: true }).first().click();
+  await page.getByRole('tab', { name: /^Alterações/ }).click();
+  await expect(page.getByText('linha de docs/novo.md')).toBeVisible();
+  const commit = page.getByRole('button', { name: /^(Fazer commit|Commit de)/ });
+  await expect(commit).toBeDisabled();
+  await page.getByRole('button', { name: /login\.ts/ }).click();
+  await expect(page.getByText('linha de src/login.ts')).toBeVisible();
+
+  await page.getByRole('checkbox', { name: 'Incluir src/login.ts' }).check();
+  await page.getByRole('textbox', { name: 'Mensagem do commit' }).fill('Ajusta o login');
+  await page.getByRole('combobox', { name: 'Ligar a uma tarefa' }).selectOption('0003-solta.md');
+  // Trocar de aba não perde o que foi escrito.
+  await page.getByRole('tab', { name: 'Resumo' }).click();
+  await page.getByRole('tab', { name: /^Alterações/ }).click();
+  await expect(page.getByRole('textbox', { name: 'Mensagem do commit' })).toHaveValue('Ajusta o login');
+  expect(await chamadas(page, 'commitar')).toEqual([]);
+
+  await commit.click();
+  await expect(page.getByText(/Commit 9999999 feito e tarefa “Solta” concluída/).last()).toBeVisible();
+  expect((await chamadas(page, 'commitar'))[0].args).toMatchObject({ caminhos: ['src/login.ts'], mensagem: 'Ajusta o login' });
+  expect((await chamadas(page, 'ligar_commits'))[0].args).toMatchObject({ arquivo: '0003-solta.md', concluir: true });
+  await expect(page.getByRole('checkbox', { name: 'Incluir src/login.ts' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Fazer push (3)' }).click();
+  expect(await chamadas(page, 'push')).toEqual([]);
+  await page.getByRole('dialog').getByRole('button', { name: 'Push', exact: true }).click();
+  await expect.poll(async () => (await chamadas(page, 'push')).length).toBe(1);
+  expect(erros).toEqual([]);
+});
+
+test('alterações: operação pela metade impede o commit', async ({ page }) => {
+  await abrir(page);
+  await page.evaluate(() => ((window as any).__simulado.estado.impedimento = 'Há um merge pela metade.'));
+  await page.getByRole('button', { name: 'alfa', exact: true }).first().click();
+  await page.getByRole('tab', { name: /^Alterações/ }).click();
+  await page.getByRole('checkbox', { name: 'Incluir src/login.ts' }).check();
+  await page.getByRole('textbox', { name: 'Mensagem do commit' }).fill('x');
+  await expect(page.getByText('Há um merge pela metade.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^(Fazer commit|Commit de)/ })).toBeDisabled();
 });

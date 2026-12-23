@@ -1,7 +1,9 @@
 //! Cada comando só repassa para o núcleo. Rodam fora da thread da interface.
 use std::sync::Arc;
 
+use buturegit_nucleo::alteracoes::Alteracoes;
 use buturegit_nucleo::config::Config;
+use buturegit_nucleo::conversas::Antiga;
 use buturegit_nucleo::github::GitHub;
 use buturegit_nucleo::historico::{Detalhe, DiffArquivo, Historico};
 use buturegit_nucleo::modelos::{Edicao, Excluido, Item, Panorama, Tipo};
@@ -458,6 +460,45 @@ pub async fn retomar_conversa(
     em_segundo_plano(estado, move |s| {
         let receber = repassar(s.clone(), None, canal);
         s.retomar_conversa(&sessao, colunas, linhas, receber)
+    })
+    .await
+}
+
+// ---- alterações e conversas antigas ----
+
+#[tauri::command]
+pub async fn alteracoes(estado: State<'_, Estado>, projeto: String) -> Resposta<Alteracoes> {
+    em_segundo_plano(estado, move |s| s.alteracoes(&projeto)).await
+}
+
+#[tauri::command]
+pub async fn diff_alteracao(estado: State<'_, Estado>, projeto: String, caminho: String, completo: bool) -> Resposta<DiffArquivo> {
+    em_segundo_plano(estado, move |s| s.diff_alteracao(&projeto, &caminho, completo)).await
+}
+
+#[tauri::command]
+pub async fn commitar(estado: State<'_, Estado>, projeto: String, caminhos: Vec<String>, mensagem: String) -> Resposta<String> {
+    em_segundo_plano(estado, move |s| s.commitar(&projeto, &caminhos, &mensagem)).await
+}
+
+#[tauri::command]
+pub async fn conversas(estado: State<'_, Estado>, projeto: String) -> Resposta<Vec<Antiga>> {
+    em_segundo_plano(estado, move |s| s.conversas(&projeto)).await
+}
+
+#[tauri::command]
+pub async fn retomar_antiga(
+    estado: State<'_, Estado>,
+    projeto: String,
+    ferramenta: Ferramenta,
+    id: String,
+    colunas: u16,
+    linhas: u16,
+    canal: Channel<Mensagem>,
+) -> Resposta<Info> {
+    em_segundo_plano(estado, move |s| {
+        let receber = repassar(s.clone(), None, canal);
+        s.retomar_antiga(&projeto, ferramenta, &id, colunas, linhas, receber)
     })
     .await
 }

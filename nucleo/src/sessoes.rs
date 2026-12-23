@@ -1,5 +1,5 @@
 //! Quais IAs estão abertas, em que projeto, e que comando abre cada uma.
-//! Só lê pasta, situação e nome: nunca o conteúdo das conversas.
+//! Só lê pasta, situação e nome. As conversas antigas ficam em `conversas.rs`.
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -34,7 +34,7 @@ impl Ferramenta {
         }
     }
 
-    fn chave(self) -> &'static str {
+    pub(crate) fn chave(self) -> &'static str {
         match self {
             Ferramenta::Claude => "claude",
             Ferramenta::Antigravity => "agy",
@@ -388,9 +388,15 @@ pub fn args_retomar(f: Ferramenta) -> Vec<String> {
     args.iter().map(|s| s.to_string()).collect()
 }
 
-/// Continua uma conversa específica do Claude.
-pub fn args_conversa(sessao: &str) -> Vec<String> {
-    vec!["--resume".into(), sessao.into()]
+/// Continua uma conversa específica.
+pub fn args_conversa(f: Ferramenta, sessao: &str) -> Vec<String> {
+    let opcao = match f {
+        Ferramenta::Claude | Ferramenta::Gemini => "--resume",
+        Ferramenta::Antigravity => "--conversation",
+        Ferramenta::Codex => "resume",
+        Ferramenta::Opencode => "--session",
+    };
+    vec![opcao.into(), sessao.into()]
 }
 
 /// A mesma conversa em dois processos vira um item só, preferindo o que está no app.

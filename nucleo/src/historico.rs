@@ -15,8 +15,8 @@ use crate::Resultado;
 const TODAS: [&str; 5] = ["--exclude=buturegit-notes", "--branches", "--tags", "--exclude=*/buturegit-notes", "--remotes"];
 /// Arquivos com mais linhas que isto só são mostrados quando pedidos.
 pub const LIMITE_LINHAS: usize = 1500;
-const LIMITE_ABSOLUTO: usize = 30_000;
-const LIMITE_COLUNAS_TEXTO: usize = 2000;
+pub(crate) const LIMITE_ABSOLUTO: usize = 30_000;
+pub(crate) const LIMITE_COLUNAS_TEXTO: usize = 2000;
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Referencia {
@@ -427,7 +427,7 @@ fn inicio(faixa: &str) -> u32 {
     faixa.trim_start_matches(['-', '+']).split(',').next().and_then(|n| n.parse().ok()).unwrap_or(0)
 }
 
-fn blocos(saida: &str) -> (bool, Vec<Bloco>, usize) {
+pub(crate) fn blocos(saida: &str) -> (bool, Vec<Bloco>, usize) {
     let mut blocos: Vec<Bloco> = Vec::new();
     let (mut antes, mut depois, mut total) = (0, 0, 0);
     let mut binario = false;

@@ -15,14 +15,17 @@ App desktop (Tauri 2 + Rust + React 19 + Fluent UI 9). Planos aprovados em `PLAN
 ## Regras
 - A interface se refere a projetos por `id`, nunca por caminho.
 - Arquivos de dados: gravação atômica, campos desconhecidos preservados, arquivo inválido nunca sobrescrito.
-- O app nunca grava nos repositórios por conta própria. A única exceção é a ButureGitNotes, ativada pela pessoa:
+- O app nunca grava nos repositórios por conta própria. Com um clique da pessoa ele faz commit (`alteracoes.rs`: só
+  os arquivos marcados; nunca amend, reset, checkout ou qualquer descarte) e fetch, pull e push (`remoto.rs`, sem
+  `--force`). A outra exceção é a ButureGitNotes, ativada pela pessoa:
   `cofre.rs` mexe só na pasta, na branch `buturegit-notes` e em `.git/info/exclude`, nunca na branch atual, no
   índice ou nos arquivos do projeto. Testes comparam `HEAD`, preparados e alterações antes e depois. `historico.rs` só lê, sempre com as opções que impedem o
   repositório de executar programas (`--no-ext-diff`, `--no-textconv`, `--no-show-signature`).
 - Ao mudar `nucleo/src/leia_me_ia.md` depois de uma versão instalada, guarde a anterior e acrescente-a em
   `LEIA_ME_ANTIGOS` (`servico.rs`), para o arquivo das pessoas ser atualizado.
 - Sessões de IA: só o Rust monta os comandos, de uma lista fixa (`sessoes.rs`), sem opções que pulem permissões. O app
-  não lê nem guarda conversas (só identificador, nome, pasta e data, em `lateral.json`, para retomar), não encerra sessões que não abriu e não abre a mesma conversa duas vezes. O padrão é o programa comum, sem gasto extra; segundo plano (`--bg`) só se a
+  não guarda conversas (só identificador, nome, pasta e data, em `lateral.json`, para retomar) e, para listar as
+  antigas (`conversas.rs`), lê só o título ou a primeira frase de cada uma, sem guardar nem enviar. Não encerra sessões que não abriu e não abre a mesma conversa duas vezes. O padrão é o programa comum, sem gasto extra; segundo plano (`--bg`) só se a
   pessoa marcar. No terminal comum o app nunca aperta Enter, e só escreve pedidos se houver uma IA rodando nele. Testes usam
   ferramentas falsas; com o `claude` real, só com o ok da pessoa.
 - Lixeira: excluir sempre pela lixeira do sistema. Restaurar grava uma cópia nova (nunca por cima de um arquivo) e só

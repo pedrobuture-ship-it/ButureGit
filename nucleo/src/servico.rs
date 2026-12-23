@@ -16,7 +16,7 @@ use crate::erro::msg;
 use crate::modelos::{Edicao, Excluido, Item, Panorama, RepoInfo, Tipo, Vinculo};
 use crate::sessoes::{self, Ferramenta, Painel, Sessao};
 use crate::terminal::{self, Comando, Evento, Terminais};
-use crate::{lateral, busca, cofre, envio, git, github, historico, plataforma, remoto, Resultado};
+use crate::{alteracoes, conversas, lateral, busca, cofre, envio, git, github, historico, plataforma, remoto, Resultado};
 
 const LEIA_ME: &str = include_str!("leia_me_ia.md");
 /// Versões anteriores: se o arquivo ainda é igual a uma delas, ninguém o editou.
@@ -589,8 +589,86 @@ impl Servico {
             encerra_ao_fechar: true,
             ..Default::default()
         };
-        let comando = self.comando_da(Ferramenta::Claude, sessoes::args_conversa(sessao), pasta)?;
+        let comando = self.comando_da(Ferramenta::Claude, sessoes::args_conversa(Ferramenta::Claude, sessao), pasta)?;
         self.terminais.abrir(&comando, info, colunas, linhas, receber)
+    }
+
+    // ---- conversas antigas ----
+
+    pub fn conversas(&self, projeto: &str) -> Resultado<Vec<conversas::Antiga>> {
+        let repo = self.repo(projeto)?;
+        let casa = plataforma::pasta_pessoal();
+        let pastas: Vec<PathBuf> = std::iter::once(&repo.caminho).chain(&repo.worktrees).map(PathBuf::from).collect();
+        let outras: Vec<PathBuf> = trancar(&self.repos)
+            .iter()
+            .filter(|r| r.id != repo.id && !repo.worktrees.contains(&r.caminho))
+            .map(|r| PathBuf::from(&r.caminho))
+            .collect();
+        Ok(conversas::listar(&conversas::Origens::de(&casa), &pastas, &outras))
+    }
+
+    /// Continua uma conversa da lista do projeto.
+    pub fn retomar_antiga(
+        &self,
+        projeto: &str,
+        ferramenta: Ferramenta,
+        id: &str,
+        colunas: u16,
+        linhas: u16,
+        receber: impl Fn(Evento) + Send + 'static,
+    ) -> Resultado<terminal::Info> {
+        // A interface só escolhe entre o que foi achado no disco.
+        let conversa = self
+            .conversas(projeto)?
+            .into_iter()
+            .find(|c| c.ferramenta == ferramenta && c.id == id)
+            .ok_or_else(|| msg("Essa conversa não existe mais."))?;
+        let painel = self.painel_sessoes();
+        let chave = format!("{}:{id}", ferramenta.chave());
+        let aberta_aqui = self.terminais.lista().iter().any(|t| t.chave.as_deref() == Some(chave.as_str()));
+        let aberta_fora = if ferramenta == Ferramenta::Claude {
+            // Sem a lista não dá para saber se está aberta em outro lugar.
+            if let Some(aviso) = painel.aviso {
+                return Err(msg(format!("Não deu para conferir se a conversa está fechada: {aviso}")));
+            }
+            painel.sessoes.iter().any(|s| s.viva && s.sessao_id.as_deref() == Some(id))
+        } else {
+            // As outras não dizem qual conversa está aberta.
+            painel.sessoes.iter().any(|s| s.viva && s.ferramenta == ferramenta && s.projeto.as_deref() == Some(projeto))
+        };
+        if aberta_aqui || aberta_fora {
+            return Err(msg(format!("{} ainda está aberto com essa conversa ou neste projeto. Feche antes.", ferramenta.nome())));
+        }
+        let pasta = PathBuf::from(&conversa.pasta);
+        if !pasta.is_dir() {
+            return Err(msg("A pasta dessa conversa não existe mais."));
+        }
+        let info = terminal::Info {
+            chave: Some(chave),
+            projeto: Some(projeto.to_string()),
+            titulo: conversa.titulo,
+            encerra_ao_fechar: true,
+            ..Default::default()
+        };
+        let comando = self.comando_da(ferramenta, sessoes::args_conversa(ferramenta, id), pasta)?;
+        self.terminais.abrir(&comando, info, colunas, linhas, receber)
+    }
+
+    // ---- alterações ----
+
+    pub fn alteracoes(&self, projeto: &str) -> Resultado<alteracoes::Alteracoes> {
+        alteracoes::listar(&self.caminho_repo(projeto)?)
+    }
+
+    pub fn diff_alteracao(&self, projeto: &str, caminho: &str, completo: bool) -> Resultado<historico::DiffArquivo> {
+        alteracoes::diff(&self.caminho_repo(projeto)?, caminho, completo)
+    }
+
+    /// Só roda quando a pessoa clica em Commit.
+    pub fn commitar(&self, projeto: &str, caminhos: &[String], mensagem: &str) -> Resultado<String> {
+        let repo = self.caminho_repo(projeto)?;
+        let _trava = trancar(&self.escrita);
+        alteracoes::commitar(&repo, caminhos, mensagem)
     }
 
     pub fn terminais(&self) -> Vec<terminal::Info> {

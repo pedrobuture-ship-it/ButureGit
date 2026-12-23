@@ -1,5 +1,5 @@
 import { invoke, type Channel } from '@tauri-apps/api/core';
-import type { Config, Detalhe, DiffArquivo, Edicao, Historico, Ligacao, EntradaGitHub, Item, Panorama, Perdido, PlanoPush, Revisoes, Tipo, Tudo, Destino, Escolha, PlanoEnvio, Recebimento, Ferramenta, InfoTerminal, Mensagem, Painel, Lateral, AcaoLateral, Excluido } from './tipos';
+import type { Config, Detalhe, DiffArquivo, Edicao, Historico, Ligacao, EntradaGitHub, Item, Panorama, Perdido, PlanoPush, Revisoes, Tipo, Tudo, Destino, Escolha, PlanoEnvio, Recebimento, Ferramenta, InfoTerminal, Mensagem, Painel, Lateral, AcaoLateral, Excluido, Alteracoes, Antiga } from './tipos';
 
 export interface Falha {
   mensagem: string;
@@ -89,5 +89,11 @@ export const api = {
   escreverArea: (texto: string) => invoke<void>('escrever_area', { texto }),
   avisarSistema: (titulo: string, texto: string) => invoke<void>('avisar_sistema', { titulo, texto }),
   desfazer: (numero: number) => invoke<Item>('desfazer', { numero }),
+  alteracoes: (projeto: string) => invoke<Alteracoes>('alteracoes', { projeto }),
+  diffAlteracao: (projeto: string, caminho: string, completo: boolean) => invoke<DiffArquivo>('diff_alteracao', { projeto, caminho, completo }),
+  commitar: (projeto: string, caminhos: string[], mensagem: string) => invoke<string>('commitar', { projeto, caminhos, mensagem }),
+  conversas: (projeto: string) => invoke<Antiga[]>('conversas', { projeto }),
+  retomarAntiga: (projeto: string, ferramenta: Ferramenta, id: string, colunas: number, linhas: number, canal: Channel<Mensagem>) =>
+    invoke<InfoTerminal>('retomar_antiga', { projeto, ferramenta, id, colunas, linhas, canal }),
   github: (projeto: string) => invoke<{ issues: EntradaGitHub[]; prs: EntradaGitHub[] }>('github', { projeto }),
 };

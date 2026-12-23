@@ -16,6 +16,13 @@ cd empacotamento && makepkg -si
 
 - Acha os repositórios nas pastas configuradas e mostra commits, alterações, o que falta enviar e o que está parado.
 - Tarefas (prioridade, status, prazo, branch) e notas em Markdown, com imagens (Ctrl+V, arrastar ou escolher).
+- **Alterações**: os arquivos que mudaram e o diff de cada um. Marque os que quiser, escreva a mensagem e faça o
+  commit, podendo ligá-lo a uma tarefa (e concluí-la). O push é um botão à parte, com confirmação. O app só
+  acrescenta o commit: não descarta mudanças, não reescreve commits, e o que ficou desmarcado continua como estava.
+  Os ganchos do repositório rodam normalmente. Com um merge ou rebase pela metade, o commit fica para o terminal.
+- **Conversas com IA** (no Resumo): as conversas antigas daquele projeto guardadas neste computador, com o botão
+  **Retomar**. Vale para Claude Code, Antigravity CLI e Codex (este testado só com arquivos de exemplo). O Claude Code
+  apaga sozinho as que passam de 30 dias (opção `cleanupPeriodDays` dele).
 - **Commits**: gráfico de branches, diff com cores (unificado ou lado a lado) e filtros por branch, autor, sem push,
   sem tarefa e não revisados.
   - Arraste uma tarefa até o commit que a resolveu (ou o commit até a tarefa; Ctrl+clique leva vários): ela é ligada e
@@ -100,15 +107,16 @@ A tela **Sessões** mostra o que está aberto em cada projeto e quem está esper
 
 ## Segurança
 
-- A varredura e a aba Commits só leem os repositórios. Eles só mudam quando você clica em Fetch, Pull, Push ou usa a
-  ButureGitNotes, que só mexe na própria pasta e branch.
+- A varredura e a aba Commits só leem os repositórios. Eles só mudam quando você clica em Commit, Fetch, Pull, Push ou
+  usa a ButureGitNotes, que só mexe na própria pasta e branch.
 - O `core.fsmonitor` dos repositórios é desligado na leitura. Outras configurações de um repositório
   (filtros, por exemplo) ainda podem executar programas, como em qualquer ferramenta Git:
   oculte repositórios em que você não confia.
 - O diff ignora programas externos (`diff.external`, `textconv`) e verificação de assinatura configurados no repositório.
 - "Sem push" compara com o último fetch.
 - Sessões de IA: os comandos são montados pelo app a partir de uma lista fixa, sem opções que pulem permissões. O app
-  lê pasta, nome e situação das sessões; não lê nem guarda o conteúdo das conversas. Para retomá-las, guarda o
+  lê pasta, nome e situação das sessões. Para listar as conversas antigas, lê dos arquivos de cada ferramenta só o
+  título (ou a primeira frase que você escreveu), sem guardar nem enviar. Para retomar as que viu abertas, guarda o
   identificador, o nome, a pasta e a data em `lateral.json`, na pasta de configurações (junto com os grupos).
 
 ## Desenvolver
@@ -129,7 +137,8 @@ No Arch, o WebKit do Playwright precisa de `libicu*.so.74` e `libxml2.so.2` (do 
 
 O código específico está em `nucleo/src/plataforma/windows.rs`. O workflow `.github/workflows/windows.yml`
 roda os testes do núcleo e gera o instalador (manualmente, na aba Actions, ou ao criar uma tag `v*`).
-**O instalador ainda não foi testado em um Windows de verdade**: nunca foi instalado nem aberto.
+O instalador da 0.8.0 já foi instalado e aberto em um Windows de verdade; só a tela de resumo de um projeto foi
+conferida lá.
 
 ## Fonte
 

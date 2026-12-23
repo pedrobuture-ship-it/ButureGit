@@ -1,10 +1,12 @@
 //! Núcleo do ButureGit: tudo que não depende da interface.
+pub mod alteracoes;
 pub mod area;
 pub mod busca;
 pub mod cofre;
 pub mod sessoes;
 pub mod terminal;
 pub mod config;
+pub mod conversas;
 pub mod dados;
 pub mod envio;
 pub mod erro;

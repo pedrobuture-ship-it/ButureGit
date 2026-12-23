@@ -15,6 +15,8 @@ import { Notas } from '../componentes/Notas';
 import { SelosIA } from '../componentes/SelosSessao';
 import { useCentral } from '../central';
 import { useApp } from '../contexto';
+import { ResumoProjeto } from '../componentes/ResumoProjeto';
+import { Alteracoes } from './Alteracoes';
 import { Commits } from './Commits';
 import type { Aba, EntradaGitHub, Repo } from '../tipos';
 import { haQuanto } from '../util';
@@ -131,6 +133,7 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
   const anteriores = central.anteriores.filter((x) => x.projeto === repo.id);
   const abas: { valor: Aba; nome: string }[] = [
     { valor: 'resumo', nome: 'Resumo' },
+    { valor: 'alteracoes', nome: `Alterações (${repo.alteracoes})` },
     { valor: 'commits', nome: `Commits (${repo.commits.toLocaleString('pt-BR')})` },
     { valor: 'tarefas', nome: `Tarefas (${repo.tarefasAbertas})` },
     { valor: 'notas', nome: `Notas (${repo.notas})` },
@@ -139,7 +142,7 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
   ];
 
   return (
-    <div className={aba === 'commits' ? 'pagina cheia' : 'pagina'}>
+    <div className={aba === 'commits' || aba === 'alteracoes' ? 'pagina cheia' : 'pagina'}>
       <div className="cabecalho projeto">
         <Button appearance="subtle" icon={<ArrowLeft20Regular />} aria-label="Voltar para a Visão geral" onClick={() => ir({ tela: 'geral' })} />
         <h1 className="corta">{repo.nome}</h1>
@@ -236,19 +239,8 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
       </Overflow>
 
       {aba === 'resumo' && <Notas repo={repo} />}
-      {aba === 'resumo' && (
-        <dl className="painel resumo">
-          {repo.erro && <><dt>Erro do git</dt><dd>{repo.erro}</dd></>}
-          <dt>Caminho</dt><dd>{repo.caminho}</dd>
-          <dt>Remoto</dt><dd>{repo.remoto ?? 'nenhum'}</dd>
-          <dt>Commits</dt><dd>{repo.commits.toLocaleString('pt-BR')}</dd>
-          <dt>Último commit</dt><dd>{haQuanto(repo.ultimoCommit)}</dd>
-          <dt>Último fetch</dt><dd>{repo.ultimoFetch ? haQuanto(repo.ultimoFetch) : 'nunca'} <span className="fraco">("sem push" é comparado com ele)</span></dd>
-          <dt>Tarefas</dt><dd>{repo.tarefasAbertas} abertas de {repo.tarefasTotal}</dd>
-          {repo.worktrees.length > 0 && <><dt>Worktrees</dt><dd>{repo.worktrees.map((w) => <div key={w}>{w}</div>)}</dd></>}
-          <dt>Tarefas e notas</dt><dd>{repo.notasNoRepo ? `${repo.caminho}/ButureGitNotes/` : `dados/${repo.id}/`}</dd>
-        </dl>
-      )}
+      {aba === 'resumo' && <ResumoProjeto key={repo.id} repo={repo} />}
+      {aba === 'alteracoes' && <Alteracoes key={repo.id} repo={repo} aoPush={() => void push()} />}
       {aba === 'commits' && <Commits repo={repo} inicial={commit} revisar={revisar} />}
       {aba === 'tarefas' && <Itens key="tarefa" repo={repo} tipo="tarefa" abrir={arquivo} />}
       {aba === 'notas' && <Itens key="nota" repo={repo} tipo="nota" abrir={arquivo} />}
