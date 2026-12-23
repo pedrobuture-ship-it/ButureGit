@@ -44,6 +44,8 @@ pub struct Config {
     pub git_email: String,
     /// Aviso do sistema quando uma sessão de IA passa a esperar a pessoa.
     pub avisar_sessoes: bool,
+    /// Quanto o mascote se mexe: "animado", "calmo" ou "desligado".
+    pub mascote: String,
 }
 
 impl Default for Config {
@@ -61,6 +63,7 @@ impl Default for Config {
             git_nome: String::new(),
             git_email: String::new(),
             avisar_sessoes: true,
+            mascote: "animado".into(),
         }
     }
 }

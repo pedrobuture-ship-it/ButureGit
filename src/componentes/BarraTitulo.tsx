@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { BranchFork16Filled, Dismiss16Regular, Maximize16Regular, SquareMultiple16Regular, Subtract16Regular } from '@fluentui/react-icons';
+import { Dismiss16Regular, Maximize16Regular, SquareMultiple16Regular, Subtract16Regular } from '@fluentui/react-icons';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { Mascote } from './Mascote';
 
 export function BarraTitulo() {
   const [maximizada, setMaximizada] = useState(false);
@@ -15,7 +16,7 @@ export function BarraTitulo() {
   return (
     <header className="titulo">
       <div className="marca" data-tauri-drag-region>
-        <BranchFork16Filled />
+        <Mascote humor="deBoas" modo="desligado" tamanho={18} />
         <span>ButureGit</span>
       </div>
       <button aria-label="Minimizar" onClick={() => void janela().minimize()}><Subtract16Regular /></button>

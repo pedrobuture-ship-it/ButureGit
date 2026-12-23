@@ -10,13 +10,15 @@ import {
 import { api } from '../api';
 import { ler, useCentral } from '../central';
 import { useApp } from '../contexto';
+import { FRASES, useHumor, type Modo } from '../mascote';
+import { Mascote } from './Mascote';
 import { telas } from '../terminais';
 import type { Repo, Rota } from '../tipos';
 
 const semAcento = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
 export function Lateral({ rota }: { rota: Rota }) {
-  const { ir, panorama, tentar, atualizar } = useApp();
+  const { ir, panorama, tentar, atualizar, config } = useApp();
   const central = useCentral();
   const [recolhido, setRecolhido] = useState(false);
   const [filtro, setFiltro] = useState('');
@@ -42,6 +44,9 @@ export function Lateral({ rota }: { rota: Rota }) {
   const favoritos = repos.filter((r) => r.favorito);
   const recentes = porId(central.lateral.recentes).filter((r) => !abertos.includes(r) && !favoritos.includes(r)).slice(0, 5);
   const esperando = sessoes.filter((s) => s.situacao === 'esperando').length;
+  const modo: Modo = config?.mascote ?? 'animado';
+  const trabalhando = sessoes.some((s) => s.viva && s.situacao === 'trabalhando');
+  const { humor, vez, cutucar } = useHumor(esperando ? 'esperando' : trabalhando ? 'trabalhando' : 'deBoas', modo);
   const achados = filtro.trim() ? repos.filter((r) => semAcento(r.nome).includes(semAcento(filtro.trim()))) : null;
 
   const soltar = (grupo: string | null) => ({
@@ -125,7 +130,25 @@ export function Lateral({ rota }: { rota: Rota }) {
 
   return (
     <nav className={recolhido ? 'menu recolhido' : 'menu'} aria-label="Principal">
-      <button aria-label="Recolher ou expandir o menu" onClick={() => setRecolhido(!recolhido)}><Navigation20Regular /></button>
+      <div className="cabeca" data-tauri-drag-region>
+        <button
+          className="butu" title={esperando ? 'Ir para a sessão que espera você' : 'Oi!'} aria-label={`Mascote: ${FRASES[humor]}`}
+          onClick={() => {
+            const s = sessoes.find((x) => x.situacao === 'esperando');
+            if (!s) return cutucar();
+            void (s.conectavel || s.terminal !== null ? central.conectar(s) : ir({ tela: 'sessoes' }));
+          }}
+        >
+          <Mascote humor={humor} vez={vez} modo={modo} tamanho={recolhido ? 36 : 64} />
+        </button>
+        {!recolhido && (
+          <div className="quem">
+            <strong>ButureGit</strong>
+            <small>{FRASES[humor]}</small>
+          </div>
+        )}
+        <button className="sanduiche" aria-label="Recolher ou expandir o menu" onClick={() => setRecolhido(!recolhido)}><Navigation20Regular /></button>
+      </div>
       {item('Visão geral', <Home20Regular />, 'geral')}
       {item('Tarefas', <TaskListSquareLtr20Regular />, 'tarefas')}
       {item('Busca', <Search20Regular />, 'busca')}

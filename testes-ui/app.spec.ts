@@ -790,3 +790,30 @@ test('terminal no app: abre o shell, só recebe tarefa com uma IA rodando e fech
   expect(await chamadas(page, 'fechar_terminal')).toHaveLength(1);
   expect(erros).toEqual([]);
 });
+
+test('mascote: foca com IA trabalhando, volta a ficar de boas, dorme e acorda', async ({ page }) => {
+  await page.clock.install();
+  const erros = await abrir(page);
+  const mascote = page.getByRole('button', { name: /^Mascote:/ });
+  await expect(mascote).toHaveAccessibleName('Mascote: focado');
+  await page.evaluate(() => (window as any).__simulado.estado.painel.sessoes.splice(0, 2));
+  await page.clock.fastForward(4000);
+  await expect(mascote).toHaveAccessibleName('Mascote: de boas');
+  await mascote.click();
+  await expect(mascote).not.toHaveAccessibleName('Mascote: de boas');
+
+  await page.clock.fastForward('06:00');
+  await expect(mascote).toHaveAccessibleName('Mascote: zzz…');
+  await page.mouse.move(300, 300);
+  await expect(mascote).toHaveAccessibleName('Mascote: opa!');
+  expect(erros).toEqual([]);
+});
+
+test('mascote: IA esperando vira alerta, e o clique leva a ela', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.evaluate(() => Object.assign((window as any).__simulado.estado.painel.sessoes[0], { situacao: 'esperando' }));
+  const mascote = page.getByRole('button', { name: 'Mascote: te esperando' });
+  await mascote.click();
+  await expect(page.getByRole('region', { name: 'Sessões abertas' })).toContainText('sessao falsa pronta');
+  expect(erros).toEqual([]);
+});

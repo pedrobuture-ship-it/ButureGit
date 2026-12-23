@@ -94,6 +94,7 @@ export interface Config {
   gitNome: string;
   gitEmail: string;
   avisarSessoes: boolean;
+  mascote: 'animado' | 'calmo' | 'desligado';
   programas: { editor: string; terminal: string; arquivos: string; lazygit: string; claude: string; agy: string; codex: string; gemini: string; opencode: string; shell: string };
 }
 
