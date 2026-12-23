@@ -979,7 +979,7 @@ test('mascote: foca com IA trabalhando, volta a ficar de boas, dorme e acorda', 
   await page.clock.install();
   const erros = await abrir(page);
   const mascote = page.getByRole('button', { name: /^Mascote:/ });
-  await expect(mascote).toHaveAccessibleName('Mascote: focado');
+  await expect(mascote).toHaveAccessibleName('Mascote: codando');
   await page.evaluate(() => (window as any).__simulado.estado.painel.sessoes.splice(0, 2));
   await page.clock.fastForward(4000);
   await expect(mascote).toHaveAccessibleName('Mascote: de boas');
@@ -1048,6 +1048,58 @@ test('mascote: desligado fica parado; a opção é salva', async ({ page }) => {
   await page.getByRole('button', { name: 'Salvar' }).click();
   await expect.poll(async () => (await chamadas(page, 'config_salvar')).length).toBe(1);
   expect(((await chamadas(page, 'config_salvar')) as any[])[0].args.config.mascote).toBe('desligado');
+  expect(erros).toEqual([]);
+});
+
+test('mascote: o quadro mostra o que ele faz, fecha para só o rosto e continua fechado', async ({ page }) => {
+  const erros = await abrir(page);
+  const quadro = page.getByRole('group', { name: 'Quadro do mascote' });
+  await expect(quadro.locator('canvas')).toHaveAttribute('data-estado', 'codando');
+  await expect(quadro).toContainText('codando no alfa');
+
+  await quadro.hover();
+  await quadro.getByRole('button', { name: 'Fechar o quadro do mascote' }).click();
+  await expect(quadro).toHaveCount(0);
+  const rosto = page.getByRole('button', { name: /^Mascote:/ }).locator('canvas');
+  await expect(rosto).toHaveAttribute('width', '48');
+
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Abrir o quadro do mascote' })).toBeVisible();
+  await expect(quadro).toHaveCount(0);
+  await page.getByRole('button', { name: 'Abrir o quadro do mascote' }).click();
+  await expect(quadro.locator('canvas')).toHaveAttribute('width', '128');
+  expect(erros).toEqual([]);
+});
+
+test('mascote: com o menu recolhido vira uma caixa que se arrasta, sem contar como clique', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.evaluate(() => (window as any).__simulado.estado.painel.sessoes.splice(0, 2));
+  const mascote = page.getByRole('button', { name: /^Mascote:/ });
+  await expect(mascote).toHaveAccessibleName('Mascote: de boas');
+  await page.getByRole('button', { name: 'Recolher ou expandir o menu' }).click();
+  const quadro = page.getByRole('group', { name: 'Quadro do mascote' });
+  const antes = (await quadro.boundingBox())!;
+
+  const meio = (await mascote.boundingBox())!;
+  await page.mouse.move(meio.x + 60, meio.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(meio.x + 360, meio.y - 140, { steps: 8 });
+  await page.mouse.up();
+  const depois = (await quadro.boundingBox())!;
+  expect(Math.round(depois.x - antes.x)).toBe(300);
+  expect(Math.round(antes.y - depois.y)).toBe(200);
+  await expect(mascote).toHaveAccessibleName('Mascote: de boas');
+
+  await mascote.click();
+  await expect(mascote).toHaveAccessibleName('Mascote: ai!');
+  await mascote.click({ button: 'right' });
+  await expect(mascote).toHaveAccessibleName('Mascote: solta o som');
+  await expect(quadro.locator('canvas')).toHaveAttribute('data-estado', 'dancando');
+
+  await quadro.hover();
+  await quadro.getByRole('button', { name: 'Fechar o quadro do mascote' }).click();
+  await expect(quadro).toHaveCount(0);
+  await expect(mascote.locator('canvas')).toHaveAttribute('width', '48');
   expect(erros).toEqual([]);
 });
 

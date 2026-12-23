@@ -43,9 +43,11 @@ cd empacotamento && makepkg -si
 - Barra lateral com **Abertos agora**, **Favoritos**, **Recentes** e **grupos** seus (crie, arraste os projetos,
   botão direito para as ações) e filtro por nome. No botão direito também dá para **trocar o ícone** do projeto e
   **mover para cima ou para baixo** projetos, grupos, seções e telas. "Recentes" segue o uso.
-- **Mascote** no canto de cima: muda de cara com o que você faz (tarefa criada ou concluída, commit, push, erro,
-  troca de tela), fica concentrado com uma IA trabalhando, chama quando uma espera você (o clique leva até ela) e dorme
-  quando o app fica parado. Em Configurações: Animado, Calmo ou Desligado. É só desenho: não chama modelo nenhum.
+- **Mascote**: um lêmure em pixel art que reage ao que você faz (tarefa, commit, push, erro, troca de tela), coda num
+  notebook com uma IA trabalhando, acena quando uma espera você (o clique leva até ela) e dorme quando o app fica
+  parado. Os olhos seguem o mouse; clicar bate nele e o botão direito faz dançar. Ele fica em um quadro de fala na
+  lateral; com o menu recolhido, numa caixa que dá para arrastar; fechando, sobra o rosto. Em Configurações: Animado,
+  Calmo ou Desligado. É só desenho: não chama modelo nenhum.
 - **Ir para** (`Ctrl+P`; dentro do terminal, `Ctrl+Shift+P`): projetos, sessões e tarefas.
 - Ao reabrir, o app volta à tela em que você estava e oferece o que estava aberto nos terminais. Nada é retomado
   sozinho.

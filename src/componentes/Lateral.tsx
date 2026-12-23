@@ -4,7 +4,7 @@ import {
   MenuList, MenuPopover, MenuTrigger,
 } from '@fluentui/react-components';
 import {
-  Add16Regular, Bot20Regular, ChevronDown16Regular, ChevronRight16Regular, Home20Regular, Navigation20Regular,
+  Add16Regular, Bot20Regular, PersonSquare20Regular, ChevronDown16Regular, ChevronRight16Regular, Home20Regular, Navigation20Regular,
   ArrowDown20Regular, ArrowUp20Regular, Search20Regular, Settings20Regular, Star20Regular, TaskListSquareLtr20Regular, WindowConsole20Regular,
 } from '@fluentui/react-icons';
 import { api } from '../api';
@@ -12,7 +12,7 @@ import { ICONES, IconeProjeto } from '../icones';
 import { ler, useCentral } from '../central';
 import { useApp } from '../contexto';
 import { AO_TROCAR, FRASES, reagir, sortear, useHumor, useReacoesDosProjetos, type Modo } from '../mascote';
-import { Mascote } from './Mascote';
+import { Mascote, QuadroMascote } from './Mascote';
 import { telas } from '../terminais';
 import type { Repo, Rota } from '../tipos';
 
@@ -81,7 +81,14 @@ export function Lateral({ rota }: { rota: Rota }) {
   const esperando = sessoes.filter((s) => s.situacao === 'esperando').length;
   const modo: Modo = config?.mascote ?? 'animado';
   const trabalhando = sessoes.some((s) => s.viva && s.situacao === 'trabalhando');
-  const { humor, vez, virar, cutucar } = useHumor(esperando ? 'esperando' : trabalhando ? 'trabalhando' : 'deBoas', modo);
+  const { humor, vez, virar, cutucar, dancar } = useHumor(esperando ? 'esperando' : trabalhando ? 'trabalhando' : 'deBoas', modo);
+  const [quadroAberto, setQuadroAberto] = useState(() => ler('mascote-quadro', true));
+  const abrirQuadro = (aberto: boolean) => {
+    localStorage.setItem('mascote-quadro', JSON.stringify(aberto));
+    setQuadroAberto(aberto);
+  };
+  const [desde, setDesde] = useState<number | null>(null);
+  useEffect(() => setDesde(trabalhando ? Date.now() : null), [trabalhando]);
   useReacoesDosProjetos(panorama.repos);
 
   // Trocar de tela, aba ou projeto muda a cara. Favorito e recente têm a sua.
@@ -267,27 +274,44 @@ export function Lateral({ rota }: { rota: Rota }) {
     ),
   };
 
+  const noProjeto = repos.find((r) => r.id === sessoes.find((s) => s.viva && s.situacao === 'trabalhando')?.projeto)?.nome;
+  const fala = humor === 'trabalhando' && noProjeto ? `${FRASES[humor]} no ${noProjeto}` : FRASES[humor];
+  const butu = (rosto: boolean) => (
+    <button
+      className="butu" title={esperando ? 'Ir para a sessão que espera você' : 'Clique nele; botão direito para dançar'}
+      aria-label={`Mascote: ${FRASES[humor]}`}
+      onClick={() => {
+        const s = sessoes.find((x) => x.situacao === 'esperando');
+        if (!s) return cutucar();
+        void (s.conectavel || s.terminal !== null ? central.conectar(s) : ir({ tela: 'sessoes' }));
+      }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        dancar();
+      }}
+    >
+      <Mascote humor={humor} vez={vez} virar={virar} modo={modo} desde={desde} rosto={rosto} tamanho={rosto ? (recolhido ? 40 : 48) : 128} />
+    </button>
+  );
+
   return (
     <nav className={recolhido ? 'menu recolhido' : 'menu'} aria-label="Principal">
       <div className="cabeca" data-tauri-drag-region>
-        <button
-          className="butu" title={esperando ? 'Ir para a sessão que espera você' : 'Oi!'} aria-label={`Mascote: ${FRASES[humor]}`}
-          onClick={() => {
-            const s = sessoes.find((x) => x.situacao === 'esperando');
-            if (!s) return cutucar();
-            void (s.conectavel || s.terminal !== null ? central.conectar(s) : ir({ tela: 'sessoes' }));
-          }}
-        >
-          <Mascote humor={humor} vez={vez} virar={virar} modo={modo} tamanho={recolhido ? 36 : 64} />
-        </button>
+        {!quadroAberto && butu(true)}
         {!recolhido && (
           <div className="quem">
             <strong>ButureGit</strong>
-            <small>{FRASES[humor]}</small>
+            {!quadroAberto && <small>{fala}</small>}
           </div>
+        )}
+        {!recolhido && !quadroAberto && (
+          <button className="sanduiche" aria-label="Abrir o quadro do mascote" title="Abrir o quadro do mascote" onClick={() => abrirQuadro(true)}>
+            <PersonSquare20Regular />
+          </button>
         )}
         <button className="sanduiche" aria-label="Recolher ou expandir o menu" onClick={() => setRecolhido(!recolhido)}><Navigation20Regular /></button>
       </div>
+      {quadroAberto && <QuadroMascote solto={recolhido} fala={fala} onFechar={() => abrirQuadro(false)}>{butu(false)}</QuadroMascote>}
       {ordemMenu.map((m) => telasDoMenu[m])}
       {!recolhido && (
         <Input

@@ -4,20 +4,19 @@ import type { Repo } from './tipos';
 
 export type Humor =
   | 'deBoas' | 'trabalhando' | 'esperando' | 'dormindo' | 'novaTarefa' | 'feita' | 'favorito' | 'recente' | 'push' | 'erro'
-  | 'commit' | 'anotou' | 'baixou' | 'piscadela' | 'surpreso' | 'feliz' | 'bocejo' | 'assobio' | 'tonto';
+  | 'commit' | 'anotou' | 'baixou' | 'piscadela' | 'surpreso' | 'feliz' | 'bocejo' | 'assobio' | 'tonto' | 'apanhou' | 'dancando';
 
 export type Modo = 'animado' | 'calmo' | 'desligado';
 
 export const FRASES: Record<Humor, string> = {
-  deBoas: 'de boas', trabalhando: 'focado', esperando: 'te esperando', dormindo: 'zzz…', novaTarefa: 'bora!', feita: 'mandou bem!',
+  deBoas: 'de boas', trabalhando: 'codando', esperando: 'te esperando', dormindo: 'zzz…', novaTarefa: 'bora!', feita: 'mandou bem!',
   favorito: 'esse é dos bons', recente: 'lembro desse', push: 'decolou!', erro: 'ih, deu ruim', piscadela: 'tamo junto', surpreso: 'opa!',
   feliz: 'boa!', bocejo: 'que sono', assobio: 'fiu fiu', tonto: 'para, fiquei tonto', commit: 'commitou!', anotou: 'anotado',
-  baixou: 'chegou coisa nova',
+  baixou: 'chegou coisa nova', apanhou: 'ai!', dancando: 'solta o som',
 };
 
 const SONO_MS = 5 * 60_000;
 const GRACINHAS: Humor[] = ['piscadela', 'feliz', 'bocejo', 'assobio', 'surpreso'];
-const AO_CLICAR: Humor[] = ['feliz', 'piscadela', 'surpreso', 'assobio'];
 /** Ao trocar de tela ou de aba. */
 export const AO_TROCAR: Humor[] = ['piscadela', 'surpreso', 'feliz', 'assobio'];
 export const sortear = <T,>(lista: T[]) => lista[Math.floor(Math.random() * lista.length)];
@@ -36,6 +35,7 @@ export const reagir = (h: Humor, virar = false) => ouvintes.forEach((o) => o(h, 
 export function useHumor(base: 'deBoas' | 'trabalhando' | 'esperando', modo: Modo) {
   const [reacao, setReacao] = useState<{ humor: Humor; vez: number; virar: boolean } | null>(null);
   const [dormindo, setDormindo] = useState(false);
+  const [dancando, setDancando] = useState(false);
   const atual = useRef<{ humor: Humor; ate: number } | null>(null);
   const relogio = useRef(0);
   const vez = useRef(0);
@@ -110,11 +110,20 @@ export function useHumor(base: 'deBoas' | 'trabalhando' | 'esperando', modo: Mod
   const cutucar = useCallback(() => {
     const agora = Date.now();
     cliques.current = [...cliques.current.filter((c) => agora - c < 2500), agora];
-    mostrar(cliques.current.length >= 5 ? 'tonto' : sortear(AO_CLICAR));
+    const demais = cliques.current.length >= 5;
+    mostrar(demais ? 'tonto' : 'apanhou', false, demais ? 3500 : 650);
   }, [mostrar]);
 
-  const humor: Humor = modo === 'desligado' ? 'deBoas' : reacao?.humor ?? (base !== 'deBoas' ? base : dormindo ? 'dormindo' : 'deBoas');
-  return { humor, vez: reacao?.vez ?? 0, virar: reacao?.virar ?? false, cutucar };
+  const dancar = useCallback(() => {
+    atual.current = null;
+    setReacao(null);
+    setDancando((d) => !d);
+  }, []);
+
+  // Dançando ele não dorme nem foca, mas ainda avisa quando uma IA espera a pessoa.
+  const fundo: Humor = base === 'esperando' ? base : dancando ? 'dancando' : base !== 'deBoas' ? base : dormindo ? 'dormindo' : 'deBoas';
+  const humor: Humor = modo === 'desligado' ? 'deBoas' : reacao?.humor ?? fundo;
+  return { humor, vez: reacao?.vez ?? 0, virar: reacao?.virar ?? false, cutucar, dancar };
 }
 
 type Contagem = Pick<Repo, 'id' | 'commits' | 'semPush' | 'tarefasAbertas' | 'tarefasTotal' | 'notas' | 'favorito'>;

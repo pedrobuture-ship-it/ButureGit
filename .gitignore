@@ -11,3 +11,4 @@ node_modules/
 /empacotamento/src/
 *.pkg.tar.zst
 .claude/worktrees/
+__pycache__/

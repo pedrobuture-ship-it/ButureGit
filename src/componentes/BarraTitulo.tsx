@@ -16,7 +16,7 @@ export function BarraTitulo() {
   return (
     <header className="titulo">
       <div className="marca" data-tauri-drag-region>
-        <Mascote humor="deBoas" modo="desligado" tamanho={18} />
+        <Mascote humor="deBoas" modo="desligado" rosto tamanho={18} />
         <span>ButureGit</span>
       </div>
       <button aria-label="Minimizar" onClick={() => void janela().minimize()}><Subtract16Regular /></button>
