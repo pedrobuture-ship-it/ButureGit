@@ -107,7 +107,7 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
         <Button appearance="subtle" icon={<ArrowLeft20Regular />} aria-label="Voltar para a Visão geral" onClick={() => ir({ tela: 'geral' })} />
         <h1>{repo.nome}</h1>
         <Button icon={<Code20Regular />} onClick={() => abrir('editor')}>Editor</Button>
-        <Button icon={<WindowConsole20Regular />} onClick={() => abrir('terminal')}>Terminal</Button>
+        <Button icon={<WindowConsole20Regular />} onClick={() => void central.abrirShell(repo.id, repo.nome)}>Terminal</Button>
         <Button icon={<Folder20Regular />} onClick={() => abrir('arquivos')}>Pasta</Button>
         <Button icon={<BranchFork20Regular />} onClick={() => abrir('lazygit')}>lazygit</Button>
         {repo.pagina && <Button icon={<Globe20Regular />} onClick={() => abrir('remoto')}>Remoto</Button>}
@@ -115,6 +115,7 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
           <MenuTrigger disableButtonEnhancement><Button appearance="subtle" icon={<MoreHorizontal20Regular />} aria-label="Mais ações" /></MenuTrigger>
           <MenuPopover>
             <MenuList>
+              <MenuItem onClick={() => abrir('terminal')}>Abrir no terminal do sistema</MenuItem>
               <MenuItem onClick={() => void tentar(async () => { await api.marcar(repo.id, 'favorito', !repo.favorito); await atualizar(); })}>
                 {repo.favorito ? 'Tirar dos favoritos' : 'Favoritar'}
               </MenuItem>
@@ -144,7 +145,6 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
           </>
         )}
         <Button size="small" icon={<Bot20Regular />} onClick={() => void tentar(() => api.copiarParaIa(repo.id), 'Pedido copiado')}>Copiar para IA</Button>
-        <Button size="small" icon={<WindowConsole20Regular />} onClick={() => void central.abrirShell(repo.id, repo.nome)}>Terminal no app</Button>
         <Button size="small" appearance="primary" onClick={() => central.setNova({ projeto: repo.id })}>Nova sessão</Button>
       </div>
 

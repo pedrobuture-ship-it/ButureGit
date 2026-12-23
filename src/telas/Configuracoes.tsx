@@ -80,7 +80,7 @@ export function Configuracoes() {
         <h2>Programas</h2>
         <span className="fraco">{'{caminho}'} é trocado pela pasta ou arquivo.</span>
         {programa('editor', 'Editor')}
-        {programa('terminal', 'Terminal')}
+        {programa('terminal', 'Terminal do sistema')}
         {programa('arquivos', 'Gerenciador de arquivos')}
         {programa('lazygit', 'lazygit')}
       </section>

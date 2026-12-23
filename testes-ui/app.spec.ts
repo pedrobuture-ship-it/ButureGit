@@ -603,7 +603,9 @@ test('nova sessão: avisa de sessão já aberta e só encerra depois de pergunta
 test('terminal no app: abre o shell, só recebe tarefa com uma IA rodando e fecha sem perguntar', async ({ page }) => {
   const erros = await abrir(page);
   await page.getByRole('cell', { name: /repos\/alfa/ }).click();
-  await page.getByRole('button', { name: 'Terminal no app' }).click();
+  await page.getByRole('button', { name: 'Terminal', exact: true }).click();
+  await expect.poll(async () => (await chamadas(page, 'abrir_shell')).length).toBe(1);
+  expect(await chamadas(page, 'abrir'), 'o terminal do sistema não abre').toHaveLength(0);
   const painel = page.getByRole('region', { name: 'Sessões abertas' });
   await expect(painel).toContainText('sessao falsa pronta');
 

@@ -67,7 +67,7 @@ A tela **Sessões** mostra o que está aberto em cada projeto e quem está esper
 | Antigravity CLI, Codex, Gemini CLI, OpenCode | "aberta" | só as abertas no app |
 | Claude Desktop, Zed, Antigravity (apps) | o nome do app aberto, sem o projeto | não |
 
-- **Terminal no app** abre o seu shell na pasta do projeto, como o terminal do sistema. Digite `claude` (ou outra
+- **Terminal** abre, dentro do app, o seu shell na pasta do projeto (o do sistema fica em **⋯ > Abrir no terminal do sistema**). Digite `claude` (ou outra
   ferramenta) e o app reconhece a conversa. Custa o mesmo que fora do app: é o mesmo programa.
 - Uma sessão aberta em outro terminal não pode ser puxada para dentro do app. Saia dela com `/exit` e use
   **Nova sessão > Retomar a última**. No Claude também dá para digitar `/bg` nela, que gasta um pouco mais.
