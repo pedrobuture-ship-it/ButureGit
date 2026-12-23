@@ -1,0 +1,106 @@
+import { useState } from 'react';
+import { Button, Field, Input, Radio, RadioGroup, SpinButton, Switch, Textarea } from '@fluentui/react-components';
+import { api } from '../api';
+import { useApp } from '../contexto';
+import type { Config } from '../tipos';
+
+export function Configuracoes() {
+  const { config, tentar, recarregarConfig, atualizar, marcarSujo } = useApp();
+  const [rascunho, setRascunho] = useState<Config>(config);
+  const [pastas, setPastas] = useState(config.pastas.join('\n'));
+  const [backup, setBackup] = useState('');
+
+  const mudar = (parte: Partial<Config>) => { setRascunho((r) => ({ ...r, ...parte })); marcarSujo(true); };
+
+  async function salvar(nova: Config) {
+    const ok = await tentar(async () => {
+      await api.salvarConfig(nova);
+      await recarregarConfig();
+      await atualizar();
+    }, 'Configurações salvas');
+    if (ok) marcarSujo(false);
+  }
+
+  const programa = (chave: keyof Config['programas'], nome: string) => (
+    <Field label={nome}>
+      <Input value={rascunho.programas[chave]} onChange={(_, d) => mudar({ programas: { ...rascunho.programas, [chave]: d.value } })} />
+    </Field>
+  );
+
+  return (
+    <div className="pagina">
+      <div className="cabecalho">
+        <h1>Configurações</h1>
+        <Button appearance="primary" onClick={() => void salvar({
+          ...rascunho,
+          favoritos: config.favoritos,
+          ocultos: config.ocultos,
+          pastas: pastas.split('\n').map((p) => p.trim()).filter(Boolean),
+        })}>Salvar</Button>
+      </div>
+
+      <section className="painel formulario">
+        <h2>Aparência</h2>
+        <RadioGroup layout="horizontal" value={rascunho.tema} onChange={(_, d) => mudar({ tema: d.value as Config['tema'] })}>
+          <Radio value="sistema" label="Do sistema" />
+          <Radio value="claro" label="Claro" />
+          <Radio value="escuro" label="Escuro" />
+        </RadioGroup>
+      </section>
+
+      <section className="painel formulario">
+        <h2>Repositórios</h2>
+        <Field label="Pastas pesquisadas" hint="Um caminho completo por linha.">
+          <Textarea rows={3} value={pastas} onChange={(_, d) => { setPastas(d.value); marcarSujo(true); }} />
+        </Field>
+        <Switch label="Procurar também em pastas ocultas" checked={rascunho.incluirOcultas} onChange={(_, d) => mudar({ incluirOcultas: d.checked })} />
+        <div className="campos">
+          <Field label="Níveis de subpastas">
+            <SpinButton min={1} max={12} value={rascunho.profundidade} onChange={(_, d) => d.value && mudar({ profundidade: d.value })} />
+          </Field>
+          <Field label="Parado depois de (dias)">
+            <SpinButton min={1} max={3650} value={rascunho.diasParado} onChange={(_, d) => d.value && mudar({ diasParado: d.value })} />
+          </Field>
+        </div>
+        {config.ocultos.length > 0 && (
+          <Field label="Repositórios ocultos">
+            <div>
+              {config.ocultos.map((c) => (
+                <div key={c} className="linha-flex">
+                  <span className="corta">{c}</span>
+                  <Button size="small" appearance="subtle" onClick={() => void salvar({ ...config, ocultos: config.ocultos.filter((o) => o !== c) })}>Mostrar</Button>
+                </div>
+              ))}
+            </div>
+          </Field>
+        )}
+      </section>
+
+      <section className="painel formulario">
+        <h2>Programas</h2>
+        <span className="fraco">{'{caminho}'} é trocado pela pasta ou arquivo.</span>
+        {programa('editor', 'Editor')}
+        {programa('terminal', 'Terminal')}
+        {programa('arquivos', 'Gerenciador de arquivos')}
+        {programa('lazygit', 'lazygit')}
+      </section>
+
+      <section className="painel formulario">
+        <h2>Seus dados</h2>
+        <Field label="Pasta de dados" hint="Mudar a pasta não move o que já existe.">
+          <Input value={rascunho.pastaDados} onChange={(_, d) => mudar({ pastaDados: d.value })} />
+        </Field>
+        <span className="fraco">Tarefas e notas existem só neste computador. Faça um backup de vez em quando.</span>
+        <div className="linha-flex">
+          <Button onClick={() => void tentar(() => api.abrirPastaDados())}>Abrir pasta</Button>
+          <Button onClick={() => void tentar(async () => {
+            const onde = await api.exportar();
+            // Mostrado na própria tela, para dar tempo de ler o caminho.
+            setBackup(onde);
+          })}>Exportar .zip</Button>
+        </div>
+        {backup && <span style={{ userSelect: 'text' }}>Backup salvo em {backup}</span>}
+      </section>
+    </div>
+  );
+}

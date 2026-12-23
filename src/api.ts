@@ -1,0 +1,45 @@
+import { invoke } from '@tauri-apps/api/core';
+import type { Config, Edicao, EntradaGitHub, Item, Panorama, PlanoPush, Tipo, Tudo } from './tipos';
+
+export interface Falha {
+  mensagem: string;
+  atual: Item | null;
+}
+
+export function mensagemDe(e: unknown): string {
+  if (typeof e === 'string') return e;
+  if (e && typeof e === 'object' && 'mensagem' in e) return String((e as Falha).mensagem);
+  return e instanceof Error ? e.message : String(e);
+}
+
+export const api = {
+  panorama: () => invoke<Panorama>('panorama'),
+  config: () => invoke<Config>('config_ler'),
+  salvarConfig: (config: Config) => invoke<void>('config_salvar', { config }),
+  itens: (projeto: string, tipo: Tipo) => invoke<Item[]>('itens', { projeto, tipo }),
+  todasTarefas: () => invoke<Tudo>('todas_tarefas'),
+  criar: (projeto: string, tipo: Tipo, edicao: Edicao) => invoke<Item>('criar_item', { projeto, tipo, edicao }),
+  salvar: (projeto: string, tipo: Tipo, arquivo: string, edicao: Edicao, versao: string) =>
+    invoke<Item>('salvar_item', { projeto, tipo, arquivo, edicao, versao }),
+  excluir: (projeto: string, tipo: Tipo, arquivo: string) => invoke<void>('excluir_item', { projeto, tipo, arquivo }),
+  anexar: (projeto: string, nome: string, base64: string) => invoke<string>('anexar', { projeto, nome, base64 }),
+  colarImagem: (projeto: string) => invoke<string>('colar_imagem', { projeto }),
+  lerAnexo: (projeto: string, link: string) => invoke<string>('ler_anexo', { projeto, link }),
+  copiarParaIa: (projeto: string, tipo?: Tipo, arquivo?: string) =>
+    invoke<void>('copiar_para_ia', { projeto, tipo: tipo ?? null, arquivo: arquivo ?? null }),
+  abrir: (projeto: string, destino: string) => invoke<void>('abrir', { projeto, destino }),
+  abrirItem: (projeto: string, tipo: Tipo, arquivo: string) => invoke<void>('abrir_item', { projeto, tipo, arquivo }),
+  abrirUrl: (url: string) => invoke<void>('abrir_url', { url }),
+  abrirPastaDados: () => invoke<void>('abrir_pasta_dados'),
+  marcar: (projeto: string, marca: 'favorito' | 'oculto', valor: boolean) =>
+    invoke<void>('marcar', { projeto, marca, valor }),
+  religar: (orfao: string, projeto: string) => invoke<void>('religar', { orfao, projeto }),
+  buscar: (consulta: string) => invoke<Item[]>('buscar', { consulta }),
+  exportar: () => invoke<string>('exportar'),
+  fetch: (projeto: string) => invoke<string>('fetch', { projeto }),
+  fetchTodos: () => invoke<string[]>('fetch_todos'),
+  pull: (projeto: string) => invoke<string>('pull', { projeto }),
+  planejarPush: (projeto: string) => invoke<PlanoPush>('planejar_push', { projeto }),
+  push: (projeto: string, plano: PlanoPush) => invoke<string>('push', { projeto, plano }),
+  github: (projeto: string) => invoke<{ issues: EntradaGitHub[]; prs: EntradaGitHub[] }>('github', { projeto }),
+};

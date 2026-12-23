@@ -1,0 +1,28 @@
+import { useEffect, useState } from 'react';
+import { BranchFork16Filled, Dismiss16Regular, Maximize16Regular, SquareMultiple16Regular, Subtract16Regular } from '@fluentui/react-icons';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+
+export function BarraTitulo() {
+  const [maximizada, setMaximizada] = useState(false);
+  useEffect(() => {
+    const janela = getCurrentWindow();
+    const conferir = () => void janela.isMaximized().then(setMaximizada);
+    conferir();
+    window.addEventListener('resize', conferir);
+    return () => window.removeEventListener('resize', conferir);
+  }, []);
+  const janela = () => getCurrentWindow();
+  return (
+    <header className="titulo">
+      <div className="marca" data-tauri-drag-region>
+        <BranchFork16Filled />
+        <span>ButureGit</span>
+      </div>
+      <button aria-label="Minimizar" onClick={() => void janela().minimize()}><Subtract16Regular /></button>
+      <button aria-label={maximizada ? 'Restaurar' : 'Maximizar'} onClick={() => void janela().toggleMaximize()}>
+        {maximizada ? <SquareMultiple16Regular /> : <Maximize16Regular />}
+      </button>
+      <button className="fechar" aria-label="Fechar" onClick={() => void janela().close()}><Dismiss16Regular /></button>
+    </header>
+  );
+}

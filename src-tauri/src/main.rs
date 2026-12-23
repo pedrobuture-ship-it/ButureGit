@@ -1,0 +1,79 @@
+// Sem janela de console extra no Windows.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+#[cfg(feature = "captura")]
+mod captura;
+mod comandos;
+
+use std::sync::{Arc, Mutex};
+
+use buturegit_nucleo::area::Area;
+use buturegit_nucleo::servico::Servico;
+use buturegit_nucleo::vigia::{self, Vigia};
+use tauri::{AppHandle, Emitter, Manager};
+
+pub struct Estado {
+    pub servico: Arc<Servico>,
+    pub area: Area,
+    pub vigia: Mutex<Option<Vigia>>,
+}
+
+/// (Re)cria o vigia da pasta de dados, por exemplo quando ela muda nas configurações.
+pub fn ligar_vigia(app: &AppHandle) {
+    let estado = app.state::<Estado>();
+    let destino = app.clone();
+    let novo = vigia::vigiar(&estado.servico.dados(), move || {
+        let _ = destino.emit("dados-mudaram", ());
+    });
+    match novo {
+        Ok(v) => *estado.vigia.lock().unwrap_or_else(|e| e.into_inner()) = Some(v),
+        Err(e) => eprintln!("{e}"),
+    }
+}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _dir| {
+            if let Some(janela) = app.get_webview_window("main") {
+                let _ = janela.unminimize();
+                let _ = janela.set_focus();
+            }
+        }))
+        .manage(Estado { servico: Arc::new(Servico::default()), area: Area::default(), vigia: Mutex::new(None) })
+        .setup(|app| {
+            ligar_vigia(app.handle());
+            #[cfg(feature = "captura")]
+            captura::iniciar(app.handle().clone());
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            comandos::panorama,
+            comandos::config_ler,
+            comandos::config_salvar,
+            comandos::itens,
+            comandos::todas_tarefas,
+            comandos::criar_item,
+            comandos::salvar_item,
+            comandos::excluir_item,
+            comandos::anexar,
+            comandos::colar_imagem,
+            comandos::ler_anexo,
+            comandos::copiar_para_ia,
+            comandos::abrir,
+            comandos::abrir_item,
+            comandos::abrir_url,
+            comandos::abrir_pasta_dados,
+            comandos::marcar,
+            comandos::religar,
+            comandos::buscar,
+            comandos::exportar,
+            comandos::fetch,
+            comandos::fetch_todos,
+            comandos::pull,
+            comandos::planejar_push,
+            comandos::push,
+            comandos::github,
+        ])
+        .run(tauri::generate_context!())
+        .expect("não foi possível abrir o ButureGit");
+}

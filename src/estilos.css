@@ -1,0 +1,90 @@
+@font-face { font-family: Selawik; src: url('./fontes/selawk.ttf'); font-weight: 400; }
+@font-face { font-family: Selawik; src: url('./fontes/selawksb.ttf'); font-weight: 600; }
+@font-face { font-family: Selawik; src: url('./fontes/selawkb.ttf'); font-weight: 700; }
+
+* { box-sizing: border-box; }
+html, body, #raiz { height: 100%; margin: 0; overflow: hidden; }
+#raiz > .fui-FluentProvider { height: 100%; }
+
+.app { height: 100%; display: flex; flex-direction: column; background: var(--colorNeutralBackground3); }
+
+/* Barra de título no padrão do Windows 11 */
+.titulo { height: 32px; flex: none; display: flex; align-items: center; user-select: none; -webkit-user-select: none; }
+.titulo .marca { flex: 1; height: 100%; display: flex; align-items: center; gap: 8px; padding-left: 14px; font-size: 12px; }
+.titulo .marca > * { pointer-events: none; }
+.titulo button { width: 46px; height: 32px; border: 0; background: transparent; color: var(--colorNeutralForeground1); display: grid; place-items: center; }
+.titulo button:hover { background: var(--colorSubtleBackgroundHover); }
+.titulo button.fechar:hover { background: #c42b1c; color: #fff; }
+.titulo button:focus-visible, .menu button:focus-visible, .cartao:focus-visible, .linha:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -2px; }
+
+.corpo { flex: 1; display: flex; min-height: 0; }
+
+/* Menu lateral */
+.menu { width: 240px; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 4px; overflow-y: auto; }
+.menu.recolhido { width: 48px; }
+.menu button { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 36px; padding: 0 10px; border: 0; border-radius: 4px; background: transparent; color: var(--colorNeutralForeground1); font: inherit; font-size: 14px; text-align: left; white-space: nowrap; }
+.menu button svg { flex: none; }
+.menu button span { overflow: hidden; text-overflow: ellipsis; }
+.menu button:hover { background: var(--colorSubtleBackgroundHover); }
+.menu button[aria-current='page'] { background: var(--colorSubtleBackgroundSelected); }
+.menu button[aria-current='page']::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--colorCompoundBrandStroke); }
+.menu .rotulo { padding: 14px 10px 4px; font-size: 12px; color: var(--colorNeutralForeground3); }
+.menu .espaco { flex: 1; }
+
+.conteudo { flex: 1; min-width: 0; overflow: auto; background: var(--colorNeutralBackground2); border-top-left-radius: 8px; border: 1px solid var(--colorNeutralStroke2); border-width: 1px 0 0 1px; }
+.pagina { padding: 24px 28px; display: flex; flex-direction: column; gap: 16px; min-height: 100%; }
+.cabecalho { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cabecalho h1 { margin: 0; flex: 1; min-width: 200px; font-size: 28px; line-height: 36px; font-weight: 600; }
+.fraco { color: var(--colorNeutralForeground3); font-size: 12px; }
+.linha-flex { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.cartao { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; text-align: left; font: inherit; color: inherit; background: var(--colorNeutralBackground1); border: 1px solid var(--colorNeutralStroke2); border-radius: 8px; }
+.cartao .valor { font-size: 28px; line-height: 36px; font-weight: 600; }
+.cartao .nome { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--colorNeutralForeground2); }
+button.cartao:hover { background: var(--colorNeutralBackground1Hover); }
+button.cartao[aria-pressed='true'] { border-color: var(--colorCompoundBrandStroke); box-shadow: inset 0 0 0 1px var(--colorCompoundBrandStroke); }
+.icone-alerta { color: var(--colorPaletteDarkOrangeForeground1); }
+
+.painel { background: var(--colorNeutralBackground1); border: 1px solid var(--colorNeutralStroke2); border-radius: 8px; }
+.tabela { overflow-x: auto; }
+.tabela table { min-width: 900px; }
+.tabela .num { text-align: right; justify-content: flex-end; font-variant-numeric: tabular-nums; }
+.linha { cursor: pointer; }
+.nome-repo { display: flex; flex-direction: column; min-width: 0; padding: 4px 0; }
+.corta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.vazio { padding: 40px; text-align: center; color: var(--colorNeutralForeground3); }
+
+/* Lista + editor */
+.dividido { display: grid; grid-template-columns: minmax(240px, 340px) 1fr; gap: 12px; align-items: start; }
+.lista { display: flex; flex-direction: column; overflow: hidden; }
+.lista .item { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border: 0; border-bottom: 1px solid var(--colorNeutralStroke2); background: transparent; color: inherit; font: inherit; text-align: left; }
+.lista .item:last-child { border-bottom: 0; }
+.lista .item:hover { background: var(--colorSubtleBackgroundHover); }
+.lista .item[aria-current='true'] { background: var(--colorSubtleBackgroundSelected); box-shadow: inset 3px 0 0 var(--colorCompoundBrandStroke); }
+.lista .feita .nome-item { text-decoration: line-through; color: var(--colorNeutralForeground3); }
+.editor { padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.campos .fui-Dropdown, .campos .fui-Input { min-width: 0; }
+.editor textarea { min-height: 260px; font-family: ui-monospace, 'Cascadia Code', monospace; }
+.soltando { outline: 2px dashed var(--colorCompoundBrandStroke); outline-offset: 2px; }
+
+.markdown { min-height: 260px; overflow-wrap: anywhere; user-select: text; line-height: 1.5; }
+.markdown img { max-width: 100%; border-radius: 4px; }
+.markdown pre { background: var(--colorNeutralBackground3); padding: 12px; border-radius: 4px; overflow-x: auto; }
+.markdown code { font-family: ui-monospace, 'Cascadia Code', monospace; font-size: 0.92em; }
+.markdown a { color: var(--colorBrandForegroundLink); }
+.markdown table { border-collapse: collapse; }
+.markdown td, .markdown th { border: 1px solid var(--colorNeutralStroke2); padding: 4px 8px; }
+
+pre.saida { white-space: pre-wrap; max-height: 300px; overflow: auto; font-size: 12px; user-select: text; }
+.formulario { display: flex; flex-direction: column; gap: 14px; padding: 20px; max-width: 760px; }
+.formulario h2, .painel h2 { margin: 0; font-size: 16px; }
+.resumo { display: grid; grid-template-columns: max-content 1fr; gap: 8px 20px; padding: 20px; margin: 0; user-select: text; }
+.resumo dt { color: var(--colorNeutralForeground3); }
+.resumo dd { margin: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 1100px) {
+  .dividido { grid-template-columns: 1fr; }
+}

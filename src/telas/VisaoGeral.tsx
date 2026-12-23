@@ -1,0 +1,198 @@
+import { useMemo, useState } from 'react';
+import {
+  Badge, Button, Dropdown, MessageBar, MessageBarActions, MessageBarBody, Option, SearchBox, Spinner, Table, TableBody,
+  TableCell, TableHeader, TableHeaderCell, TableRow,
+} from '@fluentui/react-components';
+import {
+  ArrowSync20Regular, CloudDismiss16Regular, CloudArrowUp16Regular, Clock16Regular, Edit16Regular, ArrowDownload20Regular,
+  Star16Filled, Star16Regular,
+} from '@fluentui/react-icons';
+import { api } from '../api';
+import { useApp } from '../contexto';
+import type { Orfao, Repo } from '../tipos';
+import { estaParado, haQuanto, semCommit } from '../util';
+
+type Alerta = 'commit' | 'push' | 'remoto' | 'parado';
+type Coluna = 'nome' | 'commits' | 'ultimoCommit' | 'alteracoes' | 'semPush' | 'tarefasAbertas' | 'notas';
+
+const numero = (n: number) => n.toLocaleString('pt-BR');
+
+function ProjetoOrfao({ orfao }: { orfao: Orfao }) {
+  const { panorama, tentar, atualizar } = useApp();
+  const livres = panorama.repos.filter((r) => r.tarefasTotal === 0 && r.notas === 0);
+  return (
+    <MessageBar intent="warning" layout="multiline">
+      <MessageBarBody>
+        A pasta de <b>{orfao.nome}</b> ({orfao.caminho}) sumiu, mas as tarefas e notas continuam salvas. Se o repositório mudou de lugar, religue:
+      </MessageBarBody>
+      <MessageBarActions>
+        <Dropdown
+          aria-label={`Religar ${orfao.nome}`} placeholder="Escolher repositório"
+          onOptionSelect={(_, d) => void tentar(async () => { await api.religar(orfao.id, d.optionValue!); await atualizar(); }, 'Religado')}
+        >
+          {livres.map((r) => <Option key={r.id} value={r.id} text={r.nome}>{`${r.nome} — ${r.caminho}`}</Option>)}
+        </Dropdown>
+      </MessageBarActions>
+    </MessageBar>
+  );
+}
+
+export function VisaoGeral() {
+  const { panorama, config, carregando, atualizar, ir, tentar, avisar } = useApp();
+  const [filtro, setFiltro] = useState<Alerta | null>(null);
+  const [texto, setTexto] = useState('');
+  const [ordem, setOrdem] = useState<{ coluna: Coluna; crescente: boolean }>({ coluna: 'ultimoCommit', crescente: false });
+  const [buscando, setBuscando] = useState(false);
+  const { repos } = panorama;
+
+  const testes: Record<Alerta, (r: Repo) => boolean> = {
+    commit: semCommit,
+    push: (r) => r.semPush > 0,
+    remoto: (r) => !r.remoto && !r.erro,
+    parado: (r) => estaParado(r, config.diasParado),
+  };
+
+  const lista = useMemo(() => {
+    const t = texto.trim().toLowerCase();
+    const fator = ordem.crescente ? 1 : -1;
+    return repos
+      .filter((r) => !filtro || testes[filtro](r))
+      .filter((r) => !t || r.nome.toLowerCase().includes(t) || r.caminho.toLowerCase().includes(t))
+      .sort((a, b) => {
+        const x = a[ordem.coluna] ?? 0;
+        const y = b[ordem.coluna] ?? 0;
+        const c = typeof x === 'string' ? x.localeCompare(y as string, 'pt-BR') : x - (y as number);
+        return c * fator || a.nome.localeCompare(b.nome, 'pt-BR');
+      });
+  }, [repos, filtro, texto, ordem, config.diasParado]);
+
+  async function fetchTodos() {
+    setBuscando(true);
+    await tentar(async () => {
+      const falhas = await api.fetchTodos();
+      await atualizar();
+      if (falhas.length) avisar(`Fetch falhou em ${falhas.length}: ${falhas.join(' | ').slice(0, 300)}`, 'error');
+      else avisar('Fetch concluído', 'success');
+    });
+    setBuscando(false);
+  }
+
+  const soma = (f: (r: Repo) => number) => repos.reduce((s, r) => s + f(r), 0);
+  const totais = [
+    ['Repositórios', repos.length],
+    ['Commits', soma((r) => r.commits)],
+    ['Tarefas abertas', soma((r) => r.tarefasAbertas)],
+    ['Anotações', soma((r) => r.notas)],
+  ] as const;
+
+  const alertas: [Alerta, string, typeof Edit16Regular][] = [
+    ['commit', 'Sem commit', Edit16Regular],
+    ['push', 'Sem push', CloudArrowUp16Regular],
+    ['remoto', 'Sem remoto', CloudDismiss16Regular],
+    ['parado', `Parados há ${config.diasParado}+ dias`, Clock16Regular],
+  ];
+
+  const cabecalho = (coluna: Coluna, nome: string, largura?: number) => (
+    <TableHeaderCell
+      style={largura ? { width: largura } : undefined}
+      sortDirection={ordem.coluna === coluna ? (ordem.crescente ? 'ascending' : 'descending') : undefined}
+      onClick={() => setOrdem({ coluna, crescente: ordem.coluna === coluna ? !ordem.crescente : coluna === 'nome' })}
+    >
+      {nome}
+    </TableHeaderCell>
+  );
+
+  return (
+    <div className="pagina">
+      <div className="cabecalho">
+        <h1>Visão geral</h1>
+        {(carregando || buscando) && <Spinner size="tiny" aria-label="Atualizando" />}
+        <Button icon={<ArrowDownload20Regular />} disabled={buscando} title="Baixa as novidades dos remotos, sem mexer nos seus arquivos" onClick={() => void fetchTodos()}>
+          Fetch em todos
+        </Button>
+        <Button icon={<ArrowSync20Regular />} disabled={carregando} onClick={() => void atualizar()}>Atualizar</Button>
+      </div>
+
+      <div className="cartoes">
+        {totais.map(([nome, valor]) => (
+          <div className="cartao" key={nome}>
+            <span className="nome">{nome}</span>
+            <span className="valor">{numero(valor)}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="cartoes" role="group" aria-label="Filtrar por alerta">
+        {alertas.map(([chave, nome, Icone]) => {
+          const n = repos.filter(testes[chave]).length;
+          return (
+            <button className="cartao" key={chave} aria-pressed={filtro === chave} onClick={() => setFiltro(filtro === chave ? null : chave)}>
+              <span className="nome"><Icone className={n ? 'icone-alerta' : undefined} />{nome}</span>
+              <span className="valor">{n}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {panorama.orfaos.map((o) => <ProjetoOrfao key={o.id} orfao={o} />)}
+
+      <div className="linha-flex">
+        <SearchBox placeholder="Filtrar repositórios" value={texto} onChange={(_, d) => setTexto(d.value)} />
+        <span className="fraco">{lista.length} de {repos.length}</span>
+      </div>
+
+      <div className="painel tabela">
+        <Table sortable aria-label="Repositórios" style={{ tableLayout: 'fixed' }}>
+          <TableHeader>
+            <TableRow>
+              {cabecalho('nome', 'Repositório')}
+              <TableHeaderCell style={{ width: 130 }}>Branch</TableHeaderCell>
+              {cabecalho('commits', 'Commits', 90)}
+              {cabecalho('ultimoCommit', 'Último commit', 130)}
+              {cabecalho('alteracoes', 'Alterações', 100)}
+              {cabecalho('semPush', 'Sem push', 100)}
+              {cabecalho('tarefasAbertas', 'Tarefas', 80)}
+              {cabecalho('notas', 'Notas', 70)}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {lista.map((r) => (
+              <TableRow
+                key={r.id} className="linha" tabIndex={0}
+                onClick={() => ir({ tela: 'projeto', id: r.id, aba: 'resumo' })}
+                onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && ir({ tela: 'projeto', id: r.id, aba: 'resumo' })}
+              >
+                <TableCell>
+                  <div className="linha-flex" style={{ flexWrap: 'nowrap' }}>
+                    <Button
+                      appearance="transparent" size="small"
+                      aria-label={r.favorito ? `Tirar ${r.nome} dos favoritos` : `Favoritar ${r.nome}`}
+                      icon={r.favorito ? <Star16Filled /> : <Star16Regular />}
+                      onClick={(e) => { e.stopPropagation(); void tentar(async () => { await api.marcar(r.id, 'favorito', !r.favorito); await atualizar(); }); }}
+                    />
+                    <span className="nome-repo">
+                      <span className="corta">{r.nome}</span>
+                      <span className="fraco corta" title={r.caminho}>{r.caminho}</span>
+                    </span>
+                  </div>
+                </TableCell>
+                <TableCell><span className="corta">{r.branch ?? 'HEAD solto'}</span></TableCell>
+                <TableCell>
+                  {r.erro ? <Badge color="danger" appearance="tint" title={r.erro}>Erro</Badge> : r.commits === 0 ? <Badge color="warning" appearance="tint">Nenhum</Badge> : numero(r.commits)}
+                </TableCell>
+                <TableCell>{haQuanto(r.ultimoCommit)}</TableCell>
+                <TableCell>{r.alteracoes ? <Badge color="warning" appearance="tint">{r.alteracoes}</Badge> : '0'}</TableCell>
+                <TableCell>
+                  {!r.remoto ? <Badge color="danger" appearance="tint">Sem remoto</Badge> : r.semPush ? <Badge color="warning" appearance="tint">{r.semPush}</Badge> : '0'}
+                </TableCell>
+                <TableCell>{r.tarefasAbertas}</TableCell>
+                <TableCell>{r.notas}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        {lista.length === 0 && <div className="vazio">{repos.length ? 'Nenhum repositório com esse filtro.' : 'Nenhum repositório encontrado. Confira as pastas em Configurações.'}</div>}
+      </div>
+    </div>
+  );
+}

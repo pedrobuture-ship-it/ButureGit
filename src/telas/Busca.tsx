@@ -1,0 +1,57 @@
+import { useEffect, useState } from 'react';
+import { SearchBox } from '@fluentui/react-components';
+import { api } from '../api';
+import { useApp } from '../contexto';
+import type { Item } from '../tipos';
+
+export function Busca() {
+  const { panorama, ir, tentar, revisao } = useApp();
+  const [consulta, setConsulta] = useState('');
+  const [itens, setItens] = useState<Item[]>([]);
+  const texto = consulta.trim().toLowerCase();
+
+  useEffect(() => {
+    let vivo = true;
+    const espera = window.setTimeout(() => {
+      void tentar(async () => {
+        const achados = texto ? await api.buscar(texto) : [];
+        if (vivo) setItens(achados);
+      });
+    }, 200);
+    return () => { vivo = false; window.clearTimeout(espera); };
+  }, [texto, revisao, tentar]);
+
+  const repos = texto ? panorama.repos.filter((r) => `${r.nome} ${r.caminho}`.toLowerCase().includes(texto)) : [];
+  const disponivel = (id: string) => panorama.repos.some((r) => r.id === id);
+
+  return (
+    <div className="pagina">
+      <div className="cabecalho"><h1>Busca</h1></div>
+      <SearchBox autoFocus size="large" placeholder="Repositórios, tarefas e notas" value={consulta} onChange={(_, d) => setConsulta(d.value)} style={{ maxWidth: 560 }} />
+      {texto && !repos.length && !itens.length && <div className="painel vazio">Nada encontrado.</div>}
+      {repos.length > 0 && (
+        <div className="painel lista">
+          {repos.map((r) => (
+            <button key={r.id} className="item" onClick={() => ir({ tela: 'projeto', id: r.id, aba: 'resumo' })}>
+              <span>{r.nome}</span>
+              <span className="fraco">Repositório · {r.caminho}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {itens.length > 0 && (
+        <div className="painel lista">
+          {itens.map((i) => (
+            <button
+              key={`${i.projeto}/${i.tipo}/${i.arquivo}`} className="item" disabled={!disponivel(i.projeto)}
+              onClick={() => ir({ tela: 'projeto', id: i.projeto, aba: i.tipo === 'tarefa' ? 'tarefas' : 'notas', arquivo: i.arquivo })}
+            >
+              <span>{i.titulo}</span>
+              <span className="fraco">{i.tipo === 'tarefa' ? 'Tarefa' : 'Nota'} · {i.projeto}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,104 @@
+export type Tipo = 'tarefa' | 'nota';
+export type Prioridade = 'urgente' | 'alta' | 'media' | 'baixa';
+export type Status = 'a-fazer' | 'fazendo' | 'feita';
+
+export interface Branch {
+  nome: string;
+  ultimoCommit: number;
+  upstream: string | null;
+  situacao: string;
+}
+
+export interface Repo {
+  id: string;
+  nome: string;
+  caminho: string;
+  branch: string | null;
+  commits: number;
+  ultimoCommit: number | null;
+  alteracoes: number;
+  semPush: number;
+  atras: number;
+  remoto: string | null;
+  pagina: string | null;
+  branches: Branch[];
+  worktrees: string[];
+  ultimoFetch: number | null;
+  primeiroCommit: string | null;
+  erro: string | null;
+  tarefasAbertas: number;
+  tarefasTotal: number;
+  notas: number;
+  favorito: boolean;
+}
+
+export interface Orfao {
+  id: string;
+  nome: string;
+  caminho: string;
+}
+
+export interface Panorama {
+  repos: Repo[];
+  orfaos: Orfao[];
+  varridoEm: number;
+}
+
+export interface Edicao {
+  titulo: string;
+  prioridade: Prioridade;
+  status: Status;
+  prazo: string | null;
+  branch: string | null;
+  corpo: string;
+}
+
+export interface Item extends Edicao {
+  projeto: string;
+  tipo: Tipo;
+  arquivo: string;
+  criada: string | null;
+  concluida: string | null;
+  versao: string;
+  aviso: string | null;
+}
+
+export interface Config {
+  pastas: string[];
+  incluirOcultas: boolean;
+  profundidade: number;
+  ocultos: string[];
+  favoritos: string[];
+  pastaDados: string;
+  tema: 'sistema' | 'claro' | 'escuro';
+  diasParado: number;
+  programas: { editor: string; terminal: string; arquivos: string; lazygit: string };
+}
+
+export interface Tudo {
+  projetos: { id: string; nome: string; caminho: string }[];
+  tarefas: Item[];
+}
+
+export interface PlanoPush {
+  branch: string;
+  remoto: string;
+  destino: string;
+  commits: number;
+  criaUpstream: boolean;
+}
+
+export interface EntradaGitHub {
+  number: number;
+  title: string;
+  url: string;
+}
+
+export type Aba = 'resumo' | 'tarefas' | 'notas' | 'branches' | 'github';
+
+export type Rota =
+  | { tela: 'geral' }
+  | { tela: 'tarefas' }
+  | { tela: 'busca' }
+  | { tela: 'config' }
+  | { tela: 'projeto'; id: string; aba: Aba; arquivo?: string };

@@ -1,0 +1,199 @@
+//! Cada comando só repassa para o núcleo. Rodam fora da thread da interface.
+use std::sync::Arc;
+
+use buturegit_nucleo::config::Config;
+use buturegit_nucleo::github::GitHub;
+use buturegit_nucleo::modelos::{Edicao, Item, Panorama, Tipo};
+use buturegit_nucleo::remoto::PlanoPush;
+use buturegit_nucleo::servico::{Servico, Tudo};
+use buturegit_nucleo::{Erro, Resultado};
+use serde::Serialize;
+use tauri::{AppHandle, State};
+
+use crate::Estado;
+
+#[derive(Serialize)]
+pub struct Falha {
+    mensagem: String,
+    /// Versão que está no disco, quando houve conflito.
+    atual: Option<Box<Item>>,
+}
+
+impl From<Erro> for Falha {
+    fn from(e: Erro) -> Self {
+        let mensagem = e.to_string();
+        let atual = match e {
+            Erro::Conflito(item) => Some(item),
+            _ => None,
+        };
+        Falha { mensagem, atual }
+    }
+}
+
+type Resposta<T> = Result<T, Falha>;
+
+async fn em_segundo_plano<T: Send + 'static>(
+    estado: State<'_, Estado>,
+    f: impl FnOnce(Arc<Servico>) -> Resultado<T> + Send + 'static,
+) -> Resposta<T> {
+    let servico = estado.servico.clone();
+    tauri::async_runtime::spawn_blocking(move || f(servico))
+        .await
+        .map_err(|e| Falha { mensagem: format!("Falha interna: {e}"), atual: None })?
+        .map_err(Falha::from)
+}
+
+#[tauri::command]
+pub async fn panorama(estado: State<'_, Estado>) -> Resposta<Panorama> {
+    em_segundo_plano(estado, |s| s.panorama()).await
+}
+
+#[tauri::command]
+pub async fn config_ler(estado: State<'_, Estado>) -> Resposta<Config> {
+    Ok(estado.servico.config())
+}
+
+#[tauri::command]
+pub async fn config_salvar(app: AppHandle, estado: State<'_, Estado>, config: Config) -> Resposta<()> {
+    let antes = estado.servico.dados();
+    em_segundo_plano(estado, move |s| s.salvar_config(config)).await?;
+    if tauri::Manager::state::<Estado>(&app).servico.dados() != antes {
+        crate::ligar_vigia(&app);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn itens(estado: State<'_, Estado>, projeto: String, tipo: Tipo) -> Resposta<Vec<Item>> {
+    em_segundo_plano(estado, move |s| s.itens(&projeto, tipo)).await
+}
+
+#[tauri::command]
+pub async fn todas_tarefas(estado: State<'_, Estado>) -> Resposta<Tudo> {
+    em_segundo_plano(estado, |s| Ok(s.todas_tarefas())).await
+}
+
+#[tauri::command]
+pub async fn criar_item(estado: State<'_, Estado>, projeto: String, tipo: Tipo, edicao: Edicao) -> Resposta<Item> {
+    em_segundo_plano(estado, move |s| s.criar(&projeto, tipo, &edicao)).await
+}
+
+#[tauri::command]
+pub async fn salvar_item(
+    estado: State<'_, Estado>,
+    projeto: String,
+    tipo: Tipo,
+    arquivo: String,
+    edicao: Edicao,
+    versao: String,
+) -> Resposta<Item> {
+    em_segundo_plano(estado, move |s| s.salvar(&projeto, tipo, &arquivo, &edicao, &versao)).await
+}
+
+#[tauri::command]
+pub async fn excluir_item(estado: State<'_, Estado>, projeto: String, tipo: Tipo, arquivo: String) -> Resposta<()> {
+    em_segundo_plano(estado, move |s| s.excluir(&projeto, tipo, &arquivo)).await
+}
+
+#[tauri::command]
+pub async fn anexar(estado: State<'_, Estado>, projeto: String, nome: String, base64: String) -> Resposta<String> {
+    em_segundo_plano(estado, move |s| {
+        let bytes = buturegit_nucleo::dados::anexos::decodificar(&base64)?;
+        s.anexar(&projeto, &nome, &bytes)
+    })
+    .await
+}
+
+/// Reserva para quando o evento de colar da webview não traz a imagem.
+#[tauri::command]
+pub async fn colar_imagem(estado: State<'_, Estado>, projeto: String) -> Resposta<String> {
+    let png = estado.area.imagem_png()?;
+    em_segundo_plano(estado, move |s| s.anexar(&projeto, "colada.png", &png)).await
+}
+
+#[tauri::command]
+pub async fn ler_anexo(estado: State<'_, Estado>, projeto: String, link: String) -> Resposta<String> {
+    em_segundo_plano(estado, move |s| s.ler_anexo(&projeto, &link)).await
+}
+
+#[tauri::command]
+pub async fn copiar_para_ia(
+    estado: State<'_, Estado>,
+    projeto: String,
+    tipo: Option<Tipo>,
+    arquivo: Option<String>,
+) -> Resposta<()> {
+    let item = tipo.zip(arquivo.as_deref());
+    let texto = estado.servico.pedido_para_ia(&projeto, item)?;
+    Ok(estado.area.copiar(texto)?)
+}
+
+#[tauri::command]
+pub async fn abrir(estado: State<'_, Estado>, projeto: String, destino: String) -> Resposta<()> {
+    em_segundo_plano(estado, move |s| s.abrir(&projeto, &destino)).await
+}
+
+#[tauri::command]
+pub async fn abrir_item(estado: State<'_, Estado>, projeto: String, tipo: Tipo, arquivo: String) -> Resposta<()> {
+    em_segundo_plano(estado, move |s| s.abrir_item(&projeto, tipo, &arquivo)).await
+}
+
+#[tauri::command]
+pub async fn abrir_url(estado: State<'_, Estado>, url: String) -> Resposta<()> {
+    em_segundo_plano(estado, move |s| s.abrir_url(&url)).await
+}
+
+#[tauri::command]
+pub async fn abrir_pasta_dados(estado: State<'_, Estado>) -> Resposta<()> {
+    em_segundo_plano(estado, |s| s.abrir_pasta_dados()).await
+}
+
+#[tauri::command]
+pub async fn marcar(estado: State<'_, Estado>, projeto: String, marca: String, valor: bool) -> Resposta<()> {
+    em_segundo_plano(estado, move |s| s.marcar(&projeto, &marca, valor)).await
+}
+
+#[tauri::command]
+pub async fn religar(estado: State<'_, Estado>, orfao: String, projeto: String) -> Resposta<()> {
+    em_segundo_plano(estado, move |s| s.religar(&orfao, &projeto)).await
+}
+
+#[tauri::command]
+pub async fn buscar(estado: State<'_, Estado>, consulta: String) -> Resposta<Vec<Item>> {
+    em_segundo_plano(estado, move |s| Ok(s.buscar_itens(&consulta))).await
+}
+
+#[tauri::command]
+pub async fn exportar(estado: State<'_, Estado>) -> Resposta<String> {
+    em_segundo_plano(estado, |s| s.exportar(None)).await
+}
+
+#[tauri::command]
+pub async fn fetch(estado: State<'_, Estado>, projeto: String) -> Resposta<String> {
+    em_segundo_plano(estado, move |s| s.fetch(&projeto)).await
+}
+
+#[tauri::command]
+pub async fn fetch_todos(estado: State<'_, Estado>) -> Resposta<Vec<String>> {
+    em_segundo_plano(estado, |s| Ok(s.fetch_todos())).await
+}
+
+#[tauri::command]
+pub async fn pull(estado: State<'_, Estado>, projeto: String) -> Resposta<String> {
+    em_segundo_plano(estado, move |s| s.pull(&projeto)).await
+}
+
+#[tauri::command]
+pub async fn planejar_push(estado: State<'_, Estado>, projeto: String) -> Resposta<PlanoPush> {
+    em_segundo_plano(estado, move |s| s.planejar_push(&projeto)).await
+}
+
+#[tauri::command]
+pub async fn push(estado: State<'_, Estado>, projeto: String, plano: PlanoPush) -> Resposta<String> {
+    em_segundo_plano(estado, move |s| s.push(&projeto, &plano)).await
+}
+
+#[tauri::command]
+pub async fn github(estado: State<'_, Estado>, projeto: String) -> Resposta<GitHub> {
+    em_segundo_plano(estado, move |s| s.github(&projeto)).await
+}
