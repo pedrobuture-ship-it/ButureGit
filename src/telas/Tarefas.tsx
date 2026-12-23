@@ -39,7 +39,7 @@ export function Tarefas() {
 
   function abrir(t: Item) {
     if (!panorama.repos.some((r) => r.id === t.projeto)) {
-      avisar('A pasta deste repositório não está disponível. Religue-o na Visão geral.', 'info');
+      avisar('Este repositório não está na lista (oculto ou movido). Veja a Visão geral ou as Configurações.', 'info');
       return;
     }
     ir({ tela: 'projeto', id: t.projeto, aba: 'tarefas', arquivo: t.arquivo });

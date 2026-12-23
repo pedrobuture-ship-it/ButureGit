@@ -4,6 +4,14 @@ import remarkGfm from 'remark-gfm';
 import { api } from '../api';
 import { useApp } from '../contexto';
 
+const decodificar = (texto: string) => {
+  try {
+    return decodeURI(texto);
+  } catch {
+    return texto;
+  }
+};
+
 function Imagem({ projeto, src, alt }: { projeto: string; src?: string; alt?: string }) {
   const [dados, setDados] = useState<string | null>(null);
   const [falhou, setFalhou] = useState(false);
@@ -26,7 +34,7 @@ export function Markdown({ projeto, texto }: { projeto: string; texto: string })
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
-          img: ({ src, alt }) => <Imagem projeto={projeto} src={typeof src === 'string' ? decodeURI(src) : ''} alt={alt} />,
+          img: ({ src, alt }) => <Imagem projeto={projeto} src={typeof src === 'string' ? decodificar(src) : ''} alt={alt} />,
           a: ({ href, children }) => (
             <a href={href} onClick={(e) => { e.preventDefault(); if (href) void tentar(() => api.abrirUrl(href)); }}>{children}</a>
           ),

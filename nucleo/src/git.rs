@@ -78,6 +78,11 @@ pub fn remoto_principal(dir: &Path) -> Option<(String, String)> {
     Some((nome.to_string(), url))
 }
 
+/// O git para Windows responde com `/`; isto deixa no padrão do sistema.
+fn caminho_nativo(texto: &str) -> PathBuf {
+    Path::new(texto).components().collect()
+}
+
 pub fn ler(caminho: &Path) -> RepoInfo {
     let mut info = RepoInfo {
         nome: caminho.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
@@ -148,7 +153,7 @@ pub fn ler(caminho: &Path) -> RepoInfo {
                 .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
                 .map(|d| d.as_secs() as i64);
             if git_dir != comum {
-                info.principal = Path::new(comum).parent().map(|p| p.to_string_lossy().into_owned());
+                info.principal = caminho_nativo(comum).parent().map(|p| p.to_string_lossy().into_owned());
             }
         }
     }
@@ -157,8 +162,9 @@ pub fn ler(caminho: &Path) -> RepoInfo {
         info.worktrees = lista
             .lines()
             .filter_map(|l| l.strip_prefix("worktree "))
-            .filter(|p| Path::new(p) != caminho)
-            .map(str::to_string)
+            .map(caminho_nativo)
+            .filter(|p| p != caminho)
+            .map(|p| p.to_string_lossy().into_owned())
             .collect();
     }
     info
