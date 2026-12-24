@@ -8,3 +8,4 @@ Terminal=false
 Categories=Development;RevisionControl;
 Keywords=git;repositorio;tarefas;notas;
 StartupWMClass=buturegit
+Comment[en]=Git repositories, tasks, notes and AI sessions
