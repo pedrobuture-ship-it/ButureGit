@@ -46,7 +46,7 @@ export function tocar(som: SomDoApp | SomDoButu) {
   window.setTimeout(() => Math.abs(ultimoResultado - agora) > 500 && mandar(som, app), 160);
 }
 
-/** O Butu fala: sílabas no ritmo do texto. */
+/** O Buture fala: sílabas no ritmo do texto. */
 export function falar(texto: string) {
   if (butu) void api.falarSom(texto.slice(0, 200), butu).catch(calado);
 }

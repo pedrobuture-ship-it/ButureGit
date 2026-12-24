@@ -1800,7 +1800,7 @@ test('sons: o volume se ouve antes de salvar, e desligado o app fica mudo', asyn
   expect(await chamadas(page, 'dancar_som')).toEqual([]);
 });
 
-test('sons: o Butu reclama do cutucão, dança com música e fala no tour', async ({ page }) => {
+test('sons: o Buture reclama do cutucão, dança com música e fala no tour', async ({ page }) => {
   await abrir(page);
   await page.evaluate(() => (window as any).__simulado.estado.painel.sessoes.splice(0, 2));
   const mascote = page.getByRole('button', { name: /^Mascote:/ });

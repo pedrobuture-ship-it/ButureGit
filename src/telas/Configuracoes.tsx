@@ -77,7 +77,7 @@ export function Configuracoes() {
           <Slider className="volume" aria-label="Volume dos sons" min={0} max={100} value={volume} disabled={!comSom} onChange={(_, d) => mudarVolume(d.value)} />
         </Field>
         <Field hint="A voz, os passos e a música quando ele dança. Com o mascote desligado, ele fica mudo.">
-          <Switch label="Sons do Butu" checked={rascunho.sonsMascote ?? true} disabled={!comSom || rascunho.mascote === 'desligado'} onChange={(_, d) => mudar({ sonsMascote: d.checked })} />
+          <Switch label="Sons do Buture" checked={rascunho.sonsMascote ?? true} disabled={!comSom || rascunho.mascote === 'desligado'} onChange={(_, d) => mudar({ sonsMascote: d.checked })} />
         </Field>
         <div><Button disabled={!comSom || !volume} onClick={() => ouvirAmostra(volume, comButu)}>Ouvir</Button></div>
       </section>

@@ -1,6 +1,6 @@
-# Plano: sons do app e do Butu
+# Plano: sons do app e do Buture
 
-**Objetivo:** o app responde com sons suaves e curtos, que dizem algo sem cansar. O Butu ganha voz, passos e música.
+**Objetivo:** o app responde com sons suaves e curtos, que dizem algo sem cansar. O Buture ganha voz, passos e música.
 
 ## 1. Como soa
 - Marimba, sinos e papel, sempre na mesma escala (dó pentatônica): dois sons juntos não desafinam.
@@ -17,7 +17,7 @@
 | **Uma IA passou a esperar você** | três sinos, também com a janela atrás de outra |
 | Excluir, carimbar um commit, guardar um arquivo | papel; carimbo; gaveta |
 
-## 3. O Butu
+## 3. O Buture
 - **Fala** no tour e nas respostas do menu: uma sílaba por vogal do texto, com a entonação subindo nas perguntas.
 - **Ações:** "ai!" ao ser cutucado, tontura, passos no push, papéis guardados, post-it arrancado, "opa" ao acordar.
 - **Dança:** um lo-fi de quatro compassos, em laço, com ele cantarolando. Para ao parar de dançar.
@@ -29,8 +29,8 @@
 - A saída de áudio só fica aberta enquanto há som.
 
 ## 5. Configurações
-- **Sons do app** (liga e desliga tudo), **Volume** de 0 a 100%, **Sons do Butu** à parte e **Ouvir**, que testa antes de salvar.
-- Mascote **Desligado** também cala o Butu; no **Calmo** ele não faz gracinhas.
+- **Sons do app** (liga e desliga tudo), **Volume** de 0 a 100%, **Sons do Buture** à parte e **Ouvir**, que testa antes de salvar.
+- Mascote **Desligado** também cala o Buture; no **Calmo** ele não faz gracinhas.
 
 ## 6. Parte técnica
 - `nucleo/src/sons.rs` gera as amostras; `src-tauri/src/som.rs` toca (`rodio`), numa thread própria. Não usa o áudio do

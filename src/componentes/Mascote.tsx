@@ -189,7 +189,7 @@ export function QuadroMascote({ solto, fala, onFechar, children }: { solto: bool
           },
         })}
       >
-        <strong>Butu</strong>
+        <strong>Buture</strong>
         <small>{fala}</small>
       </div>
     </div>

@@ -9,7 +9,7 @@ pub const NOMES: [&str; 28] = [
     // Do app.
     "clique", "aba", "liga", "desliga", "pergunta", "ok", "erro", "commit", "push", "chegou", "feita", "nova", "nota",
     "favorito", "chamado", "papel", "carimbo", "gaveta",
-    // Do Butu.
+    // Do Buture.
     "ai", "opa", "bocejo", "assobio", "tonto", "passos", "papeis", "rasgo", "feliz", "danca",
 ];
 
@@ -103,7 +103,7 @@ impl Faixa {
         });
     }
 
-    /// A voz do Butu: harmônicos com o contorno de uma vogal, que pode virar outra no caminho.
+    /// A voz do Buture: harmônicos com o contorno de uma vogal, que pode virar outra no caminho.
     fn voz(&mut self, t0: f32, dur: f32, freq: impl Fn(f32) -> f32, de: Vogal, para: Vogal, ganho: f32) {
         let mut fase = 0.0f32;
         self.somar(t0, dur, |t| {
@@ -319,7 +319,7 @@ pub fn gerar(nome: &str) -> Option<Vec<f32>> {
     })
 }
 
-/// O Butu falando: uma sílaba por vogal do texto, sem palavras. O mesmo texto soa sempre igual.
+/// O Buture falando: uma sílaba por vogal do texto, sem palavras. O mesmo texto soa sempre igual.
 pub fn fala(texto: &str) -> Vec<f32> {
     /// Mais que isto e a boca dele já parou de mexer.
     const SILABAS: usize = 14;
