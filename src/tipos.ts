@@ -287,6 +287,7 @@ export interface Conversa {
   pasta: string;
   projeto: string | null;
   visto: number;
+  fixada: boolean;
 }
 export interface Lateral {
   grupos: GrupoLateral[];
@@ -298,6 +299,10 @@ export interface Lateral {
   ordens: Record<string, string[]>;
   secoes: string[];
   menu: string[];
+  /** Projetos fixados na tela Sessões. */
+  fixados: string[];
+  /** Última ferramenta de IA iniciada, por projeto. */
+  ferramentas: Record<string, Ferramenta>;
   aviso: string | null;
 }
 /** Um item que está na lixeira do sistema. */
@@ -317,7 +322,10 @@ export type AcaoLateral =
   | { acao: 'ordenarProjetos'; secao: string; grupo: string | null; projetos: string[] }
   | { acao: 'ordenarGrupos'; grupos: string[] }
   | { acao: 'ordenarSecoes'; secoes: string[] }
-  | { acao: 'ordenarMenu'; menu: string[] };
+  | { acao: 'ordenarMenu'; menu: string[] }
+  | { acao: 'fixar'; projeto: string; fixar: boolean }
+  | { acao: 'ordenarFixados'; projetos: string[] }
+  | { acao: 'fixarConversa'; sessao: string; fixar: boolean };
 export interface Painel {
   sessoes: Sessao[];
   apps: string[];

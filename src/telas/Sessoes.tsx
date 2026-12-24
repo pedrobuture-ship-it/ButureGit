@@ -1,13 +1,25 @@
 import { useState } from 'react';
-import { Button, MessageBar, MessageBarActions, MessageBarBody, Spinner, Tab, TabList } from '@fluentui/react-components';
-import { Add20Regular } from '@fluentui/react-icons';
-import { useCentral } from '../central';
+import { Button, MessageBar, MessageBarActions, MessageBarBody, SearchBox, Select, Spinner, Tab, TabList } from '@fluentui/react-components';
+import { Add16Regular, Add20Regular, Pin16Filled, Pin16Regular } from '@fluentui/react-icons';
+import { SEM_FILTROS, useCentral, type FiltrosSessoes } from '../central';
+import { FaixaFixados } from '../componentes/FaixaFixados';
 import { SeloSituacao } from '../componentes/SelosSessao';
 import { useApp } from '../contexto';
-import type { Sessao } from '../tipos';
-import { haQuanto } from '../util';
+import type { Ferramenta, Sessao } from '../tipos';
+import { haQuanto, semAcento } from '../util';
 
-type Filtro = 'todas' | 'esperando' | 'trabalhando';
+const POR_VEZ = 10;
+
+function Alfinete({ sessao, nome, fixada }: { sessao: string; nome: string; fixada: boolean }) {
+  const central = useCentral();
+  return (
+    <Button
+      size="small" appearance="subtle" icon={fixada ? <Pin16Filled /> : <Pin16Regular />} aria-pressed={fixada}
+      aria-label={`Fixar a conversa ${nome}`} title={fixada ? 'Desafixar a conversa' : 'Fixar a conversa'}
+      onClick={() => void central.mudarLateral({ acao: 'fixarConversa', sessao, fixar: !fixada })}
+    />
+  );
+}
 
 function Cartao({ s, repoCaminho }: { s: Sessao; repoCaminho?: string }) {
   const central = useCentral();
@@ -17,6 +29,7 @@ function Cartao({ s, repoCaminho }: { s: Sessao; repoCaminho?: string }) {
   const abrir = s.conectavel || s.terminal !== null;
   const trazer = !abrir && s.viva && (s.sessaoId !== null || s.projeto !== null);
   const esperandoSair = central.trazendo?.chave === s.chave;
+  const guardada = central.lateral.conversas.find((c) => c.sessao === s.sessaoId && c.nome);
   return (
     <article className={aberta ? 'sessao escolhida' : 'sessao'} aria-label={nome} aria-current={aberta || undefined}>
       <div className="linha-flex">
@@ -25,6 +38,7 @@ function Cartao({ s, repoCaminho }: { s: Sessao; repoCaminho?: string }) {
           : <strong>{nome}</strong>}
         <SeloSituacao situacao={s.situacao} />
         <span style={{ flex: 1 }} />
+        {guardada && <Alfinete sessao={guardada.sessao} nome={nome} fixada={guardada.fixada} />}
         {abrir && <Button size="small" appearance="primary" onClick={() => void central.conectar(s)}>Abrir</Button>}
         {trazer && !esperandoSair && <Button size="small" onClick={() => central.setTrazendo(s)}>Trazer para cá</Button>}
       </div>
@@ -54,10 +68,20 @@ function Cartao({ s, repoCaminho }: { s: Sessao; repoCaminho?: string }) {
 export function Sessoes() {
   const { panorama } = useApp();
   const central = useCentral();
-  const [filtro, setFiltro] = useState<Filtro>('todas');
+  const [quantas, setQuantas] = useState(POR_VEZ);
   const { sessoes, apps, aviso } = central.painel;
-  const visiveis = sessoes.filter((s) => filtro === 'todas' || s.situacao === filtro);
-  const nomeDe = (id: string | null) => panorama.repos.find((r) => r.id === id)?.nome;
+  const filtros = central.filtrosSessoes;
+  const mudar = (parte: Partial<FiltrosSessoes>) => central.setFiltrosSessoes((f) => ({ ...f, ...parte }));
+  const repoDe = (id: string | null) => panorama.repos.find((r) => r.id === id);
+
+  const busca = semAcento(filtros.busca.trim());
+  /** A busca, o projeto e a ferramenta valem para as abertas e para as recentes. */
+  const passa = (nome: string, projeto: string | null, pasta: string, ferramenta: Ferramenta) =>
+    (!filtros.projeto || projeto === filtros.projeto)
+    && (!filtros.ferramenta || ferramenta === filtros.ferramenta)
+    && (!busca || [nome, repoDe(projeto)?.nome ?? '', pasta].some((x) => semAcento(x).includes(busca)));
+  const achadas = sessoes.filter((s) => passa(s.nome ?? s.ferramentaNome, s.projeto, s.pasta, s.ferramenta));
+  const visiveis = achadas.filter((s) => filtros.situacao === 'todas' || s.situacao === filtros.situacao);
 
   // Projetos com quem espera a pessoa primeiro (a lista já vem nessa ordem).
   const grupos = new Map<string, Sessao[]>();
@@ -65,10 +89,20 @@ export function Sessoes() {
     const chave = s.projeto ?? '';
     grupos.set(chave, [...(grupos.get(chave) ?? []), s]);
   }
-  // Conversas que já não estão abertas em lugar nenhum.
-  const encerradas = central.lateral.conversas
-    .filter((c) => c.nome && !sessoes.some((s) => s.sessaoId === c.sessao))
-    .slice(0, 10);
+  // Conversas que já não estão abertas em lugar nenhum. As fixadas primeiro.
+  const fechadas = central.lateral.conversas.filter((c) => c.nome && !sessoes.some((s) => s.sessaoId === c.sessao));
+  const encerradas = fechadas
+    .filter((c) => passa(c.nome, c.projeto, c.pasta, 'claude'))
+    .sort((a, b) => Number(b.fixada) - Number(a.fixada));
+  const mostrarRecentes = filtros.situacao === 'todas' && encerradas.length > 0;
+
+  // Só dá para escolher o que aparece em alguma sessão ou conversa.
+  const projetos = panorama.repos
+    .filter((r) => r.id === filtros.projeto || sessoes.some((s) => s.projeto === r.id) || fechadas.some((c) => c.projeto === r.id))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const ferramentas = new Map<Ferramenta, string>(sessoes.map((s) => [s.ferramenta, s.ferramentaNome]));
+  if (fechadas.length) ferramentas.set('claude', 'Claude Code');
+  const filtrando = JSON.stringify(filtros) !== JSON.stringify(SEM_FILTROS);
 
   return (
     <div className="pagina" data-guia="pagina">
@@ -76,38 +110,73 @@ export function Sessoes() {
         <h1>Sessões</h1>
         <Button appearance="primary" icon={<Add20Regular />} disabled={!panorama.repos.length} onClick={() => central.setNova({})}>Nova sessão</Button>
       </div>
-      <TabList selectedValue={filtro} onTabSelect={(_, d) => setFiltro(d.value as Filtro)} aria-label="Filtrar sessões">
-        <Tab value="todas">Todas ({sessoes.length})</Tab>
-        <Tab value="esperando">Esperando você ({sessoes.filter((s) => s.situacao === 'esperando').length})</Tab>
-        <Tab value="trabalhando">Trabalhando ({sessoes.filter((s) => s.situacao === 'trabalhando').length})</Tab>
+      <FaixaFixados />
+      <div className="filtros-sessoes">
+        <SearchBox aria-label="Buscar nas conversas" placeholder="Buscar conversa, projeto ou pasta" value={filtros.busca} onChange={(_, d) => mudar({ busca: d.value })} />
+        <Select aria-label="Filtrar por projeto" value={filtros.projeto} onChange={(_, d) => mudar({ projeto: d.value })}>
+          <option value="">Todos os projetos</option>
+          {projetos.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}
+        </Select>
+        <Select aria-label="Filtrar por ferramenta" value={filtros.ferramenta} onChange={(_, d) => mudar({ ferramenta: d.value as Ferramenta | '' })}>
+          <option value="">Todas as ferramentas</option>
+          {[...ferramentas].map(([f, nome]) => <option key={f} value={f}>{nome}</option>)}
+        </Select>
+        {filtrando && <Button appearance="subtle" onClick={() => central.setFiltrosSessoes(SEM_FILTROS)}>Limpar filtros</Button>}
+      </div>
+      <TabList selectedValue={filtros.situacao} onTabSelect={(_, d) => mudar({ situacao: d.value as FiltrosSessoes['situacao'] })} aria-label="Filtrar sessões">
+        <Tab value="todas">Todas ({achadas.length})</Tab>
+        <Tab value="esperando">Esperando você ({achadas.filter((s) => s.situacao === 'esperando').length})</Tab>
+        <Tab value="trabalhando">Trabalhando ({achadas.filter((s) => s.situacao === 'trabalhando').length})</Tab>
       </TabList>
       {aviso && <MessageBar intent="warning"><MessageBarBody>{aviso}</MessageBarBody></MessageBar>}
       {apps.length > 0 && <div className="fraco">Aplicativos de IA abertos (sem como saber o projeto): {apps.join(', ')}.</div>}
-      {visiveis.length === 0 && <div className="painel vazio">{filtro === 'todas' ? 'Nenhuma sessão de IA aberta agora.' : 'Nenhuma sessão nesta situação.'}</div>}
+      {visiveis.length === 0 && (
+        <div className="painel vazio">
+          {filtros.situacao !== 'todas' ? 'Nenhuma sessão nesta situação.' : filtrando ? 'Nenhuma sessão aberta com esses filtros.' : 'Nenhuma sessão de IA aberta agora.'}
+        </div>
+      )}
       {[...grupos].map(([id, lista]) => {
-        const repo = panorama.repos.find((r) => r.id === id);
+        const repo = repoDe(id);
+        const fixado = central.lateral.fixados.includes(id);
         return (
           <section key={id} className="grupo-sessoes">
-            <h2>{repo?.nome ?? 'Outras pastas'} <span className="fraco">{lista.length}</span></h2>
+            <div className="linha-flex titulo-grupo">
+              <h2>{repo?.nome ?? 'Outras pastas'} <span className="fraco">{lista.length}</span></h2>
+              {repo && (
+                <>
+                  <Button
+                    size="small" appearance="subtle" icon={fixado ? <Pin16Filled /> : <Pin16Regular />} aria-pressed={fixado}
+                    aria-label={`Fixar o projeto ${repo.nome}`} title={fixado ? 'Desafixar o projeto' : 'Fixar o projeto'}
+                    onClick={() => void central.mudarLateral({ acao: 'fixar', projeto: repo.id, fixar: !fixado })}
+                  />
+                  <Button
+                    size="small" appearance="subtle" icon={<Add16Regular />} aria-label={`Outra sessão em ${repo.nome}`} title="Nova sessão neste projeto"
+                    onClick={() => void central.novaRapida(repo.id, repo.nome)}
+                  />
+                </>
+              )}
+            </div>
             <div className="painel">{lista.map((s) => <Cartao key={s.chave} s={s} repoCaminho={repo?.caminho} />)}</div>
           </section>
         );
       })}
-      {filtro === 'todas' && encerradas.length > 0 && (
+      {mostrarRecentes && (
         <section className="grupo-sessoes" aria-label="Conversas recentes">
           <h2>Recentes</h2>
           <div className="painel">
-            {encerradas.map((c) => (
+            {encerradas.slice(0, quantas).map((c) => (
               <article key={c.sessao} className="sessao" aria-label={c.nome}>
                 <div className="linha-flex">
                   <strong>{c.nome}</strong>
                   <span style={{ flex: 1 }} />
+                  <Alfinete sessao={c.sessao} nome={c.nome} fixada={c.fixada} />
                   <Button size="small" onClick={() => void central.retomarConversa(c.sessao, c.nome, c.projeto)}>Retomar</Button>
                 </div>
-                <div className="fraco">Claude Code · {haQuanto(c.visto / 1000)} · {nomeDe(c.projeto) ?? c.pasta}</div>
+                <div className="fraco">Claude Code · {haQuanto(c.visto / 1000)} · {repoDe(c.projeto)?.nome ?? c.pasta}</div>
               </article>
             ))}
           </div>
+          {encerradas.length > quantas && <Button appearance="subtle" onClick={() => setQuantas((q) => q + POR_VEZ)}>Mostrar mais</Button>}
         </section>
       )}
     </div>

@@ -18,8 +18,8 @@ import { Respostas, TITULOS, type Assunto } from '../guia/Respostas';
 import type { Estado } from '../lemure/animacao';
 import { telas } from '../terminais';
 import type { Repo, Rota } from '../tipos';
+import { semAcento } from '../util';
 
-const semAcento = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
 /** A mesma lista com um item trocado de lugar com o vizinho. */
 function trocar(lista: string[], item: string, passo: -1 | 1): string[] {

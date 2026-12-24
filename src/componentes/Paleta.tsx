@@ -5,8 +5,8 @@ import { api } from '../api';
 import { useCentral } from '../central';
 import { useApp } from '../contexto';
 import type { Item } from '../tipos';
+import { semAcento } from '../util';
 
-const semAcento = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
 interface Opcao {
   chave: string;

@@ -43,6 +43,7 @@ async function abrir(page: Page, opcoes: { convite?: boolean; semRepos?: boolean
       lateral: {
         grupos: [] as any[], recentes: [] as string[], conversas: [] as any[], aviso: null, icones: {} as Record<string, string>, ordens: {} as Record<string, string[]>,
         secoes: ['abertos', 'favoritos', 'recentes', 'grupos', 'todos'], menu: ['geral', 'tarefas', 'busca', 'sessoes'],
+        fixados: [] as string[], ferramentas: {} as Record<string, string>,
       },
       lixeira: [] as any[],
     };
@@ -121,6 +122,9 @@ async function abrir(page: Page, opcoes: { convite?: boolean; semRepos?: boolean
         // A tela só manda o que está à vista; o resto fica no lugar.
         if (a.acao === 'ordenarSecoes') { const fila = [...a.secoes]; l.secoes = l.secoes.map((s) => (a.secoes.includes(s) ? fila.shift() : s)); }
         if (a.acao === 'ordenarMenu') l.menu = a.menu;
+        if (a.acao === 'fixar') l.fixados = a.fixar ? [...l.fixados.filter((f) => f !== a.projeto), a.projeto] : l.fixados.filter((f) => f !== a.projeto);
+        if (a.acao === 'ordenarFixados') l.fixados = a.projetos;
+        if (a.acao === 'fixarConversa') l.conversas.find((c) => c.sessao === a.sessao).fixada = a.fixar;
         return l;
       },
       marcar: (a) => void Object.assign(estado.repos.find((r: any) => r.id === a.projeto)!, a.marca === 'favorito' ? { favorito: a.valor } : {}),
@@ -1333,5 +1337,78 @@ test('guia: F1 abre a ajuda, a busca filtra as tirinhas e "Me mostra" leva ao lu
   await expect(tour(page).locator('.destaque')).toHaveAttribute('data-alvo', 'aba-tarefas');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('heading', { name: 'Ajuda' })).toBeVisible();
+  expect(erros).toEqual([]);
+});
+
+test('sessões: fixa projetos, abre com um clique e avisa quando já há sessão', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Sessões', exact: true }).click();
+
+  // Sem nada fixado, sugere os mais usados.
+  const sugeridos = page.getByRole('region', { name: 'Projetos mais usados' });
+  await expect(sugeridos.getByRole('group', { name: 'Projeto beta' })).toBeVisible();
+  await sugeridos.getByRole('button', { name: 'Fixar beta' }).click();
+  const fixados = page.getByRole('region', { name: 'Projetos fixados' });
+  await expect(fixados.getByRole('group')).toHaveCount(1);
+  await fixados.getByRole('button', { name: 'Fixar projeto' }).click();
+  await page.getByRole('menuitem', { name: 'alfa' }).click();
+  await expect(fixados.getByRole('group')).toHaveCount(2);
+  await fixados.getByRole('button', { name: 'Organizar alfa' }).click();
+  await page.getByRole('menuitem', { name: 'Mover para a esquerda' }).click();
+  await expect(fixados.getByRole('group').first()).toHaveAccessibleName('Projeto alfa');
+  // Arrastando também.
+  await fixados.getByRole('group', { name: 'Projeto beta' }).dragTo(fixados.getByRole('group', { name: 'Projeto alfa' }));
+  await expect(fixados.getByRole('group').first()).toHaveAccessibleName('Projeto beta');
+
+  // Onde já há sessão, passa pela janela com o aviso e nada é aberto sozinho.
+  await fixados.getByRole('button', { name: 'Nova sessão em alfa' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Nova sessão de IA' });
+  await expect(dialogo).toContainText('Já há sessão aberta');
+  await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+  expect(await chamadas(page, 'nova_sessao')).toHaveLength(0);
+
+  // Sem sessão, um clique abre, sem worktree nem segundo plano.
+  await fixados.getByRole('button', { name: 'Nova sessão em beta' }).click();
+  await expect.poll(async () => (await chamadas(page, 'nova_sessao')).length).toBe(1);
+  const [nova] = (await chamadas(page, 'nova_sessao')) as any[];
+  expect([nova.args.projeto, nova.args.ferramenta, nova.args.tarefa, nova.args.worktree, nova.args.fundo]).toEqual(['beta', 'claude', null, false, false]);
+  await expect(page.getByRole('region', { name: 'Sessões abertas' })).toContainText('sessao falsa pronta');
+  // O segundo clique já vê o terminal aberto e não abre outra por conta própria.
+  await fixados.getByRole('button', { name: 'Nova sessão em beta' }).click();
+  await expect(dialogo).toBeVisible();
+  expect(await chamadas(page, 'nova_sessao')).toHaveLength(1);
+  expect(erros).toEqual([]);
+});
+
+test('sessões: busca, filtros, conversa fixada e mostrar mais', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.evaluate(() => {
+    const estado = (window as any).__simulado.estado;
+    estado.lateral.conversas = Array.from({ length: 13 }, (_, i) => ({
+      sessao: `v${i}`, nome: i === 12 ? 'Trailer do jogo' : `Antiga ${i}`, pasta: i === 12 ? '/repos/beta' : '/repos/alfa',
+      projeto: i === 12 ? 'beta' : 'alfa', visto: Date.now() - i * 3_600_000, fixada: false,
+    }));
+  });
+  await page.getByRole('button', { name: 'Sessões', exact: true }).click();
+  const recentes = page.getByRole('region', { name: 'Conversas recentes' });
+  await expect(recentes.getByRole('article')).toHaveCount(10);
+  await recentes.getByRole('button', { name: 'Mostrar mais' }).click();
+  await expect(recentes.getByRole('article')).toHaveCount(13);
+
+  await page.getByRole('button', { name: 'Fixar a conversa Trailer do jogo' }).click();
+  await expect(recentes.getByRole('article').first()).toHaveAccessibleName('Trailer do jogo');
+  await expect(page.getByRole('button', { name: 'Fixar a conversa Trailer do jogo' })).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByRole('searchbox', { name: 'Buscar nas conversas' }).fill('tráiler');
+  await expect(page.getByRole('article')).toHaveCount(1);
+  await expect(page.getByRole('tab', { name: 'Todas (0)' })).toBeVisible();
+  await page.getByRole('button', { name: 'Limpar filtros' }).click();
+  await page.getByRole('combobox', { name: 'Filtrar por projeto' }).selectOption('beta');
+  await expect(page.getByRole('article')).toHaveCount(1);
+
+  // O filtro continua lá ao voltar para a tela.
+  await page.getByRole('button', { name: 'Visão geral', exact: true }).click();
+  await page.getByRole('button', { name: 'Sessões', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Filtrar por projeto' })).toHaveValue('beta');
   expect(erros).toEqual([]);
 });

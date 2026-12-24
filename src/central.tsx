@@ -9,6 +9,13 @@ import type { Antiga, AcaoLateral, Ferramenta, Lateral, Painel, Rota, Sessao } f
 
 export type Cheio = 'nada' | 'app' | 'terminal';
 export type Posicao = 'direita' | 'baixo';
+export interface FiltrosSessoes {
+  situacao: 'todas' | 'esperando' | 'trabalhando';
+  busca: string;
+  projeto: string;
+  ferramenta: Ferramenta | '';
+}
+export const SEM_FILTROS: FiltrosSessoes = { situacao: 'todas', busca: '', projeto: '', ferramenta: '' };
 interface Divisao {
   cheio: Cheio;
   proporcao: number;
@@ -30,7 +37,7 @@ export interface Anterior {
 const VAZIO: Painel = { sessoes: [], apps: [], ferramentas: [], aviso: null };
 const SEM_LATERAL: Lateral = {
   grupos: [], recentes: [], conversas: [], icones: {}, ordens: {}, secoes: ['abertos', 'favoritos', 'recentes', 'grupos', 'todos'],
-  menu: ['geral', 'tarefas', 'busca', 'sessoes'], aviso: null,
+  menu: ['geral', 'tarefas', 'busca', 'sessoes'], fixados: [], ferramentas: {}, aviso: null,
 };
 
 export function ler<T>(chave: string, padrao: T): T {
@@ -61,7 +68,9 @@ export function useCriarCentral({ rota, ir, contexto }: {
   const [olhando, setOlhando] = useState<{ ref: number; onde: string } | null>(null);
   const [escolhida, setEscolhida] = useState<number | null>(null);
   const [trazendo, setTrazendo] = useState<Sessao | null>(null);
-  const [nova, setNova] = useState<{ projeto?: string; tarefa?: string } | null>(null);
+  const [nova, setNova] = useState<{ projeto?: string; tarefa?: string; ferramenta?: Ferramenta } | null>(null);
+  // Ficam aqui para durar enquanto o app estiver aberto, mesmo saindo da tela.
+  const [filtrosSessoes, setFiltrosSessoes] = useState<FiltrosSessoes>(SEM_FILTROS);
   const rotas = useRef<Record<string, Rota>>({});
   // O `ref` decide; o estado só desenha o aviso de "solte aqui".
   const arrastoRef = useRef<Arrasto | null>(null);
@@ -256,6 +265,29 @@ export function useCriarCentral({ rota, ir, contexto }: {
     [nomeDaFerramenta, abrirTela, tentar, atualizar, atualizarPainel],
   );
 
+  /** A ferramenta que um clique abriria no projeto: a última usada nele, ou a primeira instalada. */
+  const ferramentaDe = useCallback(
+    (projeto: string): Ferramenta | undefined => {
+      const instaladas = painel.ferramentas.filter((f) => f.instalada).map((f) => f.ferramenta);
+      const ultima = lateral.ferramentas[projeto];
+      return ultima && instaladas.includes(ultima) ? ultima : instaladas[0];
+    },
+    [painel.ferramentas, lateral.ferramentas],
+  );
+
+  /** Abre direto. Se já houver IA no projeto (ou não der para saber), passa pela janela, que avisa. */
+  const novaRapida = useCallback(
+    async (projeto: string, nomeProjeto: string, escolhida?: Ferramenta) => {
+      const ferramenta = escolhida ?? ferramentaDe(projeto);
+      const ocupado = painel.sessoes.some((s) => s.viva && s.projeto === projeto)
+        || telas().some((t) => t.projeto === projeto && !t.saiu && !t.shell)
+        || (ferramenta === 'claude' && painel.aviso !== null);
+      if (!ferramenta || ocupado) return setNova({ projeto, ferramenta: escolhida });
+      await comecar(projeto, nomeProjeto, ferramenta, null, false, false);
+    },
+    [ferramentaDe, painel, comecar],
+  );
+
   const abrirShell = useCallback(
     async (projeto: string, nomeProjeto: string) => {
       await abrirTela({ titulo: `Terminal · ${nomeProjeto}`, projeto, chave: null }, (c, l, canal) => api.abrirShell(projeto, c, l, canal));
@@ -399,7 +431,7 @@ export function useCriarCentral({ rota, ir, contexto }: {
   return {
     painel, atualizarPainel, lateral, mudarLateral, rotaDe,
     atual, grupo, cheio, setCheio, proporcao, setProporcao, posicao, trocarPosicao, fixado, fixar,
-    nova, setNova, arrasto, arrastoRef, setArrasto, trazendo, setTrazendo, anteriores, reabrir, dispensar,
+    nova, setNova, filtrosSessoes, setFiltrosSessoes, ferramentaDe, novaRapida, arrasto, arrastoRef, setArrasto, trazendo, setTrazendo, anteriores, reabrir, dispensar,
     conectar, comecar, abrirShell, retomar, retomarConversa, retomarAntiga, entregar, fecharTerminal, fecharProjeto, escolherTela, mostrar,
   };
 }

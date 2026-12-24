@@ -194,6 +194,7 @@ pub struct ConversaLateral {
     pub pasta: String,
     pub projeto: Option<String>,
     pub visto: i64,
+    pub fixada: bool,
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -207,6 +208,10 @@ pub struct Lateral {
     pub ordens: BTreeMap<String, Vec<String>>,
     pub secoes: Vec<String>,
     pub menu: Vec<String>,
+    /// Projetos fixados na tela Sessões.
+    pub fixados: Vec<String>,
+    /// Última ferramenta de IA iniciada em cada projeto.
+    pub ferramentas: BTreeMap<String, Ferramenta>,
     pub aviso: Option<String>,
 }
 
@@ -554,12 +559,15 @@ impl Servico {
             ordens: arquivo.ordens.iter().map(|(s, l)| (s.clone(), l.iter().filter_map(id).collect())).collect(),
             secoes: lateral::completar(&arquivo.secoes, &lateral::SECOES),
             menu: lateral::completar(&arquivo.menu, &lateral::MENU),
+            fixados: arquivo.fixados.iter().filter_map(id).collect(),
+            ferramentas: arquivo.ferramentas.iter().filter_map(|(c, f)| Some((id(c)?, lateral::Arquivo::ferramenta_de(f)?))).collect(),
             conversas: arquivo
                 .conversas
                 .into_iter()
                 .filter(|c| Path::new(&c.pasta).is_dir())
                 .map(|c| ConversaLateral {
                     projeto: sessoes::projeto_de(&c.pasta, &repos).map(str::to_string),
+                    fixada: arquivo.conversas_fixadas.contains(&c.sessao),
                     sessao: c.sessao,
                     nome: c.nome,
                     pasta: c.pasta,
@@ -621,7 +629,11 @@ impl Servico {
             ..Default::default()
         };
         let comando = self.comando_da(Ferramenta::Claude, sessoes::args_conversa(Ferramenta::Claude, sessao), pasta)?;
-        self.abrir_terminal(&comando, info, colunas, linhas, receber)
+        let info = self.abrir_terminal(&comando, info, colunas, linhas, receber)?;
+        if let Some(projeto) = &info.projeto {
+            self.lembrar_ferramenta(projeto, Ferramenta::Claude);
+        }
+        Ok(info)
     }
 
     // ---- conversas antigas ----
@@ -682,7 +694,9 @@ impl Servico {
             ..Default::default()
         };
         let comando = self.comando_da(ferramenta, sessoes::args_conversa(ferramenta, id), pasta)?;
-        self.abrir_terminal(&comando, info, colunas, linhas, receber)
+        let info = self.abrir_terminal(&comando, info, colunas, linhas, receber)?;
+        self.lembrar_ferramenta(projeto, ferramenta);
+        Ok(info)
     }
 
     // ---- alterações ----
@@ -758,6 +772,16 @@ impl Servico {
             self.contar_uso(projeto);
         }
         Ok(info)
+    }
+
+    /// Guarda qual ferramenta a pessoa usou por último no projeto. Falhar aqui não atrapalha a sessão.
+    fn lembrar_ferramenta(&self, projeto: &str, ferramenta: Ferramenta) {
+        let Ok(repo) = self.repo(projeto) else { return };
+        let _trava = trancar(&self.lateral);
+        let Ok(mut arquivo) = lateral::Arquivo::carregar(&self.pasta_config) else { return };
+        if arquivo.lembrar_ferramenta(&repo.caminho, ferramenta) {
+            let _ = arquivo.salvar(&self.pasta_config);
+        }
     }
 
     /// Falhar em contar nunca atrapalha o que a pessoa pediu; um arquivo ilegível fica como está.
@@ -866,7 +890,9 @@ impl Servico {
             encerra_ao_fechar: !(fundo && ferramenta == Ferramenta::Claude),
             ..Default::default()
         };
-        self.abrir_terminal(&comando, info, colunas, linhas, receber)
+        let info = self.abrir_terminal(&comando, info, colunas, linhas, receber)?;
+        self.lembrar_ferramenta(projeto, ferramenta);
+        Ok(info)
     }
 
     /// Registra a sessão que o `claude --bg` acabou de criar, para poder conectar.
@@ -903,7 +929,9 @@ impl Servico {
             encerra_ao_fechar: true,
             ..Default::default()
         };
-        self.abrir_terminal(&comando, info, colunas, linhas, receber)
+        let info = self.abrir_terminal(&comando, info, colunas, linhas, receber)?;
+        self.lembrar_ferramenta(projeto, ferramenta);
+        Ok(info)
     }
 
     pub fn escrever_terminal(&self, id: u32, dados: &[u8]) -> Resultado<()> {

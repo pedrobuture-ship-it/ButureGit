@@ -46,7 +46,7 @@ export function passosDoTour(projeto: string | null): Passo[] {
 const SOBRE_TELA: Partial<Record<Rota['tela'], string>> = {
   tarefas: 'As tarefas de todos os projetos juntas, para você escolher o que fazer agora.',
   busca: 'A busca procura no texto das tarefas e das notas de todos os projetos.',
-  sessoes: 'Aqui ficam as sessões de IA abertas neste computador, e o que cada uma está fazendo.',
+  sessoes: 'Aqui ficam as sessões de IA abertas neste computador. Fixe no topo os projetos que você mais usa e abra uma sessão com um clique.',
   config: 'Pastas pesquisadas, programas, aparência e o meu jeito: animado, calmo ou desligado.',
   ajuda: 'Cada tirinha explica um assunto. O botão "Me mostra" leva você até lá.',
 };

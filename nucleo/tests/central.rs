@@ -334,3 +334,41 @@ fn lateral_guarda_icone_e_ordem() {
     let l = c.servico.mudar_lateral(Acao::Icone { projeto: id, icone: None }).unwrap();
     assert!(l.icones.is_empty());
 }
+
+#[test]
+fn lateral_fixa_projeto_e_conversa_e_lembra_a_ferramenta() {
+    let c = cena();
+    let id = c.id.clone();
+    let fixar = |fixar| Acao::Fixar { projeto: id.clone(), fixar };
+    c.servico.mudar_lateral(fixar(true)).unwrap();
+    let l = c.servico.mudar_lateral(fixar(true)).unwrap();
+    assert_eq!(l.fixados, std::slice::from_ref(&id), "não repete");
+    assert!(c.servico.mudar_lateral(Acao::Fixar { projeto: "inventado".into(), fixar: true }).is_err());
+    assert!(c.servico.mudar_lateral(Acao::OrdenarFixados { projetos: vec![id.clone(), id.clone()] }).is_err());
+    assert!(c.servico.mudar_lateral(fixar(false)).unwrap().fixados.is_empty());
+
+    // Só conversas que o app viu podem ser fixadas.
+    let marcar = |s: &str| Acao::FixarConversa { sessao: s.into(), fixar: true };
+    assert!(c.servico.mudar_lateral(marcar("s-fundo")).is_err());
+    c.servico.painel_sessoes();
+    let l = c.servico.mudar_lateral(marcar("s-fundo")).unwrap();
+    assert!(l.conversas.iter().any(|x| x.sessao == "s-fundo" && x.fixada));
+
+    assert!(l.ferramentas.is_empty());
+    let (tx, rx) = channel();
+    let t = c.servico.nova_sessao(&id, Ferramenta::Claude, None, false, false, 80, 24, move |e| drop(tx.send(e))).unwrap();
+    ate_ver(&rx, "conversa comum");
+    assert_eq!(c.servico.lateral().ferramentas[&id], Ferramenta::Claude);
+    c.servico.fechar_terminal(t.id);
+
+    // Um nome que este app não conhece é ignorado, e continua no arquivo.
+    let arquivo = c.tmp.path().join("config/lateral.json");
+    let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&arquivo).unwrap()).unwrap();
+    json["ferramentas"][c.repo.display().to_string()] = "outra-ia".into();
+    json["de_uma_versao_nova"] = true.into();
+    std::fs::write(&arquivo, json.to_string()).unwrap();
+    assert!(c.servico.lateral().ferramentas.is_empty());
+    c.servico.mudar_lateral(fixar(true)).unwrap();
+    let salvo = std::fs::read_to_string(&arquivo).unwrap();
+    assert!(salvo.contains("outra-ia") && salvo.contains("de_uma_versao_nova"), "{salvo}");
+}

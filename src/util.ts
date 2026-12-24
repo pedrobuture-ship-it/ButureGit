@@ -73,3 +73,6 @@ export const dataHora = (segundos: number) =>
 
 /** Um dos hashes pode ser a forma curta do outro. */
 export const mesmoCommit = (a: string, b: string) => a.startsWith(b) || b.startsWith(a);
+
+/** Para comparar textos na busca. */
+export const semAcento = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();

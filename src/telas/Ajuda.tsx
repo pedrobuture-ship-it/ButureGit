@@ -7,6 +7,7 @@ import { useApp } from '../contexto';
 import { passosDaTela, passosDoTour } from '../guia/passos';
 import type { Estado } from '../lemure/animacao';
 import type { Aba, Rota } from '../tipos';
+import { semAcento } from '../util';
 
 interface Quadrinho { estado: Estado; cena: ReactNode; fala: string }
 interface Tirinha { titulo: string; quadrinhos: Quadrinho[]; aba: Aba }
@@ -69,7 +70,6 @@ const ATALHOS: [string, string][] = [
   ['R', 'Marcar o commit como revisado'],
 ];
 
-const semAcento = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
 export function Ajuda() {
   const { panorama, guiar } = useApp();

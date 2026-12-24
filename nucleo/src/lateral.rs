@@ -8,11 +8,15 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::erro::msg;
+use crate::sessoes::{Ferramenta, FERRAMENTAS};
 use crate::Resultado;
 
 const ARQUIVO: &str = "lateral.json";
 const RECENTES: usize = 8;
 const CONVERSAS: usize = 30;
+/// Limites do que dá para fixar na tela Sessões.
+const FIXADOS: usize = 12;
+const CONVERSAS_FIXADAS: usize = 30;
 /// Um nome novo é gravado na hora; a data só depois deste tempo, para não gravar a cada consulta.
 const FOLGA_MS: i64 = 60_000;
 
@@ -49,6 +53,12 @@ pub struct Arquivo {
     pub ordens: BTreeMap<String, Vec<String>>,
     pub secoes: Vec<String>,
     pub menu: Vec<String>,
+    /// Projetos fixados na tela Sessões (caminhos), na ordem da pessoa.
+    pub fixados: Vec<String>,
+    /// Identificadores das conversas fixadas. Elas não saem da lista quando ela enche.
+    pub conversas_fixadas: Vec<String>,
+    /// Caminho do projeto e a última ferramenta de IA iniciada nele.
+    pub ferramentas: BTreeMap<String, String>,
     #[serde(flatten)]
     pub outros: Map<String, Value>,
 }
@@ -71,6 +81,9 @@ pub enum Acao {
     OrdenarGrupos { grupos: Vec<String> },
     OrdenarSecoes { secoes: Vec<String> },
     OrdenarMenu { menu: Vec<String> },
+    Fixar { projeto: String, fixar: bool },
+    OrdenarFixados { projetos: Vec<String> },
+    FixarConversa { sessao: String, fixar: bool },
 }
 
 pub const SECOES: [&str; 5] = ["abertos", "favoritos", "recentes", "grupos", "todos"];
@@ -203,6 +216,36 @@ impl Arquivo {
             Acao::OrdenarMenu { menu } => {
                 self.menu = completar(&reordenar(&completar(&self.menu, &MENU), &sem_repetir(menu)?), &MENU);
             }
+            Acao::Fixar { projeto, fixar } => {
+                let c = caminho(&projeto)?;
+                if !fixar {
+                    self.fixados.retain(|f| f != &c);
+                } else if !self.fixados.contains(&c) {
+                    if self.fixados.len() >= FIXADOS {
+                        return Err(msg(format!("Já há {FIXADOS} projetos fixados. Desafixe um antes.")));
+                    }
+                    self.fixados.push(c);
+                }
+            }
+            Acao::OrdenarFixados { projetos } => {
+                let nova = sem_repetir(projetos.iter().map(|p| caminho(p)).collect::<Resultado<Vec<_>>>()?)?;
+                // Ordenar não fixa ninguém.
+                let nova: Vec<String> = nova.into_iter().filter(|p| self.fixados.contains(p)).collect();
+                self.fixados = reordenar(&self.fixados, &nova);
+            }
+            Acao::FixarConversa { sessao, fixar } => {
+                if !fixar {
+                    self.conversas_fixadas.retain(|s| s != &sessao);
+                } else if !self.conversas_fixadas.contains(&sessao) {
+                    if !self.conversas.iter().any(|c| c.sessao == sessao) {
+                        return Err(msg("Não conheço essa conversa."));
+                    }
+                    if self.conversas_fixadas.len() >= CONVERSAS_FIXADAS {
+                        return Err(msg(format!("Já há {CONVERSAS_FIXADAS} conversas fixadas. Desafixe uma antes.")));
+                    }
+                    self.conversas_fixadas.push(sessao);
+                }
+            }
         }
         Ok(())
     }
@@ -225,8 +268,50 @@ impl Arquivo {
         }
         if mudou {
             self.conversas.sort_by_key(|c| std::cmp::Reverse(c.visto));
-            self.conversas.truncate(CONVERSAS);
+            // As fixadas ficam além do limite.
+            let (fixadas, mut soltas) = (&self.conversas_fixadas, 0);
+            self.conversas.retain(|c| {
+                fixadas.contains(&c.sessao) || {
+                    soltas += 1;
+                    soltas <= CONVERSAS
+                }
+            });
         }
         mudou
+    }
+
+    /// Anota a ferramenta iniciada em um projeto. Devolve se precisa gravar.
+    pub fn lembrar_ferramenta(&mut self, caminho: &str, ferramenta: Ferramenta) -> bool {
+        let chave = ferramenta.chave();
+        self.ferramentas.insert(caminho.to_string(), chave.to_string()).as_deref() != Some(chave)
+    }
+
+    /// Só as que este app conhece; um nome estranho no arquivo é ignorado.
+    pub fn ferramenta_de(nome: &str) -> Option<Ferramenta> {
+        FERRAMENTAS.into_iter().find(|f| f.chave() == nome)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn conversa(n: i64) -> Conversa {
+        Conversa { sessao: format!("s{n}"), nome: format!("c{n}"), pasta: "/p".into(), visto: n * FOLGA_MS }
+    }
+
+    #[test]
+    fn conversa_fixada_fica_alem_do_limite() {
+        let mut a = Arquivo::default();
+        a.lembrar(vec![conversa(1)]);
+        a.aplicar(Acao::FixarConversa { sessao: "s1".into(), fixar: true }, |_| unreachable!()).unwrap();
+        a.lembrar((2..60).map(conversa).collect());
+        assert_eq!(a.conversas.len(), CONVERSAS + 1);
+        assert_eq!(a.conversas.last().unwrap().sessao, "s1");
+        a.aplicar(Acao::FixarConversa { sessao: "s1".into(), fixar: false }, |_| unreachable!()).unwrap();
+        a.lembrar(vec![conversa(60)]);
+        assert_eq!(a.conversas.len(), CONVERSAS);
+        assert!(!a.conversas.iter().any(|c| c.sessao == "s1"));
+        assert!(a.aplicar(Acao::FixarConversa { sessao: "s1".into(), fixar: true }, |_| unreachable!()).is_err());
     }
 }

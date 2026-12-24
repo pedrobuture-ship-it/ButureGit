@@ -99,10 +99,14 @@ A tela **Sessões** mostra o que está aberto em cada projeto e quem está esper
   `claude` (ou outra ferramenta) e o app reconhece a conversa. Custa o mesmo que fora do app: é o mesmo programa.
 - **O terminal segue o projeto**: cada um mostra o seu. **Fixar** (alfinete) deixa uma conversa visível em todas as
   telas. Ele pode ficar à direita ou embaixo, e `Ctrl+'` mostra ou esconde.
-- Na tela Sessões a conversa abre ao lado da lista, com filtros por **esperando você** e **trabalhando**.
+- Na tela Sessões a conversa abre ao lado da lista, com filtros por **esperando você** e **trabalhando**, por projeto e
+  por ferramenta, e uma busca por conversa, projeto ou pasta.
+- **Fixados**: no topo da tela Sessões, os projetos em que você mais usa IA (não são os Favoritos da lateral). **Nova
+  sessão** no cartão abre direto a última ferramenta usada nele; a setinha traz as outras opções. Se o projeto já tiver
+  uma sessão aberta, aparece antes a janela com o aviso.
 - **Trazer para cá**: para uma conversa aberta em outro terminal. Saia dela lá (`/exit`) e o app a retoma sozinho.
   No Claude também dá para digitar `/bg` nela, que gasta um pouco mais.
-- **Recentes** retoma conversas já encerradas do Claude. O app avisa quando a mesma conversa está em dois lugares.
+- **Recentes** retoma conversas já encerradas do Claude. O alfinete mantém uma conversa no topo e na lista. O app avisa quando a mesma conversa está em dois lugares.
 - **Nova sessão** abre a ferramenta no projeto, já com uma tarefa se você quiser. Para o Claude, dá para usar um
   worktree separado, para duas sessões não mexerem nos mesmos arquivos.
 - Arraste uma tarefa até o terminal (ou **Enviar para a sessão**): o pedido aparece escrito e só vai quando você
@@ -125,7 +129,8 @@ A tela **Sessões** mostra o que está aberto em cada projeto e quem está esper
 - Sessões de IA: os comandos são montados pelo app a partir de uma lista fixa, sem opções que pulem permissões. O app
   lê pasta, nome e situação das sessões. Para listar as conversas antigas, lê dos arquivos de cada ferramenta só o
   título (ou a primeira frase que você escreveu), sem guardar nem enviar. Para retomar as que viu abertas, guarda o
-  identificador, o nome, a pasta e a data em `lateral.json`, na pasta de configurações (junto com os grupos).
+  identificador, o nome, a pasta e a data em `lateral.json`, na pasta de configurações (junto com os grupos, os fixados e
+  a última ferramenta usada em cada projeto).
 
 ## Desenvolver
 

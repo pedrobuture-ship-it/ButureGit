@@ -363,6 +363,20 @@ html:not(:has(.escuro)) .area-terminal { background: #fafafa; }
 .paleta-lista button[aria-selected='true'], .paleta-lista button:hover { background: var(--colorSubtleBackgroundSelected); }
 
 /* Sessões */
+.fixados, .grupo-sessoes { flex: none; }
+.fixados h2 { font-size: 16px; margin: 0; }
+.cartoes-fixados { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin-top: 8px; }
+.cartao-fixado { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.topo-cartao { display: flex; align-items: center; gap: 8px; align-self: stretch; min-width: 0; }
+.topo-cartao svg { flex: none; }
+.topo-cartao strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.situacao-cartao { font-size: 12px; }
+.situacao-cartao.esperando { color: var(--colorPaletteYellowForeground1); font-weight: 600; }
+.menu-longo { max-height: 50vh; overflow: auto; }
+.filtros-sessoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.filtros-sessoes > :first-child { flex: 1; min-width: 220px; max-width: 420px; }
+.titulo-grupo { gap: 2px; margin-bottom: 8px; }
+.titulo-grupo h2 { margin: 0 6px 0 0; }
 .nome-sessao { border: 0; background: transparent; padding: 0; color: inherit; font: inherit; font-weight: 600; text-align: left; }
 .nome-sessao:hover { text-decoration: underline; }
 .sessao.escolhida { box-shadow: inset 3px 0 0 var(--colorCompoundBrandStroke); background: var(--colorSubtleBackgroundSelected); }

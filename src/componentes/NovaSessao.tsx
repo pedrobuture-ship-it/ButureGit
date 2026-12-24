@@ -14,18 +14,18 @@ export function NovaSessao() {
   return <Formulario inicial={central.nova} />;
 }
 
-function Formulario({ inicial }: { inicial: { projeto?: string; tarefa?: string } }) {
+function Formulario({ inicial }: { inicial: { projeto?: string; tarefa?: string; ferramenta?: Ferramenta } }) {
   const { panorama } = useApp();
   const central = useCentral();
   const repos = [...panorama.repos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   const instaladas = central.painel.ferramentas.filter((f) => f.instalada);
   const [projeto, setProjeto] = useState(inicial.projeto ?? repos[0]?.id ?? '');
-  const [escolhida, setEscolhida] = useState<Ferramenta | ''>('');
+  const [escolhida, setEscolhida] = useState<Ferramenta | ''>(inicial.ferramenta ?? '');
   const [tarefa, setTarefa] = useState(inicial.tarefa ?? '');
   const [tarefas, setTarefas] = useState<Item[]>([]);
   const [worktree, setWorktree] = useState<boolean | null>(null);
   const [fundo, setFundo] = useState(false);
-  const ferramenta = escolhida || instaladas[0]?.ferramenta;
+  const ferramenta = escolhida || central.ferramentaDe(projeto);
 
   useEffect(() => {
     let vale = true;
