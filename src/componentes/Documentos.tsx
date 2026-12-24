@@ -17,6 +17,7 @@ import { cancelar, enviar, escolher, useEnvios } from '../envios';
 import type { Documento, Repo } from '../tipos';
 import { haQuanto, semAcento, tamanhoLegivel } from '../util';
 import { useEntrega } from './AcoesDeSessao';
+import { tocar } from '../sons';
 
 const ICONES = { imagem: ImageRegular, video: VideoRegular, pdf: DocumentPdfRegular, outro: DocumentRegular };
 const TIPOS: [Documento['especie'], string][] = [['imagem', 'Imagens'], ['video', 'Vídeos'], ['pdf', 'PDFs'], ['outro', 'Outros']];
@@ -197,7 +198,7 @@ export function Documentos({ repo }: { repo: Repo }) {
       titulo: nomes.length === 1 ? 'Excluir o arquivo?' : `Excluir ${nomes.length} arquivos?`, confirmar: 'Excluir',
       texto: `${nomes.length === 1 ? `"${nomes[0]}" vai` : 'Eles vão'} para a lixeira do sistema.`,
     });
-    if (ok) await mudar(async () => { for (const n of nomes) await api.excluirDocumento(repo.id, n); });
+    if (ok && (await mudar(async () => { for (const n of nomes) await api.excluirDocumento(repo.id, n); }))) tocar('papel');
   }
 
   const abrir = (d: Documento) => (d.especie === 'imagem' ? setJanela({ qual: 'ver', nome: d.nome }) : void tentar(() => api.abrirDocumento(repo.id, d.nome)));

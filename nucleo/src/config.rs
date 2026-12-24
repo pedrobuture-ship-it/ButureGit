@@ -46,6 +46,11 @@ pub struct Config {
     pub avisar_sessoes: bool,
     /// Quanto o mascote se mexe: "animado", "calmo" ou "desligado".
     pub mascote: String,
+    pub sons: bool,
+    /// De 0 a 100.
+    pub volume: u32,
+    /// A voz, os passos e a música do mascote.
+    pub sons_mascote: bool,
 }
 
 impl Default for Config {
@@ -64,6 +69,9 @@ impl Default for Config {
             git_email: String::new(),
             avisar_sessoes: true,
             mascote: "animado".into(),
+            sons: true,
+            volume: 50,
+            sons_mascote: true,
         }
     }
 }

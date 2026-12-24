@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { api, mensagemDe } from '../api';
 import { useCentral } from '../central';
 import { useApp } from '../contexto';
+import { falar } from '../sons';
 import type { Rota } from '../tipos';
 
 export type Assunto = 'usados' | 'notas' | 'pendente';
@@ -64,7 +65,11 @@ export function Respostas({ assunto, fechar }: { assunto: Assunto; fechar: () =>
 
     setResposta(null);
     responder().then(
-      (r) => vivo && setResposta(r),
+      (r) => {
+        if (!vivo) return;
+        setResposta(r);
+        falar(r.fala);
+      },
       (e) => vivo && setResposta({ fala: mensagemDe(e), linhas: [] }),
     );
     return () => {

@@ -16,6 +16,7 @@ import { useCentral } from '../central';
 import { useApp } from '../contexto';
 import type { Commit, Historico, Item, Ligacao, Perdido, Referencia, Repo, Revisao, Revisoes, Status } from '../tipos';
 import { dataHora, mesmoCommit } from '../util';
+import { tocar } from '../sons';
 
 const PAGINA = 200;
 
@@ -366,6 +367,7 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
   async function excluirTarefa(t: Item) {
     if (!(await perguntar({ titulo: 'Excluir tarefa?', texto: `"${t.titulo}" vai para a lixeira.`, confirmar: 'Excluir' }))) return;
     if (await tentar(() => api.excluir(repo.id, 'tarefa', t.arquivo), 'Movido para a lixeira')) {
+      tocar('papel');
       void carregarTarefas();
       void atualizar();
     }

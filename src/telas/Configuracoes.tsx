@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { Button, Field, Input, Radio, RadioGroup, SpinButton, Switch, Textarea } from '@fluentui/react-components';
+import { useRef, useState } from 'react';
+import { Button, Field, Input, Radio, RadioGroup, Slider, SpinButton, Switch, Textarea } from '@fluentui/react-components';
 import { api } from '../api';
 import { useApp } from '../contexto';
+import { experimentar, ouvirAmostra } from '../sons';
 import type { Config } from '../tipos';
 
 export function Configuracoes() {
@@ -20,6 +21,17 @@ export function Configuracoes() {
     }, 'Configurações salvas');
     if (ok) marcarSujo(false);
   }
+
+  const comSom = rascunho.sons ?? true;
+  const volume = rascunho.volume ?? 50;
+  const comButu = (rascunho.sonsMascote ?? true) && rascunho.mascote !== 'desligado';
+  // Uma nota quando o controle para, já no volume novo.
+  const provar = useRef(0);
+  const mudarVolume = (v: number) => {
+    mudar({ volume: v });
+    window.clearTimeout(provar.current);
+    provar.current = window.setTimeout(() => experimentar(v), 180);
+  };
 
   const programa = (chave: keyof Config['programas'], nome: string) => (
     <Field label={nome}>
@@ -56,6 +68,18 @@ export function Configuracoes() {
         <Field label="Contagem de uso" hint="Para o mascote dizer quais repositórios você mais usa. Fica só neste computador e guarda 90 dias.">
           <div><Button onClick={() => void tentar(() => api.apagarUso(), 'Contagem apagada')}>Apagar contagem</Button></div>
         </Field>
+      </section>
+
+      <section className="painel formulario">
+        <h2>Sons</h2>
+        <Switch label="Sons do app" checked={comSom} onChange={(_, d) => mudar({ sons: d.checked })} />
+        <Field label={`Volume: ${volume}%`}>
+          <Slider className="volume" aria-label="Volume dos sons" min={0} max={100} value={volume} disabled={!comSom} onChange={(_, d) => mudarVolume(d.value)} />
+        </Field>
+        <Field hint="A voz, os passos e a música quando ele dança. Com o mascote desligado, ele fica mudo.">
+          <Switch label="Sons do Butu" checked={rascunho.sonsMascote ?? true} disabled={!comSom || rascunho.mascote === 'desligado'} onChange={(_, d) => mudar({ sonsMascote: d.checked })} />
+        </Field>
+        <div><Button disabled={!comSom || !volume} onClick={() => ouvirAmostra(volume, comButu)}>Ouvir</Button></div>
       </section>
 
       <section className="painel formulario">

@@ -20,6 +20,7 @@ pub mod modelos;
 pub mod plataforma;
 pub mod remoto;
 pub mod servico;
+pub mod sons;
 pub mod vigia;
 
 pub use erro::{Erro, Resultado};

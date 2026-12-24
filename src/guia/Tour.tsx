@@ -6,6 +6,7 @@ import { Mascote } from '../componentes/Mascote';
 import { useApp } from '../contexto';
 import type { Estado } from '../lemure/animacao';
 import type { Modo } from '../mascote';
+import { falar } from '../sons';
 import type { Rota } from '../tipos';
 import type { Passo } from './passos';
 
@@ -68,6 +69,7 @@ export function Tour({ passos, rota, modo, fechar }: { passos: Passo[]; rota: Ro
   useEffect(() => {
     if (passo.rota) void ir(passo.rota);
     setFalando(true);
+    falar(passo.fala);
     const calar = window.setTimeout(() => setFalando(false), FALA_MS);
     if (!parado) guia.current?.animate?.([{ translate: '0 0' }, { translate: '0 -22px', offset: 0.5 }, { translate: '0 0' }], 360);
     return () => window.clearTimeout(calar);

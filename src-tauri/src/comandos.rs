@@ -21,6 +21,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
+use crate::som::{Pedido, Som};
 use crate::Estado;
 
 #[derive(Serialize)]
@@ -668,4 +669,20 @@ pub async fn pedido_documentos(estado: State<'_, Estado>, projeto: String, nomes
 #[tauri::command]
 pub async fn quadros_documento(estado: State<'_, Estado>, projeto: String, nome: String, quantos: u32) -> Resposta<String> {
     em_segundo_plano(estado, move |s| s.quadros_documento(&projeto, &nome, quantos)).await
+}
+
+#[tauri::command]
+pub fn tocar_som(estado: State<'_, Som>, som: String, volume: u32) {
+    estado.pedir(Pedido::Tocar { som, volume });
+}
+
+#[tauri::command]
+pub fn falar_som(estado: State<'_, Som>, texto: String, volume: u32) {
+    estado.pedir(Pedido::Falar { texto, volume });
+}
+
+/// Sem volume, a música para.
+#[tauri::command]
+pub fn dancar_som(estado: State<'_, Som>, volume: Option<u32>) {
+    estado.pedir(Pedido::Dancar(volume));
 }

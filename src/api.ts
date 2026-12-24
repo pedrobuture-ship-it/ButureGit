@@ -113,6 +113,9 @@ export const api = {
   copiarCaminhos: (projeto: string, nomes: string[]) => invoke<void>('copiar_caminhos', { projeto, nomes }),
   pedidoDocumentos: (projeto: string, nomes: string[]) => invoke<string>('pedido_documentos', { projeto, nomes }),
   quadrosDocumento: (projeto: string, nome: string, quantos: number) => invoke<string>('quadros_documento', { projeto, nome, quantos }),
+  tocarSom: (som: string, volume: number) => invoke<void>('tocar_som', { som, volume }),
+  falarSom: (texto: string, volume: number) => invoke<void>('falar_som', { texto, volume }),
+  dancarSom: (volume: number | null) => invoke<void>('dancar_som', { volume }),
   notasRecentes: () => invoke<NotaRecente[]>('notas_recentes'),
   github: (projeto: string) => invoke<{ issues: EntradaGitHub[]; prs: EntradaGitHub[] }>('github', { projeto }),
 };

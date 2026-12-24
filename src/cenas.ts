@@ -1,5 +1,6 @@
 /** As cenas dos lêmures: o que passa e some (entrega, carimbo, arquivo) e o que as baias comemoram. */
 import { useEffect, useState } from 'react';
+import { tocar } from './sons';
 
 export type Cena =
   | { tipo: 'push'; projeto: string; estado: 'indo' | 'ok' | 'falha'; texto?: string }
@@ -9,7 +10,11 @@ export type Cena =
 
 const palcos = new Set<(c: Cena) => void>();
 /** Qualquer parte do app pede uma cena; o Palco desenha. */
-export const encenar = (c: Cena) => palcos.forEach((p) => p(c));
+export const encenar = (c: Cena) => {
+  // O fim do push já tem o som da reação.
+  if (c.tipo === 'push' ? c.estado === 'indo' : true) tocar(({ push: 'passos', chegou: 'chegou', carimbo: 'carimbo', arquivo: 'gaveta' } as const)[c.tipo]);
+  palcos.forEach((p) => p(c));
+};
 export const ouvirCenas = (p: (c: Cena) => void) => {
   palcos.add(p);
   return () => void palcos.delete(p);

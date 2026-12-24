@@ -16,6 +16,7 @@ import { Confirmacao } from './componentes/Confirmacao';
 import { ContextoApp, type Contexto, type Pergunta } from './contexto';
 import { Palco } from './componentes/Palco';
 import { reagir } from './mascote';
+import { ajustarSons, tocar, useSonsDosGestos } from './sons';
 import { Tour } from './guia/Tour';
 import type { Passo } from './guia/passos';
 import { Ajuda } from './telas/Ajuda';
@@ -76,6 +77,7 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
   const avisar = useCallback<Contexto['avisar']>(
     (texto, tipo = 'info') => {
       if (tipo === 'error') reagir('erro');
+      if (tipo === 'success') tocar('ok');
       dispatchToast(<Toast><ToastTitle>{texto}</ToastTitle></Toast>, { intent: tipo, timeout: tipo === 'error' ? 8000 : 3500 });
     },
     [dispatchToast],
@@ -109,7 +111,10 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
   const recarregarConfig = useCallback(async () => setConfig(await api.config()), [setConfig]);
 
   const perguntar = useCallback(
-    (p: Pergunta) => new Promise<boolean>((responder) => setPergunta({ ...p, responder })),
+    (p: Pergunta) => {
+      tocar('pergunta');
+      return new Promise<boolean>((responder) => setPergunta({ ...p, responder }));
+    },
     [],
   );
 
@@ -168,6 +173,9 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
       window.clearInterval(relogio);
     };
   }, [atualizar, recarregarConfig, descartar, perguntar]);
+
+  useEffect(() => { if (config) ajustarSons(config); }, [config]);
+  useSonsDosGestos();
 
   const marcarSujo = useCallback((v: boolean) => { sujo.current = v; }, []);
 

@@ -1,6 +1,7 @@
 /** O humor do mascote: o que o app está fazendo vira uma cara. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { anotarFeito, encenar } from './cenas';
+import { musica, tocar, type SomDoApp, type SomDoButu } from './sons';
 import type { Repo } from './tipos';
 
 export type Humor =
@@ -29,8 +30,18 @@ const IMPORTANTES: Humor[] = ['erro', 'feita', 'push', 'esperando', 'trabalhando
 
 type Ouvinte = (h: Humor, virar?: boolean) => void;
 const ouvintes = new Set<Ouvinte>();
-/** Qualquer parte do app pode pedir uma reação. Com `virar`, ele vira a cabeça (troca de tela). */
-export const reagir = (h: Humor, virar = false) => ouvintes.forEach((o) => o(h, virar));
+const SOM_DA_REACAO: Partial<Record<Humor, SomDoApp>> = {
+  erro: 'erro', feita: 'feita', push: 'push', novaTarefa: 'nova', commit: 'commit', anotou: 'nota', baixou: 'ok', favorito: 'favorito',
+};
+/** Qualquer parte do app pode pedir uma reação. Com `virar`, ele vira a cabeça (troca de tela), sem som. */
+export const reagir = (h: Humor, virar = false) => {
+  const som = SOM_DA_REACAO[h];
+  if (som && !virar) tocar(som);
+  ouvintes.forEach((o) => o(h, virar));
+};
+const SOM_DA_GRACINHA: Partial<Record<Humor, SomDoButu>> = { feliz: 'feliz', bocejo: 'bocejo', assobio: 'assobio' };
+/** Sozinho, ele só faz barulho de vez em quando. */
+const BARULHO_MS = 10 * 60_000;
 
 /** Depois da última tecla, por quanto tempo ainda conta como mexendo no terminal. */
 const DIGITANDO_MS = 3000;
@@ -78,6 +89,8 @@ export function useHumor(base: 'deBoas' | 'trabalhando' | 'esperando', modo: Mod
   const relogio = useRef(0);
   const vez = useRef(0);
   const cliques = useRef<number[]>([]);
+  // Começa contando de agora: nada de barulho logo ao abrir.
+  const barulho = useRef(Date.now());
 
   const mostrar = useCallback(
     (humor: Humor, virar = false, ms = humor === 'feita' ? 3500 : 2200) => {
@@ -115,6 +128,7 @@ export function useHumor(base: 'deBoas' | 'trabalhando' | 'esperando', modo: Mod
         dormiu = false;
         setDormindo(false);
         mostrar('surpreso');
+        if (modo === 'animado') tocar('opa');
       }
       sono = window.setTimeout(() => {
         dormiu = true;
@@ -137,7 +151,15 @@ export function useHumor(base: 'deBoas' | 'trabalhando' | 'esperando', modo: Mod
     let proxima = 0;
     const agendar = () => {
       proxima = window.setTimeout(() => {
-        if (!document.hidden && !(atual.current && atual.current.ate > Date.now())) mostrar(sortear(GRACINHAS), false, 1600);
+        if (!document.hidden && !(atual.current && atual.current.ate > Date.now())) {
+          const graca = sortear(GRACINHAS);
+          mostrar(graca, false, 1600);
+          const som = SOM_DA_GRACINHA[graca];
+          if (som && document.hasFocus() && Date.now() - barulho.current > BARULHO_MS) {
+            barulho.current = Date.now();
+            tocar(som);
+          }
+        }
         agendar();
       }, 8000 + Math.random() * 7000);
     };
@@ -150,6 +172,7 @@ export function useHumor(base: 'deBoas' | 'trabalhando' | 'esperando', modo: Mod
     cliques.current = [...cliques.current.filter((c) => agora - c < 2500), agora];
     const demais = cliques.current.length >= 5;
     mostrar(demais ? 'tonto' : 'apanhou', false, demais ? 3500 : 650);
+    tocar(demais ? 'tonto' : 'ai');
   }, [mostrar]);
 
   const dancar = useCallback(() => {
@@ -157,6 +180,8 @@ export function useHumor(base: 'deBoas' | 'trabalhando' | 'esperando', modo: Mod
     setReacao(null);
     setDancando((d) => !d);
   }, []);
+
+  useEffect(() => musica(dancando), [dancando]);
 
   // Dançando ele não dorme nem foca, mas ainda avisa quando uma IA espera a pessoa.
   const calmo: Humor = dormindo ? 'dormindo' : mexendo ? 'trabalhando' : 'deBoas';

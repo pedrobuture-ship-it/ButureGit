@@ -9,6 +9,7 @@ import { useApp } from '../contexto';
 import type { Edicao, Item, Prioridade, Repo, Status, Tipo } from '../tipos';
 import { dataDe, isoDe, paraBase64, PRIORIDADES, STATUS } from '../util';
 import { Markdown } from './Markdown';
+import { tocar } from '../sons';
 
 const TEXTOS_DATA = {
   days: ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'],
@@ -104,6 +105,7 @@ export function Editor({ repo, tipo, item, sumiu, aoSalvar, aoExcluir, inicial, 
     if (!base) return;
     const ok = await perguntar({ titulo: `Excluir ${tipo}?`, texto: `"${base.titulo}" vai para a lixeira.`, confirmar: 'Excluir' });
     if (ok && (await tentar(() => api.excluir(repo.id, tipo, base.arquivo), 'Movido para a lixeira'))) {
+      tocar('papel');
       marcarSujo(false);
       aoExcluir();
       void atualizar();

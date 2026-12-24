@@ -35,6 +35,7 @@ import sala from '../escritorio/sala.png';
 import tomada from '../escritorio/tomada.png';
 import { corDoProjeto, usePintado } from '../escritorio/pintar';
 import { IconeProjeto } from '../icones';
+import { tocar } from '../sons';
 import type { Aba, Commit, Item, Repo, Sessao } from '../tipos';
 import { estaParado, haQuanto, ordenarTarefas } from '../util';
 
@@ -107,6 +108,7 @@ function useFeito(projeto: string, baia: React.RefObject<HTMLDivElement | null>)
       // No calmo, só a tarefa concluída.
       if (!f || (modo === 'calmo' && f !== 'arrancou')) return;
       setFeito(f);
+      tocar(f === 'arrancou' ? 'rasgo' : 'papeis');
       window.clearTimeout(relogio);
       relogio = window.setTimeout(() => setFeito(null), 4000);
     };

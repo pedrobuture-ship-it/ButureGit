@@ -1,6 +1,6 @@
 # ButureGit
 
-App desktop (Tauri 2 + Rust + React 19 + Fluent UI 9). Planos aprovados em `PLANO.md` e `PLANO-COMMITS.md`; uso em `README.md`.
+App desktop (Tauri 2 + Rust + React 19 + Fluent UI 9). Planos em `PLANO.md`, `PLANO-COMMITS.md` e `PLANO-SONS.md`; uso em `README.md`.
 
 ## Decisões da pessoa dona do projeto
 - Não reaproveitar código de outros projetos dela.
@@ -33,6 +33,8 @@ App desktop (Tauri 2 + Rust + React 19 + Fluent UI 9). Planos aprovados em `PLAN
 - Documentos (`dados/documentos.rs`): sempre em `pasta_base`, nunca na ButureGitNotes nem no Git. A cópia cresce em
   `.parcial-*` e só ganha o nome no fim, sem passar por cima de nada. Só abre extensões da lista `pode_abrir`. Podem ter
   muitos GB: nunca ler um inteiro na memória nem segurar a trava `escrita` durante a cópia.
+- Sons: sintetizados em `nucleo/src/sons.rs`, tocados por `src-tauri/src/som.rs`, decididos em `src/sons.ts`. Nunca ao
+  passar o mouse, ao digitar ou no terminal. Som novo entra em `NOMES`. Em testes, nunca tocar nas caixas de som da pessoa.
 - `src/icones.tsx`: o nome do ícone fica gravado em `lateral.json`; não renomear os que já existem.
 - Pergunta de confirmação dentro de uma janela abre dentro dela (`JanelaItem.tsx`): vinda de fora, a janela fica
   inacessível para o teclado ao fechar a pergunta.

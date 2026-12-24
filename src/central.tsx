@@ -6,6 +6,7 @@ import {
   assinar, atalhoMostrar, criarTela, escreverSemEnviar, fecharTela, ocupadas, tela, telas, versaoAtual, type Ligar, type Tela,
 } from './terminais';
 import type { Antiga, AcaoLateral, Ferramenta, Lateral, Painel, Rota, Sessao } from './tipos';
+import { tocar } from './sons';
 
 export type Cheio = 'nada' | 'app' | 'terminal';
 export type Posicao = 'direita' | 'baixo';
@@ -186,6 +187,7 @@ export function useCriarCentral({ rota, ir, contexto }: {
         const olho = document.hasFocus() && s.terminal !== null && s.terminal === naTela.current;
         if (s.situacao === 'esperando' && antes.current.get(s.chave) !== 'esperando' && !olho) {
           const nome = s.nome ?? s.ferramentaNome;
+          tocar('chamado');
           avisar(`${nome} está esperando você`, 'info');
           if (avisarSistema && !document.hasFocus()) void api.avisarSistema('Uma sessão de IA espera você', nome).catch(() => {});
         }

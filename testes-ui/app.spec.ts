@@ -1252,7 +1252,7 @@ const menuDoMascote = async (page: Page, opcao: string) => {
 const balao = (page: Page) => page.locator('.balao-mascote');
 const tour = (page: Page) => page.getByRole('dialog', { name: 'Tour guiado' });
 /** O que o tour e o menu podem chamar: só leitura, e a visita ao trocar de projeto. */
-const SO_LEITURA = /^(plugin:.*|config_ler|panorama|lateral|mudar_lateral|painel_sessoes|itens|todas_tarefas|historico|commit|diff|revisoes|vinculos_perdidos|alteracoes|diff_alteracao|conversas|github|uso|notas_recentes|terminais_ocupados|destino_das_notas|ler_anexo)$/;
+const SO_LEITURA = /^(plugin:.*|config_ler|panorama|lateral|mudar_lateral|painel_sessoes|itens|todas_tarefas|historico|commit|diff|revisoes|vinculos_perdidos|alteracoes|diff_alteracao|conversas|github|uso|notas_recentes|terminais_ocupados|destino_das_notas|ler_anexo|tocar_som|falar_som|dancar_som)$/;
 
 async function nadaGravado(page: Page) {
   const feitas = await page.evaluate(() => (window as any).__simulado.estado.chamadas as { cmd: string; args: any }[]);
@@ -1750,4 +1750,87 @@ test('cenas: marcar um commit como revisado chama o carimbo', async ({ page }) =
   await page.getByRole('tab', { name: /Commits/ }).click();
   await page.getByRole('button', { name: /^Marcar como revisado/ }).first().click();
   await expect(page.locator('.palco')).toContainText('Revisado!');
+});
+
+const sons = async (page: Page) => ((await chamadas(page, 'tocar_som')) as any[]).map((c) => c.args.som);
+const esquecerChamadas = (page: Page) => page.evaluate(() => { (window as any).__simulado.estado.chamadas.length = 0; });
+
+test('sons: um por gesto, nenhum ao digitar ou passar o mouse', async ({ page }) => {
+  await abrir(page);
+  await esquecerChamadas(page);
+  await page.getByRole('button', { name: 'Tarefas' }).first().hover();
+  await page.getByRole('button', { name: 'Busca' }).click();
+  await page.getByPlaceholder('Repositórios, tarefas e notas').fill('alfa');
+  await page.getByRole('button', { name: 'Configurações' }).click();
+  await page.getByRole('switch', { name: 'Procurar também em pastas ocultas' }).click();
+  expect(await sons(page)).toEqual(['aba', 'aba', 'liga']);
+  expect(((await chamadas(page, 'tocar_som')) as any[])[0].args.volume).toBe(50);
+});
+
+test('sons: o volume se ouve antes de salvar, e desligado o app fica mudo', async ({ page }) => {
+  await abrir(page);
+  await page.getByRole('button', { name: 'Configurações' }).click();
+  await page.getByRole('slider', { name: 'Volume dos sons' }).fill('20');
+  await expect.poll(async () => ((await chamadas(page, 'tocar_som')) as any[]).some((c) => c.args.som === 'nova' && c.args.volume === 20)).toBe(true);
+  await page.getByRole('button', { name: 'Ouvir' }).click();
+  await expect.poll(async () => ((await chamadas(page, 'falar_som')) as any[]).map((c) => c.args.volume)).toEqual([20]);
+  await page.getByRole('switch', { name: 'Sons do app' }).click();
+  await expect(page.getByRole('button', { name: 'Ouvir' })).toBeDisabled();
+  // O simulado passa a devolver o que foi salvo.
+  await page.evaluate(() => {
+    const tauri = (window as any).__TAURI_INTERNALS__;
+    const antes = tauri.invoke;
+    let salva: any = null;
+    tauri.invoke = async (c: string, a: any) => {
+      if (c === 'config_salvar') salva = a.config;
+      const r = await antes(c, a);
+      return c === 'config_ler' && salva ? salva : r;
+    };
+  });
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByText('Configurações salvas').first()).toBeVisible();
+  const salva = ((await chamadas(page, 'config_salvar')) as any[])[0].args.config;
+  expect([salva.sons, salva.volume]).toEqual([false, 20]);
+  await page.waitForTimeout(300);
+  await esquecerChamadas(page);
+  await page.getByRole('button', { name: 'Tarefas' }).first().click();
+  await page.getByRole('button', { name: /^Mascote:/ }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Dançar' }).click();
+  expect(await sons(page)).toEqual([]);
+  expect(await chamadas(page, 'dancar_som')).toEqual([]);
+});
+
+test('sons: o Butu reclama do cutucão, dança com música e fala no tour', async ({ page }) => {
+  await abrir(page);
+  await page.evaluate(() => (window as any).__simulado.estado.painel.sessoes.splice(0, 2));
+  const mascote = page.getByRole('button', { name: /^Mascote:/ });
+  await expect(mascote).toHaveAccessibleName('Mascote: de boas', { timeout: 15000 });
+  await mascote.click();
+  await expect.poll(() => sons(page)).toContain('ai');
+  const danca = async () => ((await chamadas(page, 'dancar_som')) as any[]).map((c) => c.args.volume);
+  await mascote.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Dançar' }).click();
+  await expect.poll(danca).toEqual([50]);
+  await mascote.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Parar de dançar' }).click();
+  await expect.poll(danca).toEqual([50, null]);
+  await mascote.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Fazer o tour' }).click();
+  await expect.poll(async () => (await chamadas(page, 'falar_som')).length).toBe(1);
+  await page.getByRole('button', { name: 'Próximo' }).click();
+  await expect.poll(async () => (await chamadas(page, 'falar_som')).length).toBe(2);
+});
+
+test('sons: a IA que passa a esperar chama uma vez, e o erro tem o seu som', async ({ page }) => {
+  await abrir(page);
+  await page.evaluate(() => Object.assign((window as any).__simulado.estado.painel.sessoes[0], { situacao: 'trabalhando' }));
+  await page.waitForTimeout(3500);
+  await esquecerChamadas(page);
+  await page.evaluate(() => Object.assign((window as any).__simulado.estado.painel.sessoes[0], { situacao: 'esperando' }));
+  await expect.poll(() => sons(page), { timeout: 10000 }).toContain('chamado');
+  await page.waitForTimeout(3500);
+  expect((await sons(page)).filter((s) => s === 'chamado')).toHaveLength(1);
+  await trocarComando(page, 'panorama', 0, 'Disco sumiu');
+  await atualizarTudo(page);
+  await expect.poll(() => sons(page)).toContain('erro');
 });

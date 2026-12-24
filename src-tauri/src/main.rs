@@ -4,6 +4,7 @@
 #[cfg(feature = "captura")]
 mod captura;
 mod comandos;
+mod som;
 
 use std::sync::{Arc, Mutex};
 
@@ -48,6 +49,7 @@ fn main() {
         // Só o lado Rust usa: a interface não ganha permissão nenhuma.
         .plugin(tauri_plugin_dialog::init())
         .manage(Estado { servico: Arc::new(Servico::default()), area: Area::default(), vigia: Mutex::new(None) })
+        .manage(som::Som::novo())
         .setup(|app| {
             ligar_vigia(app.handle());
             #[cfg(feature = "captura")]
@@ -142,6 +144,9 @@ fn main() {
             comandos::copiar_caminhos,
             comandos::pedido_documentos,
             comandos::quadros_documento,
+            comandos::tocar_som,
+            comandos::falar_som,
+            comandos::dancar_som,
         ])
         .run(tauri::generate_context!())
         .expect("não foi possível abrir o ButureGit");
