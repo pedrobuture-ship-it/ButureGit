@@ -37,7 +37,9 @@ FOLHAS = {
     "varrendo": (1, 1, [(170, {"varrendo": 0})]),
     "lupa": (1, 1, [(150, {"lupa": 0})]),
     "cesto": (1, 1, [(160, {"cesto": 0})]),
-    "entregador": (2, 2, [(110, {"levando-a": 0, "levando-b": 1}), (100, {"voltando-a": 2, "voltando-b": 3})]),
+    # A corrida do entregador, em quatro passos.
+    "corrida-carregando": (2, 2, [(110, {f"levando-{i + 1}": i for i in range(4)})]),
+    "corrida-vazio": (2, 2, [(100, {f"voltando-{i + 1}": i for i in range(4)})]),
     "reuniao": (2, 2, [(100, {"sentado": 0, "mao": 1, "digitando": 2}), (240, {"mesa": 3})]),
     "janelas": (3, 1, [(72, {"janela-manha": 0, "janela-tarde": 1, "janela-noite": 2})]),
     "arquivista": (2, 1, [(150, {"arquivista-a": 0, "arquivista-b": 1})]),

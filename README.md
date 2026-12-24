@@ -171,7 +171,7 @@ No Arch, o WebKit do Playwright precisa de `libicu*.so.74` e `libxml2.so.2` (do 
 
 ## Windows
 
-O código específico está em `nucleo/src/plataforma/windows.rs`. O workflow `.github/workflows/windows.yml`
+O código específico está em `nucleo/src/plataforma/windows.rs`. O workflow `.github/workflows/instaladores.yml`
 roda os testes do núcleo e gera o instalador (manualmente, na aba Actions, ou ao criar uma tag `v*`).
 O instalador da 0.8.0 já foi instalado e aberto em um Windows de verdade; só a tela de resumo de um projeto foi
 conferida lá.

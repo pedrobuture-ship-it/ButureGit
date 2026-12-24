@@ -575,6 +575,12 @@ html:not(:has(.escuro)) .area-terminal { background: #fafafa; }
 .passagem .ator img, .lugar.esperando .ator img { animation: var(--ritmo, 0.5s) steps(1) infinite; }
 .passagem .ator .quadro-0, .lugar.esperando .ator .quadro-0 { animation-name: quadro-0; }
 .passagem .ator .quadro-1, .lugar.esperando .ator .quadro-1 { animation-name: quadro-1; }
+/* Quem corre tem quatro passos: cada um aparece num quarto do ciclo. */
+.ator.corrida img + img { position: absolute; left: 0; bottom: 0; }
+.passagem .ator.corrida img { visibility: hidden; animation: passo-da-corrida 0.56s steps(1) infinite; animation-delay: calc((var(--passo) - 4) * 0.14s); }
+@keyframes passo-da-corrida { 0% { visibility: visible; } 25%, 100% { visibility: hidden; } }
+.passagem.quieta .ator.corrida img { animation: none; }
+.passagem.quieta .ator.corrida .quadro-0 { visibility: visible; }
 /* Carimbo e arquivo mudam de pose uma vez. */
 .passagem-carimbo .ator img { --ritmo: 1.4s; animation-iteration-count: 1; animation-fill-mode: forwards; }
 .passagem-carimbo .ator .quadro-0 { animation-name: some; }
