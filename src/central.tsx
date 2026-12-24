@@ -52,7 +52,7 @@ export function ler<T>(chave: string, padrao: T): T {
     return padrao;
   }
 }
-const guardar = (chave: string, valor: unknown) => localStorage.setItem(chave, JSON.stringify(valor));
+export const guardar = (chave: string, valor: unknown) => localStorage.setItem(chave, JSON.stringify(valor));
 /** Só redesenha quando algo mudou. */
 const seMudou = <T,>(novo: T) => (antigo: T) => (JSON.stringify(antigo) === JSON.stringify(novo) ? antigo : novo);
 const identidade = (a: Anterior) => `${a.projeto}|${a.sessao ?? (a.shell ? 'shell' : a.titulo)}`;

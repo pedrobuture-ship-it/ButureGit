@@ -116,6 +116,8 @@ A tela **Sessões** mostra o que está aberto em cada projeto e quem está esper
 
 - **Terminal** abre, dentro do app, o seu shell na pasta do projeto (o do sistema fica em **Abrir em**). Digite
   `claude` (ou outra ferramenta) e o app reconhece a conversa. Custa o mesmo que fora do app: é o mesmo programa.
+- **Lado a lado**: com dois ou mais terminais abertos, o botão de grade mostra até quatro de uma vez, de qualquer
+  projeto. O botão de ampliar de cada um volta a ele sozinho.
 - **O terminal segue o projeto**: cada um mostra o seu. **Fixar** (alfinete) deixa uma conversa visível em todas as
   telas. Ele pode ficar à direita ou embaixo, e `Ctrl+'` mostra ou esconde.
 - Na tela Sessões a conversa abre ao lado da lista, com filtros por **esperando você** e **trabalhando**, por projeto e

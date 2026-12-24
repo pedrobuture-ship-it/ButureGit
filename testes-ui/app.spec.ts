@@ -1886,3 +1886,24 @@ test.describe('em inglês', () => {
     await expect(page.getByRole('button', { name: /^Configurações$/ }).first()).toBeVisible();
   });
 });
+
+test('terminais: ver sessões lado a lado e voltar a uma de cada vez', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'alfa', exact: true }).first().click();
+  await page.keyboard.press('Control+\'');
+  const painel = page.getByRole('region', { name: 'Sessões abertas' });
+  await expect(painel.getByRole('tab')).toHaveCount(1);
+  // Com um terminal só não há o que pôr lado a lado.
+  await expect(painel.getByRole('button', { name: 'Ver sessões lado a lado' })).toHaveCount(0);
+  await painel.getByRole('button', { name: 'Novo terminal neste projeto' }).click();
+  await painel.getByRole('button', { name: 'Ver sessões lado a lado' }).click();
+  await expect(painel.locator('.celula')).toHaveCount(2);
+  await expect(painel.locator('.celula .xterm')).toHaveCount(2);
+  await painel.getByRole('button', { name: 'Novo terminal neste projeto' }).click();
+  await expect(painel.locator('.celula')).toHaveCount(3);
+  if (process.env.FOTOS) await page.screenshot({ path: `${process.env.FOTOS}/grade.png` });
+  await painel.locator('.celula').first().getByRole('button', { name: /^Ver só / }).click();
+  await expect(painel.locator('.celula')).toHaveCount(0);
+  await expect(painel.locator('.xterm')).toHaveCount(1);
+  expect(erros).toEqual([]);
+});
