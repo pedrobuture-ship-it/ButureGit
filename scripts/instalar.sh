@@ -11,5 +11,7 @@ install -Dm644 src-tauri/icons/icone.svg "$dados/icons/hicolor/scalable/apps/but
 mkdir -p "$dados/applications"
 # Caminho completo: o menu nem sempre tem ~/.local/bin no PATH.
 sed "s|^Exec=.*|Exec=\"$HOME/.local/bin/buturegit\"|" empacotamento/buturegit.desktop > "$dados/applications/buturegit.desktop"
+# O KDE só relê o ícone quando o atalho muda; sem isto a barra de tarefas pode ficar sem ícone.
+echo "X-ButureGit-Instalado=$(date +%s)" >> "$dados/applications/buturegit.desktop"
 command -v kbuildsycoca6 >/dev/null && kbuildsycoca6 >/dev/null 2>&1 || true
 echo "Instalado. Procure por ButureGit no menu."
