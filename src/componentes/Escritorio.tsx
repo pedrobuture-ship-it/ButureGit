@@ -1,7 +1,8 @@
-/** A Visão geral como um escritório: cada mesa é um projeto, e tudo o que aparece nela vem de um dado dele. */
-import { useEffect, useState, type CSSProperties } from 'react';
+/** A Visão geral como um escritório de baias: cada baia é um projeto, e tudo o que aparece nela vem de um dado dele. */
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Button } from '@fluentui/react-components';
 import { Star16Filled } from '@fluentui/react-icons';
+import { api } from '../api';
 import { useCentral } from '../central';
 import { useApp } from '../contexto';
 import acenandoA from '../escritorio/acenando-a.png';
@@ -22,21 +23,20 @@ import mural from '../escritorio/mural.png';
 import normal from '../escritorio/normal.png';
 import normalRoupa from '../escritorio/normal-roupa.png';
 import pilha from '../escritorio/pilha.png';
-import placa from '../escritorio/placa.png';
-import postIt from '../escritorio/post-it.png';
 import sala from '../escritorio/sala.png';
 import tomada from '../escritorio/tomada.png';
 import { CORES, pintar } from '../escritorio/pintar';
 import { IconeProjeto } from '../icones';
-import type { Aba, Repo, Sessao } from '../tipos';
-import { estaParado, haQuanto } from '../util';
+import type { Aba, Commit, Item, Repo, Sessao } from '../tipos';
+import { estaParado, haQuanto, ordenarTarefas } from '../util';
 
-/** Medidas da sala, em pontos do desenho. */
-const LARGURA = 1136;
-const ALTURA = 338;
-const MESAS = 4;
-const PRIMEIRA = 200;
-const PASSO = 212;
+/** Medidas de uma baia, em pontos do desenho. */
+const LARGURA = 380;
+const ALTURA = 272;
+const BAIAS = 3;
+/** Trechos do desenho da sala (1136×338) que servem de fundo: parede lisa, janela com plantas e café. */
+const SALA = { largura: 1136, altura: 338, topo: 64 };
+const FUNDOS = { parede: 500, janela: 0, cafe: 756 };
 
 type Estado = 'acenando' | 'codando' | 'normal' | 'dormindo';
 /** Os desenhos de cada estado, com a máscara da roupa. Dois quadros quando se mexe. */
@@ -55,7 +55,7 @@ interface Projeto {
   cor: string;
 }
 
-/** Posição de uma peça, em porcentagem da sala: a cena inteira cresce e encolhe junto. */
+/** Posição de uma peça, em porcentagem da baia: a cena inteira cresce e encolhe junto. */
 const em = (x: number, y: number, w: number, h?: number): CSSProperties => ({
   left: `${(x / LARGURA) * 100}%`, top: `${(y / ALTURA) * 100}%`, width: `${(w / LARGURA) * 100}%`,
   height: h === undefined ? undefined : `${(h / ALTURA) * 100}%`,
@@ -65,7 +65,14 @@ const Peca = ({ src, x, y, w }: { src: string; x: number; y: number; w: number }
   <img className="peca" src={src} alt="" draggable={false} style={em(x, y, w)} />
 );
 
-function Lemure({ estado, cor, x }: { estado: Estado; cor: string; x: number }) {
+const Fundo = ({ de }: { de: keyof typeof FUNDOS }) => (
+  <img
+    className="sala" src={sala} alt="" draggable={false}
+    style={{ ...em(-FUNDOS[de], -SALA.topo, SALA.largura, SALA.altura) }}
+  />
+);
+
+function Lemure({ estado, cor }: { estado: Estado; cor: string }) {
   const [quadros, setQuadros] = useState<string[] | null>(null);
   useEffect(() => {
     let vale = true;
@@ -76,75 +83,113 @@ function Lemure({ estado, cor, x }: { estado: Estado; cor: string; x: number }) 
   }, [estado, cor]);
   const mostrados = quadros ?? DESENHOS[estado].map(([base]) => base);
   return (
-    <span className={`lemure-mesa ${estado}`} style={em(x, 104, 220, 212)} data-estado={estado}>
+    <span className={`lemure-mesa ${estado}`} style={em(6, 40, 220, 212)} data-estado={estado}>
       {mostrados.map((src, i) => <img key={i} className={`quadro-${i}`} src={src} alt="" draggable={false} />)}
     </span>
   );
 }
 
-function selo({ r, estado, sessao }: Projeto) {
-  const partes: string[] = [];
-  if (estado === 'acenando') partes.push('IA espera você');
-  else if (estado === 'codando') partes.push('IA codando');
-  else if (sessao) partes.push('IA aberta');
-  if (r.erro) partes.push('Erro');
-  else if (r.commits === 0) partes.push('Nenhum commit');
-  if (r.alteracoes) partes.push(`${r.alteracoes} sem commit`);
-  if (r.semPush) partes.push(`${r.semPush} sem push`);
-  if (!r.remoto && !r.erro) partes.push('Sem remoto');
-  if (estado === 'dormindo') partes.push(`Parado ${haQuanto(r.ultimoCommit)}`);
-  return partes.join(' · ') || 'Em dia';
+/** O que o andar tem a dizer, em etiquetas. A cor só repete o texto. */
+function avisos({ r, estado, sessao }: Projeto): [string, string][] {
+  const lista: [string, string][] = [];
+  if (estado === 'acenando') lista.push(['IA espera você', 'espera']);
+  else if (estado === 'codando') lista.push(['IA codando', 'ia']);
+  else if (sessao) lista.push(['IA aberta', 'ia']);
+  if (r.erro) lista.push(['Erro', 'grave']);
+  else if (r.commits === 0) lista.push(['Nenhum commit', 'atencao']);
+  if (r.alteracoes) lista.push([`${r.alteracoes} sem commit`, 'atencao']);
+  if (r.semPush) lista.push([`${r.semPush} sem push`, 'atencao']);
+  if (!r.remoto && !r.erro) lista.push(['Sem remoto', 'grave']);
+  if (estado === 'dormindo') lista.push([`Parado ${haQuanto(r.ultimoCommit)}`, '']);
+  return lista.length ? lista : [['Em dia', 'certo']];
 }
 
-function Mesa({ p, lugar, apagada }: { p: Projeto; lugar: number; apagada: boolean }) {
+/** O último commit, lido só quando a baia aparece na tela: são muitos projetos. */
+function UltimoCommit({ r, abrir }: { r: Repo; abrir: (commit?: string) => void }) {
+  const papel = useRef<HTMLButtonElement>(null);
+  const [commit, setCommit] = useState<Commit | null>(null);
+  useEffect(() => {
+    let vale = true;
+    const olho = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      olho.disconnect();
+      // Se a leitura falhar, o papel fica só com a data, sem aviso de erro.
+      void api.historico(r.id, null, 1).then((h) => vale && setCommit(h.commits[0] ?? null), () => {});
+    });
+    olho.observe(papel.current!);
+    return () => { vale = false; olho.disconnect(); };
+  }, [r.id, r.commits, r.ultimoCommit]);
+  return (
+    <button ref={papel} className="papel" title={commit ? `${commit.titulo} · ${commit.autor}` : undefined} onClick={() => abrir(commit?.hash)}>
+      <small>Último commit</small>
+      <span className="titulo-papel">{r.commits === 0 ? 'Nenhum ainda' : commit?.titulo}</span>
+      {r.commits > 0 && <small>{haQuanto(r.ultimoCommit)}</small>}
+    </button>
+  );
+}
+
+/** O quadro de cortiça: até duas tarefas abertas ou, sem nenhuma, o último commit. */
+function Quadro({ r, tarefas, abrir, verCommit }: { r: Repo; tarefas: Item[]; abrir: (aba: Aba, arquivo?: string) => void; verCommit: (commit?: string) => void }) {
+  return (
+    <div className="quadro" role="group" aria-label={`Quadro de ${r.nome}`} style={{ ...em(212, 46, 155, 146), borderImageSource: `url(${mural})` }}>
+      {tarefas.length === 0 ? <UltimoCommit r={r} abrir={verCommit} /> : tarefas.slice(0, 2).map((t) => (
+        <button key={t.arquivo} className={t.prioridade === 'urgente' || t.prioridade === 'alta' ? 'post-it urgente' : 'post-it'} title={t.titulo} onClick={() => abrir('tarefas', t.arquivo)}>
+          <span>{t.titulo}</span>
+        </button>
+      ))}
+      <div className="rodape-quadro">
+        <button className="ficha corta" title={`Branch: ${r.branch ?? 'HEAD solto'}`} onClick={() => abrir('branches')}>{r.branch ?? 'HEAD solto'}</button>
+        {tarefas.length > 2 && (
+          <button className="ficha mais" aria-label={`Mais ${tarefas.length - 2} tarefas de ${r.nome}`} onClick={() => abrir('tarefas')}>+{tarefas.length - 2}</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Baia({ p, parede, tarefas, apagada }: { p: Projeto; parede: number; tarefas: Item[]; apagada: boolean }) {
   const { ir } = useApp();
   const central = useCentral();
   const { r, estado, sessao } = p;
-  const x = PRIMEIRA + lugar * PASSO;
-  const abrir = (aba: Aba) => void ir({ tela: 'projeto', id: r.id, aba });
-  const resumo = `${r.nome}: ${r.commits} commits, ${r.alteracoes} sem commit, ${r.semPush} sem push, ${r.tarefasAbertas} tarefas abertas, último commit ${haQuanto(r.ultimoCommit)}`;
-  const caixas = r.semPush >= 5 ? { src: caixa3, x: x + 140, w: 74, h: 57 } : r.semPush > 1 ? { src: caixa2, x: x + 168, w: 40, h: 55 } : { src: caixa1, x: x + 168, w: 40, h: 36 };
+  const abrir = (aba: Aba, arquivo?: string) => void ir({ tela: 'projeto', id: r.id, aba, arquivo });
+  const caixas = r.semPush >= 5 ? { src: caixa3, w: 74, h: 57 } : r.semPush > 1 ? { src: caixa2, w: 40, h: 55 } : { src: caixa1, w: 40, h: 36 };
+  const lista = avisos(p);
+  const resumo = `${r.nome}: ${r.commits} commits, ${r.notas} notas, ${r.documentos} documentos, ${lista.map(([texto]) => texto).join(', ')}`;
 
   return (
-    <div role="group" aria-label={`Mesa de ${r.nome}`} className={apagada ? 'mesa apagada' : 'mesa'}>
-      {estado === 'dormindo' && <span className="penumbra" style={em(x - 6, 28, 224, 310)} />}
-      <button className="alvo mesa-toda" style={em(x + 4, 28, 204, 310)} aria-label={`Abrir ${r.nome}`} title={resumo} onClick={() => abrir('resumo')} />
-      <img className="peca" src={placa} alt="" draggable={false} style={em(x + 28, 34, 160, 29)} />
-      <span className="nome-mesa" style={em(x + 38, 34, 140, 29)}>
+    <div role="group" aria-label={`Baia de ${r.nome}`} className={`baia parede-${parede}${apagada ? ' apagada' : ''}`}>
+      <Fundo de="parede" />
+      <span className="tinta" />
+      {estado === 'dormindo' && <span className="penumbra" />}
+      <button className="alvo baia-toda" style={em(0, 0, LARGURA, ALTURA)} aria-label={`Abrir ${r.nome}`} title={resumo} onClick={() => abrir('resumo')} />
+      <span className="placa-baia">
         <IconeProjeto nome={central.lateral.icones[r.id]} />
         <span className="corta">{r.nome}</span>
         {r.favorito && <Star16Filled className="estrela" aria-label="Favorito" />}
       </span>
-      <button
-        className="alvo" style={em(x + 122, 70, 86, 44)} aria-label={`Tarefas de ${r.nome}: ${r.tarefasAbertas}`}
-        title={`${r.tarefasAbertas} tarefas abertas`} onClick={() => abrir('tarefas')}
-      />
-      <Peca src={mural} x={x + 122} y={70} w={86} />
-      {Array.from({ length: Math.min(r.tarefasAbertas, 8) }, (_, i) => <Peca key={i} src={postIt} x={x + 131 + (i % 4) * 18} y={75 + Math.floor(i / 4) * 19} w={15} />)}
-      {!r.remoto && !r.erro && <Peca src={tomada} x={x + 34} y={76} w={28} />}
-      <Lemure estado={estado} cor={p.cor} x={x} />
+      <Quadro r={r} tarefas={tarefas} abrir={abrir} verCommit={(commit) => void ir({ tela: 'projeto', id: r.id, aba: 'commits', commit })} />
+      {!r.remoto && !r.erro && <Peca src={tomada} x={336} y={204} w={28} />}
+      <Lemure estado={estado} cor={p.cor} />
       {sessao && (
         <button
-          className="alvo" style={em(x + 76, 108, 90, 100)} aria-label={`Abrir a sessão de IA de ${r.nome}`}
+          className="alvo" style={em(82, 44, 90, 100)} aria-label={`Abrir a sessão de IA de ${r.nome}`}
           title={estado === 'acenando' ? 'A IA espera você' : 'Abrir a sessão'} onClick={() => void central.conectar(sessao)}
         />
       )}
       {r.alteracoes > 0 && (
         <>
-          <Peca src={pilha} x={x + 132} y={188} w={36} />
-          <Peca src={folhas} x={x + 30} y={288} w={96} />
-          <button className="alvo" style={em(x + 30, 286, 96, 31)} aria-label={`Alterações de ${r.nome}: ${r.alteracoes}`} title={`${r.alteracoes} sem commit`} onClick={() => abrir('alteracoes')} />
+          <Peca src={pilha} x={184} y={127} w={36} />
+          <Peca src={folhas} x={26} y={232} w={96} />
+          <button className="alvo" style={em(26, 230, 96, 31)} aria-label={`Alterações de ${r.nome}: ${r.alteracoes}`} title={`${r.alteracoes} sem commit`} onClick={() => abrir('alteracoes')} />
         </>
       )}
       {r.semPush > 0 && (
         <>
-          <Peca src={caixas.src} x={caixas.x} y={316 - caixas.h} w={caixas.w} />
-          <button className="alvo" style={em(caixas.x, 316 - caixas.h, caixas.w, caixas.h)} aria-label={`Sem push em ${r.nome}: ${r.semPush}`} title={`${r.semPush} sem push`} onClick={() => abrir('commits')} />
+          <Peca src={caixas.src} x={232} y={254 - caixas.h} w={caixas.w} />
+          <button className="alvo" style={em(232, 254 - caixas.h, caixas.w, caixas.h)} aria-label={`Sem push em ${r.nome}: ${r.semPush}`} title={`${r.semPush} sem push`} onClick={() => abrir('commits')} />
         </>
       )}
-      <span className="lugar-selo" style={em(x + 4, 316, 204, 22)}>
-        <span className={estado === 'acenando' ? 'selo-mesa esperando' : 'selo-mesa'} title={resumo}>{selo(p)}</span>
-      </span>
+      <span className="avisos" title={resumo}>{lista.map(([texto, tipo]) => <span key={texto} className={`aviso ${tipo}`}>{texto}</span>)}</span>
     </div>
   );
 }
@@ -159,9 +204,22 @@ function peso({ r, estado, sessao }: Projeto) {
 }
 
 export function Escritorio({ repos, combina, filtrando }: { repos: Repo[]; combina: (r: Repo) => boolean; filtrando: boolean }) {
-  const { config } = useApp();
+  const { config, revisao, tentar } = useApp();
   const { painel } = useCentral();
   const [todos, setTodos] = useState(false);
+  const [abertas, setAbertas] = useState<Record<string, Item[]>>({});
+
+  useEffect(() => {
+    let vale = true;
+    void tentar(async () => {
+      const { tarefas } = await api.todasTarefas();
+      if (!vale) return;
+      const porProjeto: Record<string, Item[]> = {};
+      for (const t of tarefas.filter((t) => t.status !== 'feita').sort(ordenarTarefas)) (porProjeto[t.projeto] ??= []).push(t);
+      setAbertas(porProjeto);
+    });
+    return () => { vale = false; };
+  }, [revisao, tentar]);
 
   // A cor segue a posição do projeto na lista por pasta: vizinhos não repetem e ela não muda com o estado.
   const porPasta = [...repos].sort((a, b) => a.caminho.localeCompare(b.caminho)).map((r) => r.id);
@@ -176,21 +234,24 @@ export function Escritorio({ repos, combina, filtrando }: { repos: Repo[]; combi
   // Com filtro, quem combina sobe e o resto fica no escuro.
   if (filtrando) projetos.sort((a, b) => Number(combina(b.r)) - Number(combina(a.r)));
 
-  // Dos parados aparecem só os que completam o andar (ou um andar, se não sobrar lugar).
+  // Todos os ativos aparecem; dos parados, só os que completam a fileira (ou uma fileira) até a pessoa pedir.
   const ativos = projetos.filter((p) => p.estado !== 'dormindo').length;
-  const limite = filtrando || todos ? projetos.length : ativos + ((MESAS - (ativos % MESAS)) % MESAS || MESAS);
-  const visiveis = projetos.slice(0, limite);
-  const andares = Array.from({ length: Math.ceil(visiveis.length / MESAS) }, (_, i) => visiveis.slice(i * MESAS, (i + 1) * MESAS));
+  const limite = ativos + ((BAIAS - (ativos % BAIAS)) % BAIAS || BAIAS);
+  const visiveis = projetos.slice(0, filtrando || todos ? projetos.length : limite);
   const escondidos = projetos.length - visiveis.length;
 
   return (
     <div className={config.mascote === 'desligado' ? 'escritorio quieto' : 'escritorio'} role="region" aria-label="Escritório">
-      {andares.map((andar, i) => (
-        <div className="andar" key={i}>
-          <img className="sala" src={sala} alt="" draggable={false} />
-          {andar.map((p, lugar) => <Mesa key={p.r.id} p={p} lugar={lugar} apagada={filtrando && !combina(p.r)} />)}
+      {visiveis.length > 0 && (
+        <div className="predio">
+          {/* A parede alterna de cor, para o olho separar os vizinhos. */}
+          {visiveis.map((p, i) => <Baia key={p.r.id} p={p} parede={(i + Math.floor(i / BAIAS)) % 3} tarefas={abertas[p.r.id] ?? []} apagada={filtrando && !combina(p.r)} />)}
+          {/* Lugar que sobra na última fileira vira janela ou canto do café. */}
+          {Array.from({ length: (BAIAS - (visiveis.length % BAIAS)) % BAIAS }, (_, i) => (
+            <div className="baia vaga" key={`vaga-${i}`} aria-hidden="true"><Fundo de={i === 0 ? 'cafe' : 'janela'} /></div>
+          ))}
         </div>
-      ))}
+      )}
       {!filtrando && (escondidos > 0 || todos) && (
         <Button appearance="subtle" onClick={() => setTodos(!todos)}>
           {todos ? 'Recolher os parados' : `Mostrar mais ${escondidos} parado${escondidos === 1 ? '' : 's'}`}

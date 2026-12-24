@@ -27,8 +27,6 @@ OBJETOS = {
     "caixa-2": ((392, 285, 552, 498), 40),
     "caixa-3": ((636, 278, 918, 498), 74),
     "mural": ((130, 538, 582, 774), 86),
-    "post-it": ((704, 558, 870, 738), 15),
-    "placa": ((130, 825, 578, 960), 104),
     "tomada": ((708, 804, 866, 990), 28),
 }
 # A roupa de cada estação, que o app pinta com uma cor por projeto: onde procurar (em pontos da grade) e que cor é.
@@ -80,6 +78,46 @@ def estacao(nome):
     return reduzir(im.crop(ESTACAO), *LADO_ESTACAO)
 
 
+# Em pontos da grade: a tampa do notebook aberto e onde fica o trackball.
+TAMPA = [(41, 81), (97, 81), (107, 119), (52, 121)]
+TRACKBALL = (133, 114)
+
+
+def trackball():
+    """No estilo do Marble: corpo prateado, um botão de cada lado e a bola vermelha no meio."""
+    im = Image.new("RGBA", (28, 16))
+    d = ImageDraw.Draw(im)
+    d.ellipse([0, 4, 27, 15], fill=(176, 179, 188), outline=(34, 34, 42))
+    d.arc([2, 5, 25, 13], 190, 350, fill=(228, 230, 236))
+    d.line([(7, 6), (6, 13)], fill=(108, 110, 122))
+    d.line([(20, 6), (21, 13)], fill=(108, 110, 122))
+    d.ellipse([7, 2, 20, 12], fill=(96, 98, 108))
+    d.ellipse([8, 0, 19, 10], fill=(188, 34, 48), outline=(96, 12, 28))
+    d.rectangle([11, 2, 12, 3], fill=(255, 176, 176))
+    return im
+
+
+def equipar(peca, nome):
+    """O notebook preto fosco com a marca inclinada e o ponto vermelho, e o trackball na mesa."""
+    peca = peca.copy()
+    if nome == "dormindo":
+        im = Image.fromarray(peca)
+        ImageDraw.Draw(im).rectangle([111, 121, 113, 122], fill=(226, 40, 52, 255))
+    else:
+        area = Image.new("1", (peca.shape[1], peca.shape[0]))
+        ImageDraw.Draw(area).polygon(TAMPA, fill=1)
+        rgb = peca[..., :3].astype(int)
+        # Só os cinzas da tampa: o que passa na frente dela (mão, caneca) não escurece.
+        tampa = np.asarray(area) & (peca[..., 3] > 0) & (rgb.max(-1) - rgb.min(-1) < 18) & (rgb.max(-1) < 120)
+        peca[..., :3][tampa] = (rgb[tampa] * 0.62).astype("uint8")
+        im = Image.fromarray(peca)
+        d = ImageDraw.Draw(im)
+        d.line([(77, 93), (88, 89)], fill=(196, 198, 206, 255), width=2)
+        d.rectangle([89, 85, 91, 87], fill=(226, 40, 52, 255))
+    im.alpha_composite(trackball(), TRACKBALL)
+    return np.asarray(im).copy()
+
+
 def roupa(peca, nome):
     """Branco onde é roupa, transparente no resto."""
     contorno, cor = ROUPA[nome.split("-")[0]]
@@ -95,7 +133,8 @@ def roupa(peca, nome):
 def main():
     PECAS.mkdir(exist_ok=True)
     feitas = {n: estacao(n) for n in ("codando-a", "codando-b", "acenando-a", "acenando-b", "normal", "dormindo")}
-    feitas |= {f"{n}-roupa": roupa(p, n) for n, p in list(feitas.items())}
+    mascaras = {f"{n}-roupa": roupa(p, n) for n, p in feitas.items()}
+    feitas = {n: equipar(p, n) for n, p in feitas.items()} | mascaras
     folha = Image.open(ARTE / "objetos.png").convert("RGB")
     for nome, (caixa, largura) in OBJETOS.items():
         parte = folha.crop(caixa)

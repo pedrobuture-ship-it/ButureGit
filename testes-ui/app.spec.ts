@@ -1574,38 +1574,64 @@ test('lateral: Favoritos recolhe, mostra quantos são e continua recolhido ao re
   expect(erros).toEqual([]);
 });
 
-test('escritório: uma mesa por projeto, o que se vê vem dos dados e cada coisa leva ao seu lugar', async ({ page }) => {
+test('escritório: uma baia por projeto, o quadro mostra as tarefas e cada coisa leva ao seu lugar', async ({ page }) => {
   const erros = await abrir(page, { escritorio: true });
   const escritorio = page.getByRole('region', { name: 'Escritório' });
-  const alfa = escritorio.getByRole('group', { name: 'Mesa de alfa' });
-  const beta = escritorio.getByRole('group', { name: 'Mesa de beta' });
+  const alfa = escritorio.getByRole('group', { name: 'Baia de alfa' });
+  const beta = escritorio.getByRole('group', { name: 'Baia de beta' });
   await expect(alfa).toContainText('2 sem push');
-  await expect(beta).toContainText('4 sem commit · Sem remoto');
+  await expect(beta).toContainText('4 sem commit');
+  await expect(beta).toContainText('Sem remoto');
   await expect(alfa.getByRole('button', { name: 'Alterações de alfa: 0' })).toHaveCount(0);
   await expect(beta.getByRole('button', { name: /Sem push em/ })).toHaveCount(0);
 
+  // O quadro nunca fica vazio: até duas tarefas, ou o último commit.
+  const quadro = (nome: string) => page.getByRole('group', { name: `Quadro de ${nome}` });
+  await expect(quadro('alfa').getByRole('button', { name: 'De hoje' })).toBeVisible();
+  await expect(quadro('alfa').getByRole('button', { name: 'Mais 1 tarefas de alfa' })).toBeVisible();
+  await expect(quadro('beta')).toContainText('Último commit');
+  await expect(quadro('beta')).toContainText('main');
+
   // A roupa é pintada e muda de um projeto para outro.
-  const roupa = async (mesa: Locator) => mesa.locator('.lemure-mesa img').first().getAttribute('src');
+  const roupa = async (andar: Locator) => andar.locator('.lemure-mesa img').first().getAttribute('src');
   await expect.poll(async () => (await roupa(alfa))?.startsWith('data:image/png')).toBe(true);
   await expect.poll(async () => (await roupa(beta))?.startsWith('data:image/png')).toBe(true);
   expect(await roupa(alfa)).not.toBe(await roupa(beta));
 
-  await page.getByRole('button', { name: /Sem remoto/ }).click();
+  await page.getByRole('button', { name: /Sem remoto/ }).first().click();
   await expect(alfa).toHaveClass(/apagada/);
   await expect(beta).not.toHaveClass(/apagada/);
-  await page.getByRole('button', { name: /Sem remoto/ }).click();
+  await page.getByRole('button', { name: /Sem remoto/ }).first().click();
 
   await beta.getByRole('button', { name: 'Alterações de beta: 4' }).click();
   await expect(page.getByRole('tab', { name: /Alterações/ })).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('button', { name: 'Visão geral', exact: true }).click();
-  await alfa.getByRole('button', { name: 'Tarefas de alfa: 3' }).click();
+  await quadro('alfa').getByRole('button', { name: 'De hoje' }).click();
   await expect(page.getByRole('tab', { name: /Tarefas/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByLabel('Título')).toHaveValue('De hoje');
+  expect(erros).toEqual([]);
+});
+
+test('escritório: o quadro traz o último commit e o clique abre o commit', async ({ page }) => {
+  const erros = await abrir(page, { escritorio: true });
+  await page.evaluate(() => {
+    const e = (window as any).__simulado.estado;
+    e.commits.unshift({ hash: 'abc1234def', pais: [], autor: 'Teste', data: Date.now() / 1000 - 120, registrado: 0, titulo: 'Arruma o carrinho', refs: [], semPush: false, coluna: 0, tracos: [] });
+    // O papel lê de novo quando o projeto muda.
+    e.repos[1].commits = 6;
+  });
+  await page.getByRole('button', { name: 'Atualizar', exact: true }).first().click();
+  const quadro = page.getByRole('group', { name: 'Quadro de beta' });
+  // Só lê quando aparece na tela.
+  await quadro.scrollIntoViewIfNeeded();
+  await quadro.getByRole('button', { name: /Arruma o carrinho/ }).click();
+  await expect(page.getByRole('tab', { name: /Commits/ })).toHaveAttribute('aria-selected', 'true');
   expect(erros).toEqual([]);
 });
 
 test('escritório: o lêmure segue a IA, parado dorme, e a tabela continua a um clique', async ({ page }) => {
   const erros = await abrir(page, { escritorio: true });
-  const mesa = (nome: string) => page.getByRole('group', { name: `Mesa de ${nome}` });
+  const mesa = (nome: string) => page.getByRole('group', { name: `Baia de ${nome}` });
   const atualizar = () => page.getByRole('button', { name: 'Atualizar', exact: true }).first().click();
   await page.evaluate(() => {
     const e = (window as any).__simulado.estado;
