@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Locator } from '@playwright/test';
 
 /** Troca o lado Rust por um simulado, direto no ponto por onde o Tauri conversa. */
-async function abrir(page: Page, opcoes: { convite?: boolean; semRepos?: boolean } = {}) {
+async function abrir(page: Page, opcoes: { convite?: boolean; semRepos?: boolean; escritorio?: boolean } = {}) {
   const erros: string[] = [];
   page.on('pageerror', (e) => erros.push(e.message));
   page.on('console', (m) => m.type() === 'error' && erros.push(m.text()));
@@ -9,6 +9,8 @@ async function abrir(page: Page, opcoes: { convite?: boolean; semRepos?: boolean
   await page.addInitScript((opcoes) => {
     // O convite do tour só aparece nos testes que falam dele.
     if (!opcoes.convite) localStorage.setItem('guia-convite', 'true');
+    // A maioria dos testes usa a Visão geral em tabela.
+    if (!opcoes.escritorio && !localStorage.getItem('visao-geral')) localStorage.setItem('visao-geral', 'tabela');
     const dia = (n: number) => {
       const d = new Date(Date.now() + n * 86_400_000);
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -1569,5 +1571,62 @@ test('lateral: Favoritos recolhe, mostra quantos são e continua recolhido ao re
   await expect(titulo).toHaveAttribute('aria-expanded', 'false');
   await titulo.click();
   await expect(favoritos.getByRole('button')).toHaveCount(2);
+  expect(erros).toEqual([]);
+});
+
+test('escritório: uma mesa por projeto, o que se vê vem dos dados e cada coisa leva ao seu lugar', async ({ page }) => {
+  const erros = await abrir(page, { escritorio: true });
+  const escritorio = page.getByRole('region', { name: 'Escritório' });
+  const alfa = escritorio.getByRole('group', { name: 'Mesa de alfa' });
+  const beta = escritorio.getByRole('group', { name: 'Mesa de beta' });
+  await expect(alfa).toContainText('2 sem push');
+  await expect(beta).toContainText('4 sem commit · Sem remoto');
+  await expect(alfa.getByRole('button', { name: 'Alterações de alfa: 0' })).toHaveCount(0);
+  await expect(beta.getByRole('button', { name: /Sem push em/ })).toHaveCount(0);
+
+  // A roupa é pintada e muda de um projeto para outro.
+  const roupa = async (mesa: Locator) => mesa.locator('.lemure-mesa img').first().getAttribute('src');
+  await expect.poll(async () => (await roupa(alfa))?.startsWith('data:image/png')).toBe(true);
+  await expect.poll(async () => (await roupa(beta))?.startsWith('data:image/png')).toBe(true);
+  expect(await roupa(alfa)).not.toBe(await roupa(beta));
+
+  await page.getByRole('button', { name: /Sem remoto/ }).click();
+  await expect(alfa).toHaveClass(/apagada/);
+  await expect(beta).not.toHaveClass(/apagada/);
+  await page.getByRole('button', { name: /Sem remoto/ }).click();
+
+  await beta.getByRole('button', { name: 'Alterações de beta: 4' }).click();
+  await expect(page.getByRole('tab', { name: /Alterações/ })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('button', { name: 'Visão geral', exact: true }).click();
+  await alfa.getByRole('button', { name: 'Tarefas de alfa: 3' }).click();
+  await expect(page.getByRole('tab', { name: /Tarefas/ })).toHaveAttribute('aria-selected', 'true');
+  expect(erros).toEqual([]);
+});
+
+test('escritório: o lêmure segue a IA, parado dorme, e a tabela continua a um clique', async ({ page }) => {
+  const erros = await abrir(page, { escritorio: true });
+  const mesa = (nome: string) => page.getByRole('group', { name: `Mesa de ${nome}` });
+  const atualizar = () => page.getByRole('button', { name: 'Atualizar', exact: true }).first().click();
+  await page.evaluate(() => {
+    const e = (window as any).__simulado.estado;
+    e.repos[0].ultimoCommit = 1000;
+    for (const s of e.painel.sessoes) s.viva = false;
+  });
+  await atualizar();
+  await expect(mesa('alfa').locator('.lemure-mesa')).toHaveAttribute('data-estado', 'dormindo');
+  await expect(mesa('alfa')).toContainText('Parado');
+  await expect(mesa('alfa').getByRole('button', { name: /sessão de IA/ })).toHaveCount(0);
+
+  await page.evaluate(() => Object.assign((window as any).__simulado.estado.painel.sessoes[0], { projeto: 'alfa', viva: true, situacao: 'esperando' }));
+  await atualizar();
+  await expect(mesa('alfa').locator('.lemure-mesa')).toHaveAttribute('data-estado', 'acenando', { timeout: 15_000 });
+  await expect(mesa('alfa')).toContainText('IA espera você');
+  await expect(mesa('alfa').getByRole('button', { name: 'Abrir a sessão de IA de alfa' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Tabela', exact: true }).click();
+  await expect(page.getByRole('cell', { name: /repos\/alfa/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Escritório' })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('cell', { name: /repos\/alfa/ })).toBeVisible();
   expect(erros).toEqual([]);
 });

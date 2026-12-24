@@ -15,6 +15,10 @@ cd empacotamento && makepkg -si
 ## O que faz
 
 - Acha os repositórios nas pastas configuradas e mostra commits, alterações, o que falta enviar e o que está parado.
+- **Escritório** (Visão geral): cada projeto é uma mesa com um lêmure, e a cor da roupa muda de um projeto para outro.
+  Codando ou acenando é uma IA trabalhando ou esperando você; papéis são alterações sem commit; caixas, commits sem push;
+  post-its, tarefas abertas; tomada solta, sem remoto; dormindo, projeto parado. Cada coisa leva ao seu lugar. O botão
+  **Tabela** volta à lista, que ordena e compara melhor. Os desenhos saem de `ferramentas/escritorio/pecas.py`.
 - Tarefas (prioridade, status, prazo, branch) e notas em Markdown, com imagens (Ctrl+V, arrastar ou escolher).
 - **Documentos** (por projeto): fotos, vídeos, PDFs e qualquer arquivo que você costuma mostrar para a IA, sem limite de
   tamanho além do disco. **Adicionar**, arrastar ou colar faz uma cópia; o original não é tocado. Marque e clique em

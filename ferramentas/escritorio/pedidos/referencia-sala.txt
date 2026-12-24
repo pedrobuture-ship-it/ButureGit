@@ -1,0 +1,13 @@
+Create a wide 16:9 pixel art illustration: one floor of a cozy modern software office, seen straight from the front in cross-section, like a dollhouse with the front wall removed (flat side view, no perspective, no isometric). It will be the overview screen of a desktop app, where each desk is a software project.
+
+Style: detailed 16-bit pixel art like the character in the attached image (Castlevania: Symphony of the Night quality), crisp pixels, no blur, no anti-aliasing. Dark, calm palette: navy blue walls, warm wood desks, soft lamp light, small amber and light blue accents.
+
+The staff are ring-tailed lemurs based on the attached character: same slim anatomy, grey fur, white face with dark eye patches, amber eyes, exactly one long black and white ringed tail each, always visible. Four identical-size desks in a row, evenly spaced, with clear empty space between them, each with one lemur:
+1. Desk 1: a lemur in a navy polo typing hard on a black laptop, desk lamp on.
+2. Desk 2: a lemur in a green sweater standing behind the desk, waving at the viewer with one hand up.
+3. Desk 3: a lemur in a white shirt and vest, desk covered with messy loose papers, and closed cardboard boxes stacked on the floor next to it.
+4. Desk 4: lamp off, this part of the room is dim, a lemur in a grey hoodie sleeping with its head on the desk.
+
+On the wall above each desk: an empty small dark sign plate with nothing written on it, and a cork board with a few blank yellow sticky notes. Also a tall window with a night city, one potted plant, one coffee machine. Floor line perfectly horizontal.
+
+No text, no letters, no numbers, no logos, no user interface, no humans.

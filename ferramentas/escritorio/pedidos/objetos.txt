@@ -1,0 +1,6 @@
+Pixel art game asset sheet, same style and palette as the attached 16-bit office image. Square image with a solid flat pure magenta background (#FF00FF). Flat straight front view. Draw these separate objects in a neat grid with LOTS of empty magenta space between them, none touching another:
+Row 1: one small stack of white papers and folders (as seen on a desk); a flat scatter of loose white sheets (as lying on the floor).
+Row 2: one closed cardboard box; two cardboard boxes stacked; a pile of three cardboard boxes.
+Row 3: an EMPTY cork board with wooden frame, no notes on it, wide rectangle; one single blank yellow sticky note with a red pin, large.
+Row 4: an empty small dark sign plate with a bronze border, wide, nothing written; a wall power socket with an unplugged cable hanging loose with its plug.
+No text, no letters, no numbers, no logos, no characters, no shadows on the background.

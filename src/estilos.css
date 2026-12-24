@@ -478,3 +478,35 @@ html:not(:has(.escuro)) .area-terminal { background: #fafafa; }
 .erro-envio { grid-column: 2 / 4; color: var(--colorPaletteRedForeground1); }
 .janela-imagem { max-width: min(92vw, 1400px); width: fit-content; }
 .janela-imagem img { display: block; max-width: 100%; max-height: 74vh; margin: 0 auto; }
+
+/* Escritório (Visão geral). As posições são em % da sala, que cresce e encolhe inteira. */
+.ver-como { display: flex; gap: 2px; }
+.escritorio { display: flex; flex-direction: column; gap: 8px; max-width: 1420px; width: 100%; }
+.andar { position: relative; flex: none; width: 100%; aspect-ratio: 1136 / 338; overflow: hidden; border-radius: 8px; border: 1px solid var(--colorNeutralStroke2); container-type: inline-size; }
+/* A sala é sempre noite: os textos sobre ela têm cor própria nos dois temas. */
+.andar .sala { position: absolute; inset: 0; width: 100%; height: 100%; }
+.andar .peca, .lemure-mesa, .penumbra, .nome-mesa, .lugar-selo { position: absolute; pointer-events: none; }
+.peca, .lemure-mesa img { image-rendering: auto; }
+.lemure-mesa img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lemure-mesa .quadro-1 { visibility: hidden; }
+.lemure-mesa.codando { --ritmo: 0.36s; }
+.lemure-mesa.acenando { --ritmo: 0.8s; }
+.lemure-mesa.codando img, .lemure-mesa.acenando img { animation: var(--ritmo) steps(1) infinite; }
+.lemure-mesa.codando .quadro-0, .lemure-mesa.acenando .quadro-0 { animation-name: quadro-0; }
+.lemure-mesa.codando .quadro-1, .lemure-mesa.acenando .quadro-1 { animation-name: quadro-1; }
+@keyframes quadro-0 { 50% { visibility: hidden; } }
+@keyframes quadro-1 { 50% { visibility: visible; } }
+.escritorio.quieto .lemure-mesa img { animation: none; }
+@media (prefers-reduced-motion: reduce) { .lemure-mesa img { animation: none !important; } }
+.penumbra { background: radial-gradient(closest-side, #050812a6, #05081200); }
+.andar .alvo { position: absolute; padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer; }
+.andar .alvo:hover { background: #ffffff1c; }
+.andar .alvo.mesa-toda:hover { background: #ffffff0d; }
+.andar .alvo:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.nome-mesa { display: flex; align-items: center; justify-content: center; gap: 0.4cqw; min-width: 0; color: #f0ead8; font-weight: 600; font-size: clamp(9px, 1.15cqw, 15px); }
+.nome-mesa svg { flex: none; width: 1.2em; height: 1.2em; }
+.nome-mesa .estrela { color: #ffd335; }
+.lugar-selo { display: flex; justify-content: center; align-items: center; }
+.selo-mesa { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: auto; padding: 0 8px; border-radius: 10px; border: 1px solid #3f5b8a; background: #141a2ee8; color: #fff; font-size: clamp(8px, 0.95cqw, 12px); line-height: 1.6; }
+.selo-mesa.esperando { border-color: #ffd335; background: #ffd335; color: #222; font-weight: 600; }
+.mesa.apagada > * { opacity: 0.22; }

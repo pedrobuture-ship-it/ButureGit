@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
 import {
   Badge, Button, Dropdown, MessageBar, MessageBarActions, MessageBarBody, Option, SearchBox, Spinner, Table, TableBody,
-  TableCell, TableHeader, TableHeaderCell, TableRow,
+  TableCell, TableHeader, TableHeaderCell, TableRow, ToggleButton,
 } from '@fluentui/react-components';
 import {
   ArrowSync20Regular, CloudDismiss16Regular, CloudArrowUp16Regular, Clock16Regular, Edit16Regular, ArrowDownload20Regular, Note16Regular,
   Star16Filled, Star16Regular,
 } from '@fluentui/react-icons';
 import { api } from '../api';
+import { Escritorio } from '../componentes/Escritorio';
 import { SelosIA } from '../componentes/SelosSessao';
 import { useApp } from '../contexto';
 import type { Orfao, Repo } from '../tipos';
@@ -44,6 +45,8 @@ export function VisaoGeral() {
   const [texto, setTexto] = useState('');
   const [ordem, setOrdem] = useState<{ coluna: Coluna; crescente: boolean }>({ coluna: 'ultimoCommit', crescente: false });
   const [buscando, setBuscando] = useState(false);
+  const [visao, setVisao] = useState<'escritorio' | 'tabela'>(() => (localStorage.getItem('visao-geral') === 'tabela' ? 'tabela' : 'escritorio'));
+  const verComo = (nova: typeof visao) => { localStorage.setItem('visao-geral', nova); setVisao(nova); };
   const { repos } = panorama;
 
   const testes: Record<Alerta, (r: Repo) => boolean> = {
@@ -54,12 +57,15 @@ export function VisaoGeral() {
     notas: (r) => r.notasPendentes > 0 || !!r.notasProblema,
   };
 
-  const lista = useMemo(() => {
+  const combina = (r: Repo) => {
     const t = texto.trim().toLowerCase();
+    return (!filtro || testes[filtro](r)) && (!t || r.nome.toLowerCase().includes(t) || r.caminho.toLowerCase().includes(t));
+  };
+
+  const lista = useMemo(() => {
     const fator = ordem.crescente ? 1 : -1;
     return repos
-      .filter((r) => !filtro || testes[filtro](r))
-      .filter((r) => !t || r.nome.toLowerCase().includes(t) || r.caminho.toLowerCase().includes(t))
+      .filter(combina)
       .sort((a, b) => {
         const x = a[ordem.coluna] ?? 0;
         const y = b[ordem.coluna] ?? 0;
@@ -111,6 +117,10 @@ export function VisaoGeral() {
       <div className="cabecalho">
         <h1>Visão geral</h1>
         {(carregando || buscando) && <Spinner size="tiny" aria-label="Atualizando" />}
+        <div className="ver-como" role="group" aria-label="Ver como">
+          <ToggleButton appearance={visao === 'escritorio' ? 'primary' : 'subtle'} checked={visao === 'escritorio'} onClick={() => verComo('escritorio')}>Escritório</ToggleButton>
+          <ToggleButton appearance={visao === 'tabela' ? 'primary' : 'subtle'} checked={visao === 'tabela'} onClick={() => verComo('tabela')}>Tabela</ToggleButton>
+        </div>
         <Button appearance="subtle" icon={<ArrowDownload20Regular />} disabled={buscando} title="Baixa as novidades dos remotos, sem mexer nos seus arquivos" onClick={() => void fetchTodos()}>
           Fetch em todos
         </Button>
@@ -145,6 +155,7 @@ export function VisaoGeral() {
         <span className="fraco">{lista.length} de {repos.length}</span>
       </div>
 
+      {visao === 'escritorio' ? <Escritorio repos={repos} combina={combina} filtrando={!!filtro || !!texto.trim()} /> : (
       <div className="painel tabela">
         <Table sortable aria-label="Repositórios" style={{ tableLayout: 'fixed' }}>
           <TableHeader>
@@ -208,6 +219,7 @@ export function VisaoGeral() {
         </Table>
         {lista.length === 0 && <div className="vazio">{repos.length ? 'Nenhum repositório com esse filtro.' : 'Nenhum repositório encontrado. Confira as pastas em Configurações.'}</div>}
       </div>
+      )}
     </div>
   );
 }

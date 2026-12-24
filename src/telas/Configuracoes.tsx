@@ -46,7 +46,7 @@ export function Configuracoes() {
           <Radio value="claro" label="Claro" />
           <Radio value="escuro" label="Escuro" />
         </RadioGroup>
-        <Field label="Mascote" hint="Calmo: só reage a tarefa feita, push, erro e sessões de IA. Desligado: fica parado.">
+        <Field label="Mascote" hint="Calmo: só reage a tarefa feita, push, erro e sessões de IA. Desligado: fica parado, inclusive no Escritório da Visão geral.">
           <RadioGroup layout="horizontal" value={rascunho.mascote ?? 'animado'} onChange={(_, d) => mudar({ mascote: d.value as Config['mascote'] })}>
             <Radio value="animado" label="Animado" />
             <Radio value="calmo" label="Calmo" />
