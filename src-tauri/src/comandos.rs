@@ -13,7 +13,7 @@ use buturegit_nucleo::{Erro, Resultado};
 use serde::Serialize;
 use buturegit_nucleo::envio::{Destino, Escolha, PlanoEnvio, Recebimento};
 use buturegit_nucleo::lateral::Acao;
-use buturegit_nucleo::servico::Lateral;
+use buturegit_nucleo::servico::{Lateral, NotaRecente, Uso};
 use buturegit_nucleo::sessoes::{Ferramenta, Painel};
 use buturegit_nucleo::terminal::{Evento, Info, Mensagem};
 use tauri::ipc::Channel;
@@ -447,6 +447,21 @@ pub async fn lateral(estado: State<'_, Estado>) -> Resposta<Lateral> {
 #[tauri::command]
 pub async fn mudar_lateral(estado: State<'_, Estado>, acao: Acao) -> Resposta<Lateral> {
     em_segundo_plano(estado, move |s| s.mudar_lateral(acao)).await
+}
+
+#[tauri::command]
+pub async fn uso(estado: State<'_, Estado>) -> Resposta<Uso> {
+    em_segundo_plano(estado, |s| s.uso()).await
+}
+
+#[tauri::command]
+pub async fn apagar_uso(estado: State<'_, Estado>) -> Resposta<()> {
+    em_segundo_plano(estado, |s| s.apagar_uso()).await
+}
+
+#[tauri::command]
+pub async fn notas_recentes(estado: State<'_, Estado>) -> Resposta<Vec<NotaRecente>> {
+    em_segundo_plano(estado, |s| Ok(s.notas_recentes())).await
 }
 
 #[tauri::command]

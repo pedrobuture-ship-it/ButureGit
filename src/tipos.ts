@@ -117,6 +117,19 @@ export interface EntradaGitHub {
   url: string;
 }
 
+export interface Uso {
+  maisUsados: { projeto: string; vezes: number }[];
+  /** Dias desde que começou a contar. */
+  dias: number;
+}
+
+export interface NotaRecente {
+  projeto: string;
+  arquivo: string;
+  titulo: string;
+  quando: number;
+}
+
 export type Aba = 'resumo' | 'alteracoes' | 'commits' | 'tarefas' | 'notas' | 'branches' | 'github';
 
 export type Rota =
@@ -125,6 +138,7 @@ export type Rota =
   | { tela: 'busca' }
   | { tela: 'sessoes' }
   | { tela: 'config' }
+  | { tela: 'ajuda' }
   | { tela: 'projeto'; id: string; aba: Aba; arquivo?: string; commit?: string; revisar?: boolean };
 
 export interface Referencia {

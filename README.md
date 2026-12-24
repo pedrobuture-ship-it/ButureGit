@@ -45,11 +45,15 @@ cd empacotamento && makepkg -si
   **mover para cima ou para baixo** projetos, grupos, seções e telas. "Recentes" segue o uso.
 - **Mascote**: um lêmure em pixel art que reage ao que você faz (tarefa, commit, push, erro, troca de tela), coda num
   notebook com uma IA trabalhando ou com você no terminal do app (mouse em cima ou digitando), acena quando uma espera você (o clique leva até ela) e dorme quando o app fica
-  parado. Os olhos seguem o mouse; clicar bate nele e o botão direito faz dançar. Ele fica em um quadro de fala na
+  parado. Os olhos seguem o mouse; clicar bate nele e o botão direito abre um menu. Ele fica em um quadro de fala na
   lateral; com o menu recolhido, numa caixa que dá para arrastar; fechando, sobra o rosto. Em Configurações: Animado,
   Calmo ou Desligado. É só desenho: não chama modelo nenhum.
   Para saber se uma IA está trabalhando: o Claude Code informa; das outras, o app só percebe nos terminais dele,
   pela tela se mexendo.
+- **Guia**: no botão direito do lêmure, ele responde quais são os repos mais usados, as últimas anotações e o que está
+  pendente, e faz um tour apontando cada parte da tela (inteiro ou só da tela aberta). **Ajuda** (`F1`) tem uma tirinha
+  por assunto e os atalhos. O tour só mostra: não grava nada. Para saber o que você mais usa, o app conta por dia as
+  aberturas de cada projeto (`uso.json`, 90 dias, só no seu computador; dá para apagar em Configurações).
 - **Ir para** (`Ctrl+P`; dentro do terminal, `Ctrl+Shift+P`): projetos, sessões e tarefas.
 - Ao reabrir, o app volta à tela em que você estava e oferece o que estava aberto nos terminais. Nada é retomado
   sozinho.

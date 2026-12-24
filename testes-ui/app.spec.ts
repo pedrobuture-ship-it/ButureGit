@@ -1,12 +1,14 @@
 import { expect, test, type Page, type Locator } from '@playwright/test';
 
 /** Troca o lado Rust por um simulado, direto no ponto por onde o Tauri conversa. */
-async function abrir(page: Page) {
+async function abrir(page: Page, opcoes: { convite?: boolean; semRepos?: boolean } = {}) {
   const erros: string[] = [];
   page.on('pageerror', (e) => erros.push(e.message));
   page.on('console', (m) => m.type() === 'error' && erros.push(m.text()));
 
-  await page.addInitScript(() => {
+  await page.addInitScript((opcoes) => {
+    // O convite do tour só aparece nos testes que falam dele.
+    if (!opcoes.convite) localStorage.setItem('guia-convite', 'true');
     const dia = (n: number) => {
       const d = new Date(Date.now() + n * 86_400_000);
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -134,7 +136,10 @@ async function abrir(page: Page) {
       avisar_sistema: () => null,
       pedido_para_ia: () => 'Leia primeiro as instruções\nDepois leia a tarefa',
       entregar_tarefa: (a) => Object.assign(estado.tarefas.find((t) => t.arquivo === a.arquivo)!, { status: 'fazendo', sessao: a.sessao }),
-      panorama: () => ({ repos: estado.repos, orfaos: [], varridoEm: 0 }),
+      uso: () => ({ dias: 20, maisUsados: [{ projeto: 'beta', vezes: 12 }, { projeto: 'alfa', vezes: 3 }] }),
+      apagar_uso: () => null,
+      notas_recentes: () => [{ projeto: 'alfa', arquivo: '0001-ideia.md', titulo: 'Ideia do rodapé', quando: agora }],
+      panorama: () => ({ repos: opcoes.semRepos ? [] : estado.repos, orfaos: [], varridoEm: 0 }),
       itens: (a) => (a.tipo === 'tarefa' && a.projeto === 'alfa' ? estado.tarefas : []),
       todas_tarefas: () => ({ projetos: [{ id: 'alfa', nome: 'alfa', caminho: '/repos/alfa' }], tarefas: estado.tarefas }),
       salvar_item: (a) => {
@@ -269,7 +274,7 @@ async function abrir(page: Page) {
         return structuredClone(comandos[cmd]?.(args));
       },
     };
-  });
+  }, opcoes);
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Visão geral' })).toBeVisible();
   return erros;
@@ -1133,6 +1138,7 @@ test('mascote: com o menu recolhido vira uma caixa que se arrasta, sem contar co
   await mascote.click();
   await expect(mascote).toHaveAccessibleName('Mascote: ai!');
   await mascote.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Dançar' }).click();
   await expect(mascote).toHaveAccessibleName('Mascote: solta o som');
   await expect(quadro.locator('canvas')).toHaveAttribute('data-estado', 'dancando');
 
@@ -1210,4 +1216,122 @@ test('alterações: operação pela metade impede o commit', async ({ page }) =>
   await page.getByRole('textbox', { name: 'Mensagem do commit' }).fill('x');
   await expect(page.getByText('Há um merge pela metade.')).toBeVisible();
   await expect(page.getByRole('button', { name: /^(Fazer commit|Commit de)/ })).toBeDisabled();
+});
+
+const menuDoMascote = async (page: Page, opcao: string) => {
+  await page.getByRole('button', { name: /^Mascote:/ }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: opcao }).click();
+};
+const balao = (page: Page) => page.locator('.balao-mascote');
+const tour = (page: Page) => page.getByRole('dialog', { name: 'Tour guiado' });
+/** O que o tour e o menu podem chamar: só leitura, e a visita ao trocar de projeto. */
+const SO_LEITURA = /^(plugin:.*|config_ler|panorama|lateral|mudar_lateral|painel_sessoes|itens|todas_tarefas|historico|commit|diff|revisoes|vinculos_perdidos|alteracoes|diff_alteracao|conversas|github|uso|notas_recentes|terminais_ocupados|destino_das_notas|ler_anexo)$/;
+
+async function nadaGravado(page: Page) {
+  const feitas = await page.evaluate(() => (window as any).__simulado.estado.chamadas as { cmd: string; args: any }[]);
+  expect(feitas.map((c) => c.cmd).filter((c) => !SO_LEITURA.test(c))).toEqual([]);
+  expect(feitas.filter((c) => c.cmd === 'mudar_lateral' && c.args.acao.acao !== 'visitar')).toEqual([]);
+}
+
+test('guia: o menu do mascote responde com os dados e leva até eles', async ({ page }) => {
+  const erros = await abrir(page);
+  await menuDoMascote(page, 'Meus repos mais usados');
+  await expect(balao(page).getByRole('listitem')).toHaveText(['beta12×', 'alfa3×']);
+  await balao(page).getByRole('button', { name: /beta/ }).click();
+  await expect(page.getByRole('heading', { name: 'beta' })).toBeVisible();
+  await expect(balao(page)).toHaveCount(0);
+
+  await menuDoMascote(page, 'O que está pendente');
+  await expect(balao(page)).toContainText('atrasada · alfa');
+  await expect(balao(page)).toContainText('2 sem push');
+  await page.keyboard.press('Escape');
+  await expect(balao(page)).toHaveCount(0);
+
+  await menuDoMascote(page, 'Minhas anotações');
+  await balao(page).getByRole('button', { name: /Ideia do rodapé/ }).click();
+  await expect(page.getByRole('tab', { name: /Notas/ })).toHaveAttribute('aria-selected', 'true');
+  await nadaGravado(page);
+  expect(erros).toEqual([]);
+});
+
+for (const [nome, largura, recolher] of [['larga', 1280, false], ['estreita, menu recolhido', 900, true]] as const) {
+  test(`guia: o tour aponta cada parte sem cobrir nem gravar (janela ${nome})`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: largura > 1000 ? 800 : 600 });
+    const erros = await abrir(page);
+    await page.getByRole('cell', { name: /repos\/beta/ }).waitFor();
+    if (recolher) await page.getByRole('button', { name: 'Recolher ou expandir o menu' }).click();
+    await menuDoMascote(page, 'Fazer o tour');
+    const alvos = [null, 'visao', 'lateral', 'abas', 'aba-alteracoes', 'aba-commits', 'sessoes', null];
+    for (const [i, alvo] of alvos.entries()) {
+      await expect(tour(page)).toContainText(`${i + 1} de ${alvos.length}`);
+      const destaque = tour(page).locator('.destaque');
+      if (!alvo) await expect(destaque).toHaveCount(0);
+      // Em janela estreita, uma aba que não cabe vai para o "⋯": ele aponta as abas.
+      else await expect(destaque).toHaveAttribute('data-alvo', recolher && alvo.startsWith('aba-') ? /^(abas|aba-)/ : alvo);
+      await page.waitForTimeout(500);
+      const guia = (await tour(page).locator('.guia').boundingBox())!;
+      expect(guia.x >= 0 && guia.y >= 0 && guia.x + guia.width <= largura + 1, `passo ${i + 1} dentro da janela`).toBe(true);
+      if (alvo && alvo !== 'lateral') {
+        const a = (await destaque.boundingBox())!;
+        const cobre = guia.x < a.x + a.width && a.x < guia.x + guia.width && guia.y < a.y + a.height && a.y < guia.y + guia.height;
+        expect(cobre, `passo ${i + 1} não cobre o alvo`).toBe(false);
+      }
+      await tour(page).getByRole('button', { name: /Próximo|Concluir/ }).click();
+    }
+    await expect(tour(page)).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Visão geral' })).toBeVisible();
+    await nadaGravado(page);
+    expect(erros).toEqual([]);
+  });
+}
+
+test('guia: o tour anda só com o teclado, ignora atalhos do app e sem repositórios aponta as configurações', async ({ page }) => {
+  const erros = await abrir(page, { semRepos: true });
+  await menuDoMascote(page, 'Fazer o tour');
+  await expect(tour(page)).toContainText('1 de 5');
+  await expect(tour(page).getByRole('button', { name: 'Próximo' })).toBeFocused();
+  await page.keyboard.press('Control+p');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(tour(page).locator('.destaque')).toHaveAttribute('data-alvo', 'config');
+  await page.keyboard.press('ArrowLeft');
+  await expect(tour(page)).toContainText('3 de 5');
+  await page.keyboard.press('Escape');
+  await expect(tour(page)).toHaveCount(0);
+  expect(erros).toEqual([]);
+});
+
+test('guia: explicar esta tela e o convite, que só aparece uma vez', async ({ page }) => {
+  const erros = await abrir(page, { convite: true });
+  await expect(balao(page)).toContainText('Quer que eu te mostre a casa?');
+  await balao(page).getByRole('button', { name: 'Agora não' }).click();
+  await expect(balao(page)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Visão geral' })).toBeVisible();
+  await expect(balao(page)).toHaveCount(0);
+
+  await page.getByRole('navigation', { name: 'Principal' }).getByRole('button', { name: 'Tarefas', exact: true }).click();
+  await menuDoMascote(page, 'Explicar esta tela');
+  await expect(tour(page)).toContainText('1 de 2');
+  await expect(tour(page).locator('.destaque')).toHaveAttribute('data-alvo', 'pagina');
+  await tour(page).getByRole('button', { name: 'Pular' }).click();
+  await expect(tour(page)).toHaveCount(0);
+  expect(erros).toEqual([]);
+});
+
+test('guia: F1 abre a ajuda, a busca filtra as tirinhas e "Me mostra" leva ao lugar', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('heading', { name: 'Visão geral' }).waitFor();
+  await page.keyboard.press('F1');
+  await expect(page.getByRole('heading', { name: 'Ajuda' })).toBeVisible();
+  await expect(page.locator('.tirinha')).toHaveCount(5);
+  await page.getByRole('searchbox', { name: 'Procurar na ajuda' }).fill('lixeira');
+  await expect(page.locator('.tirinha')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Me mostra' }).click();
+  await expect(tour(page).locator('.destaque')).toHaveAttribute('data-alvo', 'aba-tarefas');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'Ajuda' })).toBeVisible();
+  expect(erros).toEqual([]);
 });

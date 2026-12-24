@@ -15,6 +15,9 @@ import { Paleta } from './componentes/Paleta';
 import { Confirmacao } from './componentes/Confirmacao';
 import { ContextoApp, type Contexto, type Pergunta } from './contexto';
 import { reagir } from './mascote';
+import { Tour } from './guia/Tour';
+import type { Passo } from './guia/passos';
+import { Ajuda } from './telas/Ajuda';
 import { claro, escuro } from './tema';
 import { Busca } from './telas/Busca';
 import { Configuracoes } from './telas/Configuracoes';
@@ -59,6 +62,7 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
   const [panorama, setPanorama] = useState<Panorama | null>(null);
   const [rota, setRota] = useState<Rota>(rotaGuardada);
   const [paleta, setPaleta] = useState(false);
+  const [tour, setTour] = useState<Passo[] | null>(null);
   const [revisao, setRevisao] = useState(0);
   const [carregando, setCarregando] = useState(true);
   const [erroInicial, setErroInicial] = useState('');
@@ -171,6 +175,20 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
     setPergunta(null);
   };
 
+  // Com edição não salva, a pergunta vem antes: por baixo do tour ela não daria para responder.
+  const guiar = useCallback((passos: Passo[]) => void descartar().then((ok) => ok && setTour(passos)), [descartar]);
+
+  // F1 abre a ajuda. No terminal, a tecla é do programa que roda nele.
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== 'F1' || (e.target instanceof Element && e.target.closest('.area-terminal'))) return;
+      e.preventDefault();
+      void ir({ tela: 'ajuda' });
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [ir]);
+
   const central = useCriarCentral({
     rota,
     ir,
@@ -217,7 +235,7 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
     <div className="app">
       <BarraTitulo />
       {pronto ? (
-        <ContextoApp.Provider value={{ panorama, config, revisao, carregando, atualizar, recarregarConfig, ir, avisar, tentar, perguntar, marcarSujo }}>
+        <ContextoApp.Provider value={{ panorama, config, revisao, carregando, atualizar, recarregarConfig, ir, avisar, tentar, perguntar, marcarSujo, guiar, emTour: !!tour }}>
           <ContextoCentral.Provider value={central}>
             <div className="corpo">
               <Lateral rota={rota} />
@@ -229,6 +247,7 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
                     {rota.tela === 'busca' && <Busca />}
                     {rota.tela === 'sessoes' && <Sessoes />}
                     {rota.tela === 'config' && <Configuracoes />}
+                    {rota.tela === 'ajuda' && <Ajuda />}
                     {rota.tela === 'projeto' && <Projeto key={rota.id} id={rota.id} aba={rota.aba} arquivo={rota.arquivo} commit={rota.commit} revisar={rota.revisar} />}
                   </main>
                   {temPainel && (
@@ -254,6 +273,7 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
               </div>
             </div>
             <NovaSessao />
+            {tour && <Tour passos={tour} rota={rota} modo={config.mascote ?? 'animado'} fechar={() => setTour(null)} />}
             {paleta && <Paleta fechar={() => setPaleta(false)} />}
             {central.atual && central.cheio === 'app' && (
               <Button className="mostrar-terminal" appearance="primary" onClick={() => central.setCheio('nada')}>Mostrar terminal (Ctrl+')</Button>

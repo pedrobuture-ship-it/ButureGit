@@ -5,17 +5,17 @@ export const LADO = 128;
 export const POSES = [
   'parado', 'ansioso-a', 'ansioso-b', 'acena-a', 'acena-b', 'feliz-a', 'feliz-b', 'triste', 'sono-bocejo', 'sono-dormindo',
   'danca-a', 'danca-b', 'danca-c', 'apanhou', 'tonto',
-  'codar-a', 'codar-b',
+  'codar-a', 'codar-b', 'fala-a', 'fala-b', 'aponta-lado', 'aponta-cima', 'aponta-baixo', 'caderno',
 ] as const;
 export type Pose = (typeof POSES)[number];
 export type Estado =
   | 'parado' | 'codando' | 'ansioso' | 'chamando' | 'feliz' | 'triste' | 'sonolento' | 'dancando' | 'apanhou' | 'tonto'
-  | 'piscadela' | 'surpreso' | 'assobio';
+  | 'piscadela' | 'surpreso' | 'assobio' | 'falando' | 'apontaLado' | 'apontaCima' | 'apontaBaixo' | 'caderno';
 
 /** O recorte da cabeça em cada estado (canto de cima, à esquerda), para mostrar só o rosto. */
 export const ROSTO_LADO = 48;
 export const ROSTO: Partial<Record<Estado, [number, number]>> = {
-  parado: [24, 6], codando: [22, 27], sonolento: [24, 4], apanhou: [21, 10], tonto: [22, 6],
+  parado: [24, 6], apontaLado: [27, 6], caderno: [29, 6], codando: [22, 27], sonolento: [24, 4], apanhou: [21, 10], tonto: [22, 6],
 };
 
 type Ponto = [x: number, y: number];
@@ -51,6 +51,9 @@ const DETALHES: Partial<Record<Pose, Detalhe>> = {
   'danca-c': { parada: true },
   apanhou: { olhos: [[37, 38], [52, 37]] },
   tonto: { olhos: [[37, 38], [52, 33]], parada: true },
+  // Olhando de frente, os olhos ficam um pouco à direita.
+  'aponta-lado': { olhos: [[43, 32], [59, 32]] },
+  caderno: { olhos: [[44, 32], [61, 32]] },
   'codar-a': CODANDO,
   'codar-b': CODANDO,
 };
@@ -215,7 +218,18 @@ export function quadro(camadas: Record<Pose, Camadas>, estado: Estado, t: number
   if (pisca > 3300) q.olhos = pisca > 3390 && pisca < 3500 ? 'fechado' : 'meio';
   const alterna = (cada: number, ...poses: Pose[]) => poses[Math.floor(t / cada) % poses.length];
 
-  if (estado === 'codando') {
+  if (estado === 'falando') {
+    // Boca aberta e fechada em ritmo de fala, com uma pausa entre as frases.
+    q.pose = t % 2200 > 1800 ? 'fala-b' : alterna(150, 'fala-a', 'fala-b', 'fala-a', 'fala-a', 'fala-b');
+  } else if (estado === 'apontaLado') {
+    q.pose = 'aponta-lado';
+  } else if (estado === 'apontaCima') {
+    q.pose = 'aponta-cima';
+  } else if (estado === 'apontaBaixo') {
+    q.pose = 'aponta-baixo';
+  } else if (estado === 'caderno') {
+    q.pose = 'caderno';
+  } else if (estado === 'codando') {
     // Digita em rajadas; na pausa levanta o olho para o mouse.
     const pausa = t % 3400 > 2700;
     Object.assign(q, { pose: pausa ? 'codar-a' : alterna(130, 'codar-a', 'codar-b'), fase: (t % 1100) / 1100, balanco: 2.4 });

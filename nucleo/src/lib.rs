@@ -5,6 +5,7 @@ pub mod busca;
 pub mod cofre;
 pub mod sessoes;
 pub mod terminal;
+pub mod uso;
 pub mod config;
 pub mod conversas;
 pub mod dados;

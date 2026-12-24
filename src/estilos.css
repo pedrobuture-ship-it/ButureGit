@@ -406,3 +406,39 @@ html:not(:has(.escuro)) .area-terminal { background: #fafafa; }
 .grade-icones button[aria-pressed='true'] { border-color: var(--colorCompoundBrandStroke); background: var(--colorSubtleBackgroundSelected); }
 .grade-icones button:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .menu div.rotulo { cursor: default; }
+
+/* O guia: tour, balão do menu e tirinhas da ajuda. */
+.tour { position: fixed; inset: 0; z-index: 999999; }
+.tour.sem-alvo { background: rgb(0 0 0 / .45); }
+.tour .destaque { position: absolute; border: 2px solid var(--colorCompoundBrandStroke); border-radius: 8px; box-shadow: 0 0 0 100vmax rgb(0 0 0 / .45); pointer-events: none; transition: left .25s, top .25s, width .25s, height .25s; }
+.tour .guia { position: absolute; display: flex; align-items: center; gap: 8px; transition: left .35s, top .35s; }
+.tour .guia.invertido { flex-direction: row-reverse; }
+.tour .balao { flex: 1; min-width: 0; padding: 12px 14px; border: 1px solid var(--colorNeutralStroke2); border-radius: 8px; background: var(--colorNeutralBackground1); box-shadow: var(--shadow16); }
+.tour .balao p { margin: 0 0 10px; line-height: 20px; }
+.tour .balao .linha-flex { flex-wrap: nowrap; }
+@media (prefers-reduced-motion: reduce) { .tour .guia, .tour .destaque { transition: none; } }
+.balao-mascote { width: 280px; }
+.balao-mascote h3 { margin: 0 0 4px; font-size: 14px; }
+.balao-mascote p { margin: 4px 0; }
+.balao-mascote ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.balao-mascote li button { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; padding: 5px 6px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.balao-mascote li button:hover { background: var(--colorSubtleBackgroundHover); }
+.balao-mascote li button:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -2px; }
+.balao-mascote li small { flex: none; color: var(--colorNeutralForeground3); }
+.tirinha { flex: none; padding: 14px 16px; }
+.tirinha h2 { margin: 0; font-size: 16px; }
+.tirinha ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
+.tirinha li { border: 1px solid var(--colorNeutralStroke2); border-radius: 6px; overflow: hidden; }
+.tirinha .desenho { display: flex; align-items: flex-end; gap: 8px; height: 104px; padding: 0 8px; background: var(--colorNeutralBackground3); }
+.tirinha .desenho canvas { flex: none; }
+.tirinha .cena { flex: 1; min-width: 0; align-self: center; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.tirinha li p { margin: 0; padding: 8px 10px; border-top: 1px solid var(--colorNeutralStroke2); line-height: 20px; }
+.cena-caixa, .cena-botao, .cena-codigo { max-width: 100%; padding: 3px 8px; border-radius: 4px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cena-caixa { border: 1px solid var(--colorNeutralStroke1); background: var(--colorNeutralBackground1); }
+.cena-botao { background: var(--colorBrandBackground); color: var(--colorNeutralForegroundOnBrand); font-weight: 600; }
+.cena-codigo { background: #0c0c0c; color: #cccccc; font-family: 'Cascadia Mono', monospace; }
+.atalhos { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 6px 24px; margin: 0; }
+.atalhos div { display: flex; gap: 12px; }
+.atalhos dt { flex: none; width: 130px; }
+.atalhos dd { margin: 0; }
+.atalhos kbd { padding: 1px 6px; border: 1px solid var(--colorNeutralStroke1); border-radius: 4px; font-family: inherit; font-size: 12px; }

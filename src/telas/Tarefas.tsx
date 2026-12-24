@@ -46,7 +46,7 @@ export function Tarefas() {
   }
 
   return (
-    <div className="pagina">
+    <div className="pagina" data-guia="pagina">
       <div className="cabecalho"><h1>Tarefas</h1></div>
       <div className="linha-flex">
         <Dropdown aria-label="Status" value={nomeStatus[status]} selectedOptions={[status]} onOptionSelect={(_, d) => setStatus(d.optionValue!)}>

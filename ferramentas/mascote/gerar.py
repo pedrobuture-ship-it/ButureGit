@@ -9,7 +9,8 @@ import asyncio, base64, os, pathlib, re, sys
 
 PERFIL = pathlib.Path(os.environ.get("GEMINI_PROFILE", pathlib.Path.home() / ".local/share/tartarus-gemini-profile"))
 PORTA = 9222
-GRANDES = "[...document.querySelectorAll('img')].filter(i => i.naturalWidth > 300 && !i.closest('user-query'))"
+# Só o que o Gemini respondeu: a prévia do anexo também é uma imagem grande.
+GRANDES = "[...document.querySelectorAll('model-response img')].filter(i => i.naturalWidth > 300)"
 
 
 def abrir():

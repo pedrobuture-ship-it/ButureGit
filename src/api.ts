@@ -1,5 +1,5 @@
 import { invoke, type Channel } from '@tauri-apps/api/core';
-import type { Config, Detalhe, DiffArquivo, Edicao, Historico, Ligacao, EntradaGitHub, Item, Panorama, Perdido, PlanoPush, Revisoes, Tipo, Tudo, Destino, Escolha, PlanoEnvio, Recebimento, Ferramenta, InfoTerminal, Mensagem, Painel, Lateral, AcaoLateral, Excluido, Alteracoes, Antiga } from './tipos';
+import type { Config, Detalhe, DiffArquivo, Edicao, Historico, Ligacao, EntradaGitHub, Item, Panorama, Perdido, PlanoPush, Revisoes, Tipo, Tudo, Destino, Escolha, PlanoEnvio, Recebimento, Ferramenta, InfoTerminal, Mensagem, Painel, Lateral, AcaoLateral, Excluido, Alteracoes, Antiga, Uso, NotaRecente } from './tipos';
 
 export interface Falha {
   mensagem: string;
@@ -95,5 +95,8 @@ export const api = {
   conversas: (projeto: string) => invoke<Antiga[]>('conversas', { projeto }),
   retomarAntiga: (projeto: string, ferramenta: Ferramenta, id: string, colunas: number, linhas: number, canal: Channel<Mensagem>) =>
     invoke<InfoTerminal>('retomar_antiga', { projeto, ferramenta, id, colunas, linhas, canal }),
+  uso: () => invoke<Uso>('uso'),
+  apagarUso: () => invoke<void>('apagar_uso'),
+  notasRecentes: () => invoke<NotaRecente[]>('notas_recentes'),
   github: (projeto: string) => invoke<{ issues: EntradaGitHub[]; prs: EntradaGitHub[] }>('github', { projeto }),
 };

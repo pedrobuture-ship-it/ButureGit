@@ -6,7 +6,8 @@ declare const ATLAS: string;
 const NOMES: Record<Estado, [string, string]> = {
   parado: ['Parado', 'nada acontecendo'], codando: ['Codando', 'uma IA rodando'], ansioso: ['Ansioso', 'a IA está demorando'], chamando: ['Esperando você', 'uma IA precisa de você'],
   feliz: ['Feliz', 'tarefa concluída, commit, push'], triste: ['Triste', 'algo falhou'], sonolento: ['Sonolento', 'app parado'],
-  dancando: ['Dançando', 'música + botão direito'], apanhou: ['Apanhou', 'um clique'], tonto: ['Tonto', '5 cliques seguidos'],
+  dancando: ['Dançando', 'música + botão direito'],
+  falando: ['Falando', 'tour e balão'], apontaLado: ['Apontando', 'tour, para o lado'], apontaCima: ['Apontando para cima', 'tour'], apontaBaixo: ['Apontando para baixo', 'tour'], caderno: ['Caderno', 'suas anotações'], apanhou: ['Apanhou', 'um clique'], tonto: ['Tonto', '5 cliques seguidos'],
 };
 const ESTADOS = Object.keys(NOMES) as Estado[];
 

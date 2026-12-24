@@ -71,7 +71,7 @@ export function Sessoes() {
     .slice(0, 10);
 
   return (
-    <div className="pagina">
+    <div className="pagina" data-guia="pagina">
       <div className="cabecalho">
         <h1>Sessões</h1>
         <Button appearance="primary" icon={<Add20Regular />} disabled={!panorama.repos.length} onClick={() => central.setNova({})}>Nova sessão</Button>

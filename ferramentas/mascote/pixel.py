@@ -77,7 +77,7 @@ def grade(caminho):
 # A mesma ordem de POSES em src/lemure/animacao.ts.
 POSES = ("parado", "ansioso-a", "ansioso-b", "acena-a", "acena-b", "feliz-a", "feliz-b", "triste",
          "sono-bocejo", "sono-dormindo", "danca-a", "danca-b", "danca-c", "apanhou", "tonto",
-         "codar-a", "codar-b")
+         "codar-a", "codar-b", "fala-a", "fala-b", "aponta-lado", "aponta-cima", "aponta-baixo", "caderno")
 
 
 def atlas():

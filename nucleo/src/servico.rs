@@ -16,7 +16,7 @@ use crate::erro::msg;
 use crate::modelos::{Edicao, Excluido, Item, Panorama, RepoInfo, Tipo, Vinculo};
 use crate::sessoes::{self, Ferramenta, Painel, Sessao, Situacao};
 use crate::terminal::{self, Comando, Evento, Terminais};
-use crate::{alteracoes, conversas, lateral, busca, cofre, envio, git, github, historico, plataforma, remoto, Resultado};
+use crate::{alteracoes, conversas, lateral, uso, busca, cofre, envio, git, github, historico, plataforma, remoto, Resultado};
 
 const LEIA_ME: &str = include_str!("leia_me_ia.md");
 /// Versões anteriores: se o arquivo ainda é igual a uma delas, ninguém o editou.
@@ -208,6 +208,29 @@ pub struct Lateral {
     pub secoes: Vec<String>,
     pub menu: Vec<String>,
     pub aviso: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Usado {
+    pub projeto: String,
+    pub vezes: u32,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Uso {
+    pub mais_usados: Vec<Usado>,
+    /// Dias desde que começou a contar.
+    pub dias: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct NotaRecente {
+    pub projeto: String,
+    pub arquivo: String,
+    pub titulo: String,
+    /// Segundos desde 1970.
+    pub quando: i64,
 }
 
 pub struct Servico {
@@ -547,6 +570,9 @@ impl Servico {
     }
 
     pub fn mudar_lateral(&self, acao: lateral::Acao) -> Resultado<Lateral> {
+        if let lateral::Acao::Visitar { projeto } = &acao {
+            self.contar_uso(projeto);
+        }
         {
             let _trava = trancar(&self.lateral);
             let mut arquivo = lateral::Arquivo::carregar(&self.pasta_config)?;
@@ -595,7 +621,7 @@ impl Servico {
             ..Default::default()
         };
         let comando = self.comando_da(Ferramenta::Claude, sessoes::args_conversa(Ferramenta::Claude, sessao), pasta)?;
-        self.terminais.abrir(&comando, info, colunas, linhas, receber)
+        self.abrir_terminal(&comando, info, colunas, linhas, receber)
     }
 
     // ---- conversas antigas ----
@@ -656,7 +682,7 @@ impl Servico {
             ..Default::default()
         };
         let comando = self.comando_da(ferramenta, sessoes::args_conversa(ferramenta, id), pasta)?;
-        self.terminais.abrir(&comando, info, colunas, linhas, receber)
+        self.abrir_terminal(&comando, info, colunas, linhas, receber)
     }
 
     // ---- alterações ----
@@ -715,7 +741,74 @@ impl Servico {
         }
         let comando = self.comando_da(Ferramenta::Claude, vec!["attach".into(), id], pasta)?;
         let info = terminal::Info { chave: Some(chave.to_string()), projeto, titulo, ..Default::default() };
-        self.terminais.abrir(&comando, info, colunas, linhas, receber)
+        self.abrir_terminal(&comando, info, colunas, linhas, receber)
+    }
+
+    /// Abre o terminal e conta o uso do projeto.
+    fn abrir_terminal(
+        &self,
+        comando: &Comando,
+        info: terminal::Info,
+        colunas: u16,
+        linhas: u16,
+        receber: impl Fn(Evento) + Send + 'static,
+    ) -> Resultado<terminal::Info> {
+        let info = self.terminais.abrir(comando, info, colunas, linhas, receber)?;
+        if let Some(projeto) = &info.projeto {
+            self.contar_uso(projeto);
+        }
+        Ok(info)
+    }
+
+    /// Falhar em contar nunca atrapalha o que a pessoa pediu; um arquivo ilegível fica como está.
+    fn contar_uso(&self, projeto: &str) {
+        let Ok(repo) = self.repo(projeto) else { return };
+        let _trava = trancar(&self.lateral);
+        let Ok(mut arquivo) = uso::Arquivo::carregar(&self.pasta_config) else { return };
+        arquivo.registrar(uso::hoje(), &repo.caminho);
+        let _ = arquivo.salvar(&self.pasta_config);
+    }
+
+    /// Os projetos mais usados e há quantos dias a contagem existe.
+    pub fn uso(&self) -> Resultado<Uso> {
+        let arquivo = uso::Arquivo::carregar(&self.pasta_config)?;
+        let repos = trancar(&self.repos).clone();
+        let dia = uso::hoje();
+        Ok(Uso {
+            mais_usados: arquivo
+                .mais_usados(dia)
+                .into_iter()
+                .filter_map(|(c, vezes)| Some(Usado { projeto: repos.iter().find(|r| r.caminho == c)?.id.clone(), vezes }))
+                .take(5)
+                .collect(),
+            dias: arquivo.desde.map_or(0, |d| dia - d),
+        })
+    }
+
+    pub fn apagar_uso(&self) -> Resultado<()> {
+        let _trava = trancar(&self.lateral);
+        let mut arquivo = uso::Arquivo::carregar(&self.pasta_config)?;
+        arquivo.apagar();
+        arquivo.salvar(&self.pasta_config)
+    }
+
+    /// As cinco notas mexidas por último, entre os projetos que estão na lista.
+    pub fn notas_recentes(&self) -> Vec<NotaRecente> {
+        let dados = self.dados();
+        let repos = trancar(&self.repos).clone();
+        let mut notas: Vec<NotaRecente> = repos
+            .iter()
+            .flat_map(|r| itens::listar(&dados, &r.id, Tipo::Nota))
+            .map(|n| NotaRecente {
+                quando: itens::modificado(&dados, &n.projeto, Tipo::Nota, &n.arquivo),
+                projeto: n.projeto,
+                arquivo: n.arquivo,
+                titulo: n.titulo,
+            })
+            .collect();
+        notas.sort_by(|a, b| b.quando.cmp(&a.quando).then_with(|| a.titulo.cmp(&b.titulo)));
+        notas.truncate(5);
+        notas
     }
 
     /// Terminal comum na pasta do projeto, com o shell da pessoa.
@@ -738,7 +831,7 @@ impl Servico {
             shell: true,
             ..Default::default()
         };
-        self.terminais.abrir(&comando, info, colunas, linhas, receber)
+        self.abrir_terminal(&comando, info, colunas, linhas, receber)
     }
 
     /// Terminais em que fechar encerraria alguma coisa.
@@ -773,7 +866,7 @@ impl Servico {
             encerra_ao_fechar: !(fundo && ferramenta == Ferramenta::Claude),
             ..Default::default()
         };
-        self.terminais.abrir(&comando, info, colunas, linhas, receber)
+        self.abrir_terminal(&comando, info, colunas, linhas, receber)
     }
 
     /// Registra a sessão que o `claude --bg` acabou de criar, para poder conectar.
@@ -810,7 +903,7 @@ impl Servico {
             encerra_ao_fechar: true,
             ..Default::default()
         };
-        self.terminais.abrir(&comando, info, colunas, linhas, receber)
+        self.abrir_terminal(&comando, info, colunas, linhas, receber)
     }
 
     pub fn escrever_terminal(&self, id: u32, dados: &[u8]) -> Resultado<()> {

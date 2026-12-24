@@ -28,7 +28,7 @@ export function Configuracoes() {
   );
 
   return (
-    <div className="pagina">
+    <div className="pagina" data-guia="pagina">
       <div className="cabecalho">
         <h1>Configurações</h1>
         <Button appearance="primary" onClick={() => void salvar({
@@ -52,6 +52,9 @@ export function Configuracoes() {
             <Radio value="calmo" label="Calmo" />
             <Radio value="desligado" label="Desligado" />
           </RadioGroup>
+        </Field>
+        <Field label="Contagem de uso" hint="Para o mascote dizer quais repositórios você mais usa. Fica só neste computador e guarda 90 dias.">
+          <div><Button onClick={() => void tentar(() => api.apagarUso(), 'Contagem apagada')}>Apagar contagem</Button></div>
         </Field>
       </section>
 

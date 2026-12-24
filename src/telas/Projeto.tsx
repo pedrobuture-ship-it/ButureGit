@@ -156,6 +156,7 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
             <Button appearance="subtle" icon={<ArrowUp20Regular />} aria-label="Push" title="Push" disabled={!!ocupado || !repo.branch || !repo.commits} onClick={() => void push()} />
           </>
         )}
+        <span className="linha-flex" data-guia="sessoes">
         <Menu>
           <MenuTrigger disableButtonEnhancement>
             <Button appearance="primary" icon={<Bot20Regular />} aria-label="IA" title="Sessões de IA">
@@ -173,6 +174,7 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
         <Button icon={<WindowConsole20Regular />} aria-label="Terminal" title="Terminal dentro do app" onClick={() => void central.abrirShell(repo.id, repo.nome)}>
           <span className="rotulo-botao">Terminal</span>
         </Button>
+        </span>
         <Menu>
           <MenuTrigger disableButtonEnhancement>
             <Button icon={<Open20Regular />} aria-label="Abrir em" title="Abrir em outro programa">
@@ -228,10 +230,10 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
       )}
 
       <Overflow minimumVisible={2}>
-        <TabList className="abas-projeto" selectedValue={aba} onTabSelect={(_, d) => ir({ tela: 'projeto', id, aba: d.value as Aba })}>
+        <TabList data-guia="abas" className="abas-projeto" selectedValue={aba} onTabSelect={(_, d) => ir({ tela: 'projeto', id, aba: d.value as Aba })}>
           {abas.map((x) => (
             <OverflowItem key={x.valor} id={x.valor} priority={x.valor === aba ? 2 : 1}>
-              <Tab value={x.valor}>{x.nome}</Tab>
+              <Tab value={x.valor} data-guia={`aba-${x.valor}`}>{x.nome}</Tab>
             </OverflowItem>
           ))}
           <MaisAbas abas={abas} escolher={(v) => void ir({ tela: 'projeto', id, aba: v })} />

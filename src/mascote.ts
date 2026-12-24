@@ -161,7 +161,7 @@ export function useHumor(base: 'deBoas' | 'trabalhando' | 'esperando', modo: Mod
   const calmo: Humor = dormindo ? 'dormindo' : mexendo ? 'trabalhando' : 'deBoas';
   const fundo: Humor = base === 'esperando' ? base : dancando ? 'dancando' : base !== 'deBoas' ? base : calmo;
   const humor: Humor = modo === 'desligado' ? 'deBoas' : reacao?.humor ?? fundo;
-  return { humor, vez: reacao?.vez ?? 0, virar: reacao?.virar ?? false, cutucar, dancar };
+  return { humor, vez: reacao?.vez ?? 0, virar: reacao?.virar ?? false, cutucar, dancar, dancando };
 }
 
 type Contagem = Pick<Repo, 'id' | 'commits' | 'semPush' | 'tarefasAbertas' | 'tarefasTotal' | 'notas' | 'favorito'>;

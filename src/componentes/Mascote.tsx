@@ -42,9 +42,13 @@ interface Props {
   virar?: boolean;
   /** Desde quando há uma IA trabalhando. */
   desde?: number | null;
+  /** Uma cara escolhida por quem chama (tour, balão), no lugar da do humor. */
+  estado?: Estado;
+  /** Virado para o outro lado, para apontar para a direita. */
+  espelhado?: boolean;
 }
 
-export function Mascote({ humor, modo, tamanho, rosto = false, vez = 0, virar = false, desde = null }: Props) {
+export function Mascote({ humor, modo, tamanho, rosto = false, vez = 0, virar = false, desde = null, estado: fixo, espelhado = false }: Props) {
   const tela = useRef<HTMLCanvasElement>(null);
   const lado = rosto ? ROSTO_LADO : LADO;
 
@@ -59,7 +63,7 @@ export function Mascote({ humor, modo, tamanho, rosto = false, vez = 0, virar = 
         const el = tela.current;
         if (!el) return;
         if (!document.hidden) {
-          let estado = ESTADOS[humor];
+          let estado = fixo ?? ESTADOS[humor];
           const agora = Date.now();
           if (estado === 'codando' && desde && agora - desde > DEMORA_MS && agora % 30_000 < 8000) estado = 'ansioso';
           const [ox, oy] = ROSTO[estado] ?? ROSTO.parado!;
@@ -70,7 +74,8 @@ export function Mascote({ humor, modo, tamanho, rosto = false, vez = 0, virar = 
             // Do meio dos olhos até o ponteiro.
             const x = rosto ? 23.5 : ox + 23.5;
             const y = rosto ? 26 : oy + 26;
-            olhar = olharPara(ponteiro[0] - (r.left + x * escala), ponteiro[1] - (r.top + y * escala));
+            const dx = ponteiro[0] - (r.left + x * escala);
+            olhar = olharPara(espelhado ? -dx : dx, ponteiro[1] - (r.top + y * escala));
           }
           const pixels = new ImageData(new Uint8ClampedArray(quadro(prontas, estado, quieto ? 0 : agora - inicio, olhar)), LADO, LADO);
           const c = el.getContext('2d')!;
@@ -86,7 +91,7 @@ export function Mascote({ humor, modo, tamanho, rosto = false, vez = 0, virar = 
       vivo = false;
       window.clearTimeout(relogio);
     };
-  }, [humor, modo, vez, desde, rosto, lado]);
+  }, [humor, modo, vez, desde, rosto, lado, fixo, espelhado]);
 
   useEffect(() => {
     if (!virar || modo !== 'animado') return;
@@ -97,7 +102,7 @@ export function Mascote({ humor, modo, tamanho, rosto = false, vez = 0, virar = 
   return (
     <canvas
       ref={tela} className={tamanho >= lado ? 'lemure nitido' : 'lemure'} width={lado} height={lado}
-      style={{ width: tamanho, height: tamanho }} aria-hidden
+      style={{ width: tamanho, height: tamanho, transform: espelhado ? 'scaleX(-1)' : undefined }} aria-hidden
     />
   );
 }

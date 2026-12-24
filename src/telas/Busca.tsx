@@ -25,7 +25,7 @@ export function Busca() {
   const disponivel = (id: string) => panorama.repos.some((r) => r.id === id);
 
   return (
-    <div className="pagina">
+    <div className="pagina" data-guia="pagina">
       <div className="cabecalho"><h1>Busca</h1></div>
       <SearchBox autoFocus size="large" placeholder="Repositórios, tarefas e notas" value={consulta} onChange={(_, d) => setConsulta(d.value)} style={{ maxWidth: 560 }} />
       {texto && !repos.length && !itens.length && <div className="painel vazio">Nada encontrado.</div>}

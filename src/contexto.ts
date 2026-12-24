@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { Passo } from './guia/passos';
 import type { Config, Panorama, Rota } from './tipos';
 
 export interface Pergunta {
@@ -23,6 +24,9 @@ export interface Contexto {
   perguntar: (p: Pergunta) => Promise<boolean>;
   /** Há edição não salva: navegar ou fechar pede confirmação. */
   marcarSujo: (sujo: boolean) => void;
+  /** Começa um tour com o lêmure. */
+  guiar: (passos: Passo[]) => void;
+  emTour: boolean;
 }
 
 export const ContextoApp = createContext<Contexto>(null!);

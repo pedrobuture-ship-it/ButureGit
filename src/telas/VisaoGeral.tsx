@@ -107,7 +107,7 @@ export function VisaoGeral() {
   );
 
   return (
-    <div className="pagina">
+    <div className="pagina" data-guia="pagina">
       <div className="cabecalho">
         <h1>Visão geral</h1>
         {(carregando || buscando) && <Spinner size="tiny" aria-label="Atualizando" />}
@@ -126,7 +126,7 @@ export function VisaoGeral() {
         ))}
       </dl>
 
-      <div className="cartoes" role="group" aria-label="Filtrar por alerta">
+      <div className="cartoes" data-guia="visao" role="group" aria-label="Filtrar por alerta">
         {alertas.map(([chave, nome, Icone]) => {
           const n = repos.filter(testes[chave]).length;
           return (

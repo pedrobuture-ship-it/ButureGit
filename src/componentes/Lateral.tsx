@@ -1,11 +1,11 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent, type ReactElement, type ReactNode } from 'react';
 import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Input, Menu, MenuDivider, MenuItem,
-  MenuList, MenuPopover, MenuTrigger,
+  MenuList, MenuPopover, MenuTrigger, Popover, PopoverSurface,
 } from '@fluentui/react-components';
 import {
   Add16Regular, Bot20Regular, PersonSquare20Regular, ChevronDown16Regular, ChevronRight16Regular, Home20Regular, Navigation20Regular,
-  ArrowDown20Regular, ArrowUp20Regular, Search20Regular, Settings20Regular, Star20Regular, TaskListSquareLtr20Regular, WindowConsole20Regular,
+  ArrowDown20Regular, ArrowUp20Regular, QuestionCircle20Regular, Search20Regular, Settings20Regular, Star20Regular, TaskListSquareLtr20Regular, WindowConsole20Regular,
 } from '@fluentui/react-icons';
 import { api } from '../api';
 import { ICONES, IconeProjeto } from '../icones';
@@ -13,6 +13,9 @@ import { ler, useCentral } from '../central';
 import { useApp } from '../contexto';
 import { AO_TROCAR, FRASES, reagir, sortear, useHumor, useMexendoNoTerminal, useReacoesDosProjetos, type Modo } from '../mascote';
 import { Mascote, QuadroMascote } from './Mascote';
+import { passosDaTela, passosDoTour } from '../guia/passos';
+import { Respostas, TITULOS, type Assunto } from '../guia/Respostas';
+import type { Estado } from '../lemure/animacao';
 import { telas } from '../terminais';
 import type { Repo, Rota } from '../tipos';
 
@@ -45,7 +48,7 @@ const BotaoDireito = ({ children, itens }: { children: ReactElement; itens: Reac
 );
 
 export function Lateral({ rota }: { rota: Rota }) {
-  const { ir, panorama, tentar, atualizar, config } = useApp();
+  const { ir, panorama, tentar, atualizar, config, guiar, emTour } = useApp();
   const central = useCentral();
   const [recolhido, setRecolhido] = useState(false);
   const [filtro, setFiltro] = useState('');
@@ -86,11 +89,27 @@ export function Lateral({ rota }: { rota: Rota }) {
   const mexendoEm = noTerminal && central.atual && !central.atual.saiu && central.cheio !== 'app' ? central.atual : null;
   // Quem já está no terminal que espera não precisa ser chamado para ele.
   const chamando = sessoes.some((s) => s.situacao === 'esperando' && !(mexendoEm && s.terminal !== null && s.terminal === mexendoEm.id));
-  const { humor, vez, virar, cutucar, dancar } = useHumor(chamando ? 'esperando' : trabalhando ? 'trabalhando' : 'deBoas', modo, !!mexendoEm);
+  const { humor, vez, virar, cutucar, dancar, dancando } = useHumor(chamando ? 'esperando' : trabalhando ? 'trabalhando' : 'deBoas', modo, !!mexendoEm);
   const [quadroAberto, setQuadroAberto] = useState(() => ler('mascote-quadro', true));
   const abrirQuadro = (aberto: boolean) => {
     localStorage.setItem('mascote-quadro', JSON.stringify(aberto));
     setQuadroAberto(aberto);
+  };
+  // O balão dele: a resposta a uma pergunta do menu, ou o convite da primeira vez.
+  const [balao, setBalao] = useState<Assunto | 'convite' | null>(() => (ler('guia-convite', false) ? null : 'convite'));
+  const [alvoBalao, setAlvoBalao] = useState<HTMLButtonElement | null>(null);
+  const [falando, setFalando] = useState(false);
+  useEffect(() => localStorage.setItem('guia-convite', 'true'), []);
+  useEffect(() => {
+    setFalando(!!balao);
+    const calar = window.setTimeout(() => setFalando(false), 1800);
+    return () => window.clearTimeout(calar);
+  }, [balao]);
+  const caraDoBalao: Estado | undefined = balao === 'notas' ? 'caderno' : falando ? 'falando' : undefined;
+  const exemplo = central.lateral.recentes.find((id) => repos.some((r) => r.id === id)) ?? repos[0]?.id ?? null;
+  const fazerTour = () => {
+    setBalao(null);
+    guiar(passosDoTour(exemplo));
   };
   const [desde, setDesde] = useState<number | null>(null);
   useEffect(() => setDesde(trabalhando ? Date.now() : null), [trabalhando]);
@@ -199,7 +218,7 @@ export function Lateral({ rota }: { rota: Rota }) {
 
   const item = (nome: string, icone: ReactNode, tela: 'geral' | 'tarefas' | 'busca' | 'config' | 'sessoes', extra?: { rotulo?: string; fim?: ReactNode }) => {
     const botao = (
-      <button key={tela} title={nome} aria-label={extra?.rotulo ?? nome} aria-current={rota.tela === tela ? 'page' : undefined} onClick={() => void ir({ tela })}>
+      <button key={tela} data-guia={tela === 'config' ? 'config' : undefined} title={nome} aria-label={extra?.rotulo ?? nome} aria-current={rota.tela === tela ? 'page' : undefined} onClick={() => void ir({ tela })}>
         {icone}
         {!recolhido && <span>{nome}</span>}
         {extra?.fim}
@@ -283,21 +302,32 @@ export function Lateral({ rota }: { rota: Rota }) {
   const noProjeto = repos.find((r) => r.id === codandoEm)?.nome;
   const fala = humor === 'trabalhando' && noProjeto ? `${FRASES[humor]} em ${noProjeto}` : FRASES[humor];
   const butu = (rosto: boolean) => (
-    <button
-      className="butu" title={esperando ? 'Ir para a sessão que espera você' : 'Clique nele; botão direito para dançar'}
-      aria-label={`Mascote: ${FRASES[humor]}`}
-      onClick={() => {
-        const s = sessoes.find((x) => x.situacao === 'esperando');
-        if (!s) return cutucar();
-        void (s.conectavel || s.terminal !== null ? central.conectar(s) : ir({ tela: 'sessoes' }));
-      }}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        dancar();
-      }}
-    >
-      <Mascote humor={humor} vez={vez} virar={virar} modo={modo} desde={desde} rosto={rosto} tamanho={rosto ? (recolhido ? 40 : 48) : 128} />
-    </button>
+    <Menu openOnContext>
+      <MenuTrigger disableButtonEnhancement>
+        <button
+          ref={setAlvoBalao} className="butu" title={esperando ? 'Ir para a sessão que espera você' : 'Clique nele; botão direito para o menu'}
+          aria-label={`Mascote: ${FRASES[humor]}`}
+          style={emTour ? { visibility: 'hidden' } : undefined}
+          onClick={() => {
+            const s = sessoes.find((x) => x.situacao === 'esperando');
+            if (!s) return cutucar();
+            void (s.conectavel || s.terminal !== null ? central.conectar(s) : ir({ tela: 'sessoes' }));
+          }}
+        >
+          <Mascote humor={humor} vez={vez} virar={virar} modo={modo} desde={desde} rosto={rosto} estado={caraDoBalao} tamanho={rosto ? (recolhido ? 40 : 48) : 128} />
+        </button>
+      </MenuTrigger>
+      <MenuPopover>
+        <MenuList>
+          {(Object.keys(TITULOS) as Assunto[]).map((a) => <MenuItem key={a} onClick={() => setBalao(a)}>{TITULOS[a]}</MenuItem>)}
+          <MenuDivider />
+          <MenuItem onClick={() => { setBalao(null); guiar(passosDaTela(rota)); }}>Explicar esta tela</MenuItem>
+          <MenuItem onClick={fazerTour}>Fazer o tour</MenuItem>
+          <MenuItem onClick={dancar}>{dancando ? 'Parar de dançar' : 'Dançar'}</MenuItem>
+          <MenuItem onClick={() => void ir({ tela: 'ajuda' })}>Ajuda</MenuItem>
+        </MenuList>
+      </MenuPopover>
+    </Menu>
   );
 
   return (
@@ -318,6 +348,29 @@ export function Lateral({ rota }: { rota: Rota }) {
         <button className="sanduiche" aria-label="Recolher ou expandir o menu" onClick={() => setRecolhido(!recolhido)}><Navigation20Regular /></button>
       </div>
       {quadroAberto && <QuadroMascote solto={recolhido} fala={fala} onFechar={() => abrirQuadro(false)}>{butu(false)}</QuadroMascote>}
+      <Popover
+        open={!!balao && !!alvoBalao && !emTour} trapFocus={balao !== 'convite'}
+        onOpenChange={(_, d) => !d.open && setBalao(null)}
+        positioning={{ target: alvoBalao, position: 'after', align: 'top' }}
+      >
+        <PopoverSurface className="balao-mascote" aria-label="Balão do mascote">
+          {balao === 'convite' ? (
+            <>
+              <p>Oi! Quer que eu te mostre a casa?</p>
+              <div className="linha-flex">
+                <Button size="small" appearance="primary" onClick={fazerTour}>Fazer o tour</Button>
+                <Button size="small" onClick={() => setBalao(null)}>Agora não</Button>
+              </div>
+            </>
+          ) : balao && (
+            <>
+              <h3>{TITULOS[balao]}</h3>
+              <Respostas key={balao} assunto={balao} fechar={() => setBalao(null)} />
+              <Button size="small" appearance="subtle" onClick={() => setBalao(null)}>Fechar</Button>
+            </>
+          )}
+        </PopoverSurface>
+      </Popover>
       {ordemMenu.map((m) => telasDoMenu[m])}
       {!recolhido && (
         <Input
@@ -332,7 +385,7 @@ export function Lateral({ rota }: { rota: Rota }) {
           }}
         />
       )}
-      <div className="projetos">
+      <div className="projetos" data-guia="lateral">
         {achados ? (
           <>
             {achados.map((r) => projeto(r, 'achados'))}
@@ -345,6 +398,10 @@ export function Lateral({ rota }: { rota: Rota }) {
           </>
         )}
       </div>
+      <button title="Ajuda" aria-label="Ajuda" aria-current={rota.tela === 'ajuda' ? 'page' : undefined} onClick={() => void ir({ tela: 'ajuda' })}>
+        <QuestionCircle20Regular />
+        {!recolhido && <span>Ajuda</span>}
+      </button>
       {item('Configurações', <Settings20Regular />, 'config')}
       {trocarIcone && (
         <EscolherIcone

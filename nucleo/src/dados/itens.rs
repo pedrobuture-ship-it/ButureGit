@@ -319,6 +319,15 @@ pub fn ler(dados: &Path, projeto: &str, tipo: Tipo, arquivo: &str) -> Resultado<
     Ok(interpretar(projeto, tipo, arquivo, &String::from_utf8_lossy(&conteudo)))
 }
 
+/// Quando o arquivo mudou pela última vez, em segundos desde 1970 (0 se não der para saber).
+pub fn modificado(dados: &Path, projeto: &str, tipo: Tipo, arquivo: &str) -> i64 {
+    caminho(dados, projeto, tipo, arquivo)
+        .ok()
+        .and_then(|c| std::fs::metadata(c).ok()?.modified().ok())
+        .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_secs() as i64)
+}
+
 pub fn listar(dados: &Path, projeto: &str, tipo: Tipo) -> Vec<Item> {
     let Ok(pasta) = pasta_projeto(dados, projeto) else { return vec![] };
     let subpastas: &[&str] = if tipo == Tipo::Tarefa { &["tarefas", CONCLUIDAS] } else { &["notas"] };
