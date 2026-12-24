@@ -11,7 +11,7 @@ import { api } from '../api';
 import { ICONES, IconeProjeto } from '../icones';
 import { ler, useCentral } from '../central';
 import { useApp } from '../contexto';
-import { AO_TROCAR, FRASES, reagir, sortear, useHumor, useReacoesDosProjetos, type Modo } from '../mascote';
+import { AO_TROCAR, FRASES, reagir, sortear, useHumor, useMexendoNoTerminal, useReacoesDosProjetos, type Modo } from '../mascote';
 import { Mascote, QuadroMascote } from './Mascote';
 import { telas } from '../terminais';
 import type { Repo, Rota } from '../tipos';
@@ -81,7 +81,12 @@ export function Lateral({ rota }: { rota: Rota }) {
   const esperando = sessoes.filter((s) => s.situacao === 'esperando').length;
   const modo: Modo = config?.mascote ?? 'animado';
   const trabalhando = sessoes.some((s) => s.viva && s.situacao === 'trabalhando');
-  const { humor, vez, virar, cutucar, dancar } = useHumor(esperando ? 'esperando' : trabalhando ? 'trabalhando' : 'deBoas', modo);
+  const noTerminal = useMexendoNoTerminal();
+  // Só vale com o terminal à vista e vivo: ao escondê-lo, o mouse não avisa que saiu.
+  const mexendoEm = noTerminal && central.atual && !central.atual.saiu && central.cheio !== 'app' ? central.atual : null;
+  // Quem já está no terminal que espera não precisa ser chamado para ele.
+  const chamando = sessoes.some((s) => s.situacao === 'esperando' && !(mexendoEm && s.terminal !== null && s.terminal === mexendoEm.id));
+  const { humor, vez, virar, cutucar, dancar } = useHumor(chamando ? 'esperando' : trabalhando ? 'trabalhando' : 'deBoas', modo, !!mexendoEm);
   const [quadroAberto, setQuadroAberto] = useState(() => ler('mascote-quadro', true));
   const abrirQuadro = (aberto: boolean) => {
     localStorage.setItem('mascote-quadro', JSON.stringify(aberto));
@@ -274,8 +279,9 @@ export function Lateral({ rota }: { rota: Rota }) {
     ),
   };
 
-  const noProjeto = repos.find((r) => r.id === sessoes.find((s) => s.viva && s.situacao === 'trabalhando')?.projeto)?.nome;
-  const fala = humor === 'trabalhando' && noProjeto ? `${FRASES[humor]} no ${noProjeto}` : FRASES[humor];
+  const codandoEm = mexendoEm?.projeto ?? sessoes.find((s) => s.viva && s.situacao === 'trabalhando')?.projeto;
+  const noProjeto = repos.find((r) => r.id === codandoEm)?.nome;
+  const fala = humor === 'trabalhando' && noProjeto ? `${FRASES[humor]} em ${noProjeto}` : FRASES[humor];
   const butu = (rosto: boolean) => (
     <button
       className="butu" title={esperando ? 'Ir para a sessão que espera você' : 'Clique nele; botão direito para dançar'}

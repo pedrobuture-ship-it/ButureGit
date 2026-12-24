@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
@@ -73,8 +74,56 @@ impl Mensagem {
     }
 }
 
+/// Uma IA trabalhando redesenha a tela sem parar (animação, cronômetro); parada, fica quieta. É o que dá para
+/// saber das que não contam o que estão fazendo.
+#[derive(Debug, Default, Clone, Copy)]
+struct Atividade {
+    teclado: Option<Instant>,
+    saida: Option<Instant>,
+    /// Começo da sequência de saídas sem pausa.
+    inicio: Option<Instant>,
+}
+
+/// Saída com intervalos até isto é uma sequência só.
+const PAUSA: Duration = Duration::from_millis(1500);
+/// O que aparece logo depois de uma tecla é eco dela.
+const ECO: Duration = Duration::from_secs(1);
+/// Quanto a sequência precisa durar para contar como trabalho.
+const FIRME: Duration = Duration::from_secs(2);
+
+fn ha_menos(quando: Option<Instant>, agora: Instant, prazo: Duration) -> bool {
+    quando.is_some_and(|q| agora.saturating_duration_since(q) < prazo)
+}
+
+/// O próprio terminal responde a perguntas do programa (posição do cursor, foco): não é a pessoa digitando.
+fn resposta_do_terminal(dados: &[u8]) -> bool {
+    dados.starts_with(b"\x1b[") && dados.last().is_some_and(|c| b"RcntIO".contains(c))
+}
+
+impl Atividade {
+    fn mexeu(&mut self, agora: Instant) {
+        self.teclado = Some(agora);
+    }
+
+    fn saiu(&mut self, agora: Instant) {
+        if !ha_menos(self.saida, agora, PAUSA) {
+            self.inicio = None;
+        }
+        self.saida = Some(agora);
+        if self.inicio.is_none() && !ha_menos(self.teclado, agora, ECO) {
+            self.inicio = Some(agora);
+        }
+    }
+
+    fn trabalhando(&self, agora: Instant) -> bool {
+        ha_menos(self.saida, agora, FIRME)
+            && self.inicio.zip(self.saida).is_some_and(|(i, s)| s.saturating_duration_since(i) >= FIRME)
+    }
+}
+
 struct Terminal {
     info: Info,
+    atividade: Arc<Mutex<Atividade>>,
     master: Box<dyn MasterPty + Send>,
     /// Quem escreve é uma thread própria: um programa parado não trava o app, e a
     /// ordem das teclas se mantém.
@@ -147,8 +196,10 @@ impl Terminais {
 
         info.id = self.ultimo.fetch_add(1, Ordering::Relaxed) + 1;
         info.pid = filho.process_id();
+        let atividade = Arc::new(Mutex::new(Atividade::default()));
         let terminal = Terminal {
             info: info.clone(),
+            atividade: atividade.clone(),
             master: par.master,
             escrita,
             matar: filho.clone_killer(),
@@ -163,6 +214,7 @@ impl Terminais {
                 match leitura.read(&mut bloco) {
                     Ok(0) | Err(_) => break,
                     Ok(n) => {
+                        trancar(&atividade).saiu(Instant::now());
                         cauda.extend_from_slice(&bloco[..n]);
                         if cauda.len() > CAUDA {
                             cauda.drain(..cauda.len() - CAUDA);
@@ -181,12 +233,19 @@ impl Terminais {
     pub fn escrever(&self, id: u32, dados: &[u8]) -> Resultado<()> {
         trancar(&self.mapa)
             .get(&id)
+            .inspect(|t| {
+                if !resposta_do_terminal(dados) {
+                    trancar(&t.atividade).mexeu(Instant::now());
+                }
+            })
             .and_then(|t| t.escrita.send(dados.to_vec()).ok())
             .ok_or_else(|| msg("Este terminal já foi encerrado."))
     }
 
     pub fn redimensionar(&self, id: u32, colunas: u16, linhas: u16) -> Resultado<()> {
         if let Some(t) = trancar(&self.mapa).get(&id) {
+            // Redesenhar por causa do tamanho novo também não é trabalho.
+            trancar(&t.atividade).mexeu(Instant::now());
             t.master.resize(tamanho(colunas, linhas)).map_err(|e| msg(e.to_string()))?;
         }
         Ok(())
@@ -212,9 +271,63 @@ impl Terminais {
             .collect()
     }
 
+    /// Terminais cuja tela está mudando sozinha agora.
+    pub fn trabalhando(&self) -> Vec<u32> {
+        let agora = Instant::now();
+        trancar(&self.mapa).values().filter(|t| trancar(&t.atividade).trabalhando(agora)).map(|t| t.info.id).collect()
+    }
+
     pub fn lista(&self) -> Vec<Info> {
         let mut l: Vec<Info> = trancar(&self.mapa).values().map(|t| t.info.clone()).collect();
         l.sort_by_key(|i| i.id);
         l
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    /// Saídas a cada `passo` ms, de `de` até `ate`.
+    fn animar(a: &mut Atividade, zero: Instant, de: u64, ate: u64, passo: u64) {
+        for ms in (de..=ate).step_by(passo as usize) {
+            a.saiu(zero + Duration::from_millis(ms));
+        }
+    }
+
+    #[test]
+    fn animacao_continua_conta_como_trabalho_e_para_quando_ela_para() {
+        let (mut a, zero) = (Atividade::default(), Instant::now());
+        let em = |ms| zero + Duration::from_millis(ms);
+        animar(&mut a, zero, 0, 1000, 100);
+        assert!(!a.trabalhando(em(1100)), "um redesenho curto ainda não é trabalho");
+        animar(&mut a, zero, 1100, 5000, 100);
+        assert!(a.trabalhando(em(5100)));
+        assert!(!a.trabalhando(em(8000)));
+    }
+
+    #[test]
+    fn digitar_e_saidas_soltas_nao_contam() {
+        let (mut a, zero) = (Atividade::default(), Instant::now());
+        for ms in (0..6000).step_by(200) {
+            a.mexeu(zero + Duration::from_millis(ms));
+            a.saiu(zero + Duration::from_millis(ms + 20));
+        }
+        assert!(!a.trabalhando(zero + Duration::from_millis(6000)));
+        let mut b = Atividade::default();
+        animar(&mut b, zero, 0, 12_000, 3000);
+        assert!(!b.trabalhando(zero + Duration::from_millis(12_100)));
+    }
+
+    #[test]
+    fn mexer_no_meio_do_trabalho_nao_interrompe_e_respostas_do_terminal_sao_ignoradas() {
+        let (mut a, zero) = (Atividade::default(), Instant::now());
+        a.mexeu(zero);
+        animar(&mut a, zero, 100, 4000, 100);
+        a.mexeu(zero + Duration::from_millis(4050));
+        animar(&mut a, zero, 4100, 4500, 100);
+        assert!(a.trabalhando(zero + Duration::from_millis(4600)));
+        assert!(resposta_do_terminal(b"\x1b[12;40R") && resposta_do_terminal(b"\x1b[I"));
+        assert!(!resposta_do_terminal(b"a") && !resposta_do_terminal(b"\x1b[A") && !resposta_do_terminal(b"\r"));
     }
 }

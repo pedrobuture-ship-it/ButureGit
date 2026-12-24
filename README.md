@@ -44,10 +44,12 @@ cd empacotamento && makepkg -si
   botão direito para as ações) e filtro por nome. No botão direito também dá para **trocar o ícone** do projeto e
   **mover para cima ou para baixo** projetos, grupos, seções e telas. "Recentes" segue o uso.
 - **Mascote**: um lêmure em pixel art que reage ao que você faz (tarefa, commit, push, erro, troca de tela), coda num
-  notebook com uma IA trabalhando, acena quando uma espera você (o clique leva até ela) e dorme quando o app fica
+  notebook com uma IA trabalhando ou com você no terminal do app (mouse em cima ou digitando), acena quando uma espera você (o clique leva até ela) e dorme quando o app fica
   parado. Os olhos seguem o mouse; clicar bate nele e o botão direito faz dançar. Ele fica em um quadro de fala na
   lateral; com o menu recolhido, numa caixa que dá para arrastar; fechando, sobra o rosto. Em Configurações: Animado,
   Calmo ou Desligado. É só desenho: não chama modelo nenhum.
+  Para saber se uma IA está trabalhando: o Claude Code informa; das outras, o app só percebe nos terminais dele,
+  pela tela se mexendo.
 - **Ir para** (`Ctrl+P`; dentro do terminal, `Ctrl+Shift+P`): projetos, sessões e tarefas.
 - Ao reabrir, o app volta à tela em que você estava e oferece o que estava aberto nos terminais. Nada é retomado
   sozinho.

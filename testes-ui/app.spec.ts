@@ -993,6 +993,46 @@ test('mascote: foca com IA trabalhando, volta a ficar de boas, dorme e acorda', 
   expect(erros).toEqual([]);
 });
 
+test('mascote: coda junto com o mouse sobre o terminal ou digitando nele, e para ao sair', async ({ page }) => {
+  await page.clock.install();
+  const erros = await abrir(page);
+  await page.evaluate(() => (window as any).__simulado.estado.painel.sessoes.splice(0, 2));
+  await page.clock.fastForward(4000);
+  await page.getByRole('cell', { name: /repos\/alfa/ }).click();
+  await page.getByRole('button', { name: 'Terminal', exact: true }).click();
+  const area = page.locator('.area-terminal');
+  await expect(area).toContainText('sessao falsa pronta');
+  const quadro = page.getByRole('group', { name: 'Quadro do mascote' });
+  const mascote = quadro.getByRole('button', { name: /^Mascote:/ });
+  const fora = () => page.getByRole('heading', { name: 'alfa' }).first().hover();
+
+  await fora();
+  await page.clock.fastForward(4000);
+  await expect(mascote).not.toHaveAccessibleName('Mascote: codando');
+  await area.hover();
+  await page.clock.fastForward(4000);
+  await expect(mascote).toHaveAccessibleName('Mascote: codando');
+  await expect(quadro).toContainText('codando em alfa');
+  await expect(quadro.locator('canvas')).toHaveAttribute('data-estado', 'codando');
+  await fora();
+  await expect(mascote).not.toHaveAccessibleName('Mascote: codando');
+
+  // Digitando, com o mouse em outro lugar.
+  await area.locator('textarea').focus();
+  await page.keyboard.type('oi');
+  await expect(mascote).toHaveAccessibleName('Mascote: codando');
+  await page.clock.fastForward(4000);
+  await expect(mascote).not.toHaveAccessibleName('Mascote: codando');
+
+  // Esconder o terminal com o mouse em cima também conta como sair.
+  await area.hover();
+  await expect(mascote).toHaveAccessibleName('Mascote: codando');
+  await page.keyboard.press("Control+'");
+  await page.clock.fastForward(4000);
+  await expect(mascote).not.toHaveAccessibleName('Mascote: codando');
+  expect(erros).toEqual([]);
+});
+
 test('mascote: IA esperando vira alerta, e o clique leva a ela', async ({ page }) => {
   const erros = await abrir(page);
   await page.evaluate(() => Object.assign((window as any).__simulado.estado.painel.sessoes[0], { situacao: 'esperando' }));
@@ -1055,7 +1095,7 @@ test('mascote: o quadro mostra o que ele faz, fecha para só o rosto e continua 
   const erros = await abrir(page);
   const quadro = page.getByRole('group', { name: 'Quadro do mascote' });
   await expect(quadro.locator('canvas')).toHaveAttribute('data-estado', 'codando');
-  await expect(quadro).toContainText('codando no alfa');
+  await expect(quadro).toContainText('codando em alfa');
 
   await quadro.hover();
   await quadro.getByRole('button', { name: 'Fechar o quadro do mascote' }).click();

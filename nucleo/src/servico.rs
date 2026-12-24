@@ -14,7 +14,7 @@ use crate::config::{self, Config};
 use crate::dados::{self, anexos, itens, projetos, revisoes};
 use crate::erro::msg;
 use crate::modelos::{Edicao, Excluido, Item, Panorama, RepoInfo, Tipo, Vinculo};
-use crate::sessoes::{self, Ferramenta, Painel, Sessao};
+use crate::sessoes::{self, Ferramenta, Painel, Sessao, Situacao};
 use crate::terminal::{self, Comando, Evento, Terminais};
 use crate::{alteracoes, conversas, lateral, busca, cofre, envio, git, github, historico, plataforma, remoto, Resultado};
 
@@ -462,6 +462,7 @@ impl Servico {
             trancar(&self.repos).iter().map(|r| (r.id.clone(), r.caminho.clone())).collect();
         let mut painel = sessoes::detectar(&self.config().programas, &repos);
         let abertos = self.terminais.lista();
+        let mexendo = self.terminais.trabalhando();
         for s in &mut painel.sessoes {
             let criada = s.id_anexo.as_ref().map(|i| format!("claude-id:{i}"));
             s.terminal = abertos
@@ -473,6 +474,10 @@ impl Servico {
                 .map(|t| t.id);
             if s.terminal.is_some() {
                 s.instrucao = None;
+            }
+            // O Claude conta o que está fazendo; das outras, vale a tela do terminal daqui estar se mexendo.
+            if s.ferramenta != Ferramenta::Claude && s.situacao == Situacao::Aberta && s.terminal.is_some_and(|id| mexendo.contains(&id)) {
+                s.situacao = Situacao::Trabalhando;
             }
         }
         sessoes::juntar_copias(&mut painel.sessoes);

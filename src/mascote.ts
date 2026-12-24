@@ -31,8 +31,45 @@ const ouvintes = new Set<Ouvinte>();
 /** Qualquer parte do app pode pedir uma reação. Com `virar`, ele vira a cabeça (troca de tela). */
 export const reagir = (h: Humor, virar = false) => ouvintes.forEach((o) => o(h, virar));
 
-/** `base` é o que dura (uma IA trabalhando ou esperando); as reações passam por cima e voltam. */
-export function useHumor(base: 'deBoas' | 'trabalhando' | 'esperando', modo: Modo) {
+/** Depois da última tecla, por quanto tempo ainda conta como mexendo no terminal. */
+const DIGITANDO_MS = 3000;
+
+/** A pessoa está com o mouse sobre um terminal do app, ou digitando nele. */
+export function useMexendoNoTerminal() {
+  const [sobre, setSobre] = useState(false);
+  const [digitando, setDigitando] = useState(false);
+  useEffect(() => {
+    let relogio = 0;
+    const noTerminal = (e: Event) => e.target instanceof Element && !!e.target.closest('.area-terminal');
+    const ponteiro = (e: Event) => setSobre(noTerminal(e));
+    const saiu = () => setSobre(false);
+    const tecla = (e: Event) => {
+      if (!noTerminal(e)) return;
+      setDigitando(true);
+      window.clearTimeout(relogio);
+      relogio = window.setTimeout(() => setDigitando(false), DIGITANDO_MS);
+    };
+    // Na captura: o terminal não deixa o evento subir.
+    window.addEventListener('pointerover', ponteiro, true);
+    window.addEventListener('pointermove', ponteiro, true);
+    window.addEventListener('keydown', tecla, true);
+    document.documentElement.addEventListener('pointerleave', saiu);
+    return () => {
+      window.clearTimeout(relogio);
+      window.removeEventListener('pointerover', ponteiro, true);
+      window.removeEventListener('pointermove', ponteiro, true);
+      window.removeEventListener('keydown', tecla, true);
+      document.documentElement.removeEventListener('pointerleave', saiu);
+    };
+  }, []);
+  return sobre || digitando;
+}
+
+/**
+ * `base` é o que dura (uma IA trabalhando ou esperando); as reações passam por cima e voltam. Com `mexendo`, a
+ * pessoa está no terminal e ele coda junto.
+ */
+export function useHumor(base: 'deBoas' | 'trabalhando' | 'esperando', modo: Modo, mexendo: boolean) {
   const [reacao, setReacao] = useState<{ humor: Humor; vez: number; virar: boolean } | null>(null);
   const [dormindo, setDormindo] = useState(false);
   const [dancando, setDancando] = useState(false);
@@ -95,7 +132,7 @@ export function useHumor(base: 'deBoas' | 'trabalhando' | 'esperando', modo: Mod
 
   // Uma gracinha de vez em quando.
   useEffect(() => {
-    if (modo !== 'animado' || base !== 'deBoas' || dormindo) return;
+    if (modo !== 'animado' || base !== 'deBoas' || mexendo || dormindo) return;
     let proxima = 0;
     const agendar = () => {
       proxima = window.setTimeout(() => {
@@ -105,7 +142,7 @@ export function useHumor(base: 'deBoas' | 'trabalhando' | 'esperando', modo: Mod
     };
     agendar();
     return () => window.clearTimeout(proxima);
-  }, [modo, base, dormindo, mostrar]);
+  }, [modo, base, mexendo, dormindo, mostrar]);
 
   const cutucar = useCallback(() => {
     const agora = Date.now();
@@ -121,7 +158,8 @@ export function useHumor(base: 'deBoas' | 'trabalhando' | 'esperando', modo: Mod
   }, []);
 
   // Dançando ele não dorme nem foca, mas ainda avisa quando uma IA espera a pessoa.
-  const fundo: Humor = base === 'esperando' ? base : dancando ? 'dancando' : base !== 'deBoas' ? base : dormindo ? 'dormindo' : 'deBoas';
+  const calmo: Humor = dormindo ? 'dormindo' : mexendo ? 'trabalhando' : 'deBoas';
+  const fundo: Humor = base === 'esperando' ? base : dancando ? 'dancando' : base !== 'deBoas' ? base : calmo;
   const humor: Humor = modo === 'desligado' ? 'deBoas' : reacao?.humor ?? fundo;
   return { humor, vez: reacao?.vez ?? 0, virar: reacao?.virar ?? false, cutucar, dancar };
 }
