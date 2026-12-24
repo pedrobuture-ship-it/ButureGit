@@ -24,7 +24,7 @@ def icone(rosto, cor):
     mascara = Image.new("L", (1024, 1024), 0)
     ImageDraw.Draw(mascara).rounded_rectangle((64, 64, 960, 960), 208, fill=255)
     tela = Image.new("RGBA", (1024, 1024), cor)
-    # A base do lenço encosta na borda de baixo.
+    # A base da gola encosta na borda de baixo.
     tela.alpha_composite(cabeca, ((1024 - cabeca.width) // 2, 972 - cabeca.height))
     saida = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
     saida.paste(tela, (0, 0), mascara)

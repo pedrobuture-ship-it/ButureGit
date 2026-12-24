@@ -25,12 +25,11 @@ type Olhos = 'normal' | 'meio' | 'fechado' | 'apertado' | 'giro' | 'aflito';
 const CAUDA: [number, number][] = [[0, 84], [54, 84], [75, 92], [88, 99], [110, 100], [116, 95], [122, 85], [128, 76]];
 const OLHOS: [Ponto, Ponto] = [[40, 32], [55, 32]];
 /** Sentado ao notebook: o computador não sobe e desce com a respiração. */
-const CODANDO: Detalhe = { olhos: [[39, 53], [53, 53]], lenco: false, folga: 4, respiro: [74] };
+const CODANDO: Detalhe = { olhos: [[39, 53], [53, 53]], folga: 4, respiro: [74] };
 
 interface Detalhe {
   olhos?: [Ponto, Ponto] | null;
   parada?: boolean;
-  lenco?: boolean;
   /** Quanto a linha da cauda vai para a direita. */
   folga?: number;
   /** As linhas que somem ao respirar. */
@@ -43,9 +42,9 @@ interface Detalhe {
  */
 const DETALHES: Partial<Record<Pose, Detalhe>> = {
   'acena-b': { parada: true },
-  'feliz-a': { parada: true, lenco: false },
+  'feliz-a': { parada: true },
   'sono-bocejo': { olhos: [[41, 28], [56, 28]] },
-  'sono-dormindo': { olhos: null, parada: true, lenco: false },
+  'sono-dormindo': { olhos: null, parada: true },
   'danca-a': { olhos: [[40, 32], [56, 32]] },
   'danca-b': { parada: true },
   'danca-c': { parada: true },
@@ -158,11 +157,8 @@ export function desenhar(camadas: Record<Pose, Camadas>, q: Quadro): Uint8Clampe
   olhos?.forEach((p, i) => olho(corpo, p, q.piscadela && i === 0 ? 'fechado' : q.olhos, q.olhar, i === 0 ? 1 : -1, q.fase));
   const onda = (atraso: number) => Math.sin(2 * Math.PI * (q.fase - atraso));
 
-  // A ponta do lenço balança.
-  if ((detalhe?.lenco ?? true) && onda(0.15) > 0.3) {
-    for (let y = 58; y >= 42; y--) corpo.copyWithin(((y + 1) * LADO + 71) * 4, (y * LADO + 71) * 4, (y * LADO + 84) * 4);
-  }
-  const [peito, bracos] = detalhe?.respiro ?? [80, 122];
+  // Linhas de camisa lisa: cortar o "B" ou o cinto os faria piscar.
+  const [peito, bracos] = detalhe?.respiro ?? [68, 115];
   if (onda(0) > 0) afundar(corpo, peito);
   if (bracos && onda(0.12) > 0) afundar(corpo, bracos);
 

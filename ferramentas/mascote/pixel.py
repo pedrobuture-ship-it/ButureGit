@@ -40,7 +40,7 @@ def celulas(caminho):
 
 
 def eixos(c):
-    """Matiz pesa mais que brilho: o azul do lenço e o ruivo dos ombros não podem virar cinza."""
+    """Matiz pesa mais que brilho: o azul e o vermelho da roupa não podem virar cinza."""
     c = c.astype(float)
     return np.stack([c.sum(-1) / 3, (c[..., 0] - c[..., 2]) * 1.5, (2 * c[..., 1] - c[..., 0] - c[..., 2]) * 0.8], -1)
 

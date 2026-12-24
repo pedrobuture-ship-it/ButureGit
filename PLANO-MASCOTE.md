@@ -9,7 +9,8 @@ dançar num ritmo fixo, sem ouvir a música.
 - Pixel art detalhado, no estilo dos jogos góticos de 32 bits, em uma grade de 128x128.
 - Personagem próprio, sem copiar nenhum lêmure de filme.
 - Olhos de lêmure: íris âmbar e pupila preta grande, desenhados por código, seguindo o mouse.
-- Lenço azul, a cor do app. Só visual: sem pontos, missões ou níveis.
+- Polo azul-marinho com um B vermelho, calça cáqui e um relógio digital preto no pulso. Só visual: sem pontos, missões
+  ou níveis.
 
 ## Animações
 Nenhuma é estática: todas respiram, piscam e mexem a cauda.
