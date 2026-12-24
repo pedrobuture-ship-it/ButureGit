@@ -8,10 +8,12 @@ Esta pasta é do ButureGit. Cada subpasta é um repositório Git:
 - `<projeto>/revisoes.md`: quais commits a pessoa já revisou, com comentários. O cabeçalho vale;
   o texto abaixo dele é gerado.
 - `<projeto>/anexos/`: imagens citadas nas tarefas e notas. Abra-as quando forem citadas.
+- `<projeto>/documentos/`: arquivos que a pessoa guardou para você usar (fotos, vídeos, PDFs…). Leia os que ela
+  pedir; não mude nem apague.
 
 Se o `projeto.md` tiver `notas_no_repo: true`, as tarefas, notas, anexos e revisões daquele
 projeto **não ficam aqui**: estão em `<caminho>/ButureGitNotes/` (o `caminho` está no `projeto.md`).
-Siga o `README.md` de lá, onde as tarefas feitas ficam em `concluidas/`.
+Siga o `README.md` de lá, onde as tarefas feitas ficam em `concluidas/`. Os documentos continuam aqui.
 
 ## Formato de uma tarefa
 

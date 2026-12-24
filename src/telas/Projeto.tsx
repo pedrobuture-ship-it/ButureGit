@@ -10,6 +10,7 @@ import {
 } from '@fluentui/react-icons';
 import { reagir } from '../mascote';
 import { api, mensagemDe } from '../api';
+import { Documentos } from '../componentes/Documentos';
 import { Itens } from '../componentes/Itens';
 import { Notas } from '../componentes/Notas';
 import { SelosIA } from '../componentes/SelosSessao';
@@ -137,6 +138,7 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
     { valor: 'commits', nome: `Commits (${repo.commits.toLocaleString('pt-BR')})` },
     { valor: 'tarefas', nome: `Tarefas (${repo.tarefasAbertas})` },
     { valor: 'notas', nome: `Notas (${repo.notas})` },
+    { valor: 'documentos', nome: `Documentos (${repo.documentos})` },
     { valor: 'branches', nome: `Branches (${repo.branches.length})` },
     ...(github ? [{ valor: 'github' as Aba, nome: 'GitHub' }] : []),
   ];
@@ -246,6 +248,7 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
       {aba === 'commits' && <Commits repo={repo} inicial={commit} revisar={revisar} />}
       {aba === 'tarefas' && <Itens key="tarefa" repo={repo} tipo="tarefa" abrir={arquivo} />}
       {aba === 'notas' && <Itens key="nota" repo={repo} tipo="nota" abrir={arquivo} />}
+      {aba === 'documentos' && <Documentos key={repo.id} repo={repo} />}
       {aba === 'branches' && (
         <div className="painel tabela">
           <Table aria-label="Branches">

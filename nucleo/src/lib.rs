@@ -15,6 +15,7 @@ pub mod git;
 pub mod github;
 pub mod historico;
 pub mod lateral;
+pub mod midia;
 pub mod modelos;
 pub mod plataforma;
 pub mod remoto;

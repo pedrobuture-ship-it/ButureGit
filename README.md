@@ -16,6 +16,11 @@ cd empacotamento && makepkg -si
 
 - Acha os repositórios nas pastas configuradas e mostra commits, alterações, o que falta enviar e o que está parado.
 - Tarefas (prioridade, status, prazo, branch) e notas em Markdown, com imagens (Ctrl+V, arrastar ou escolher).
+- **Documentos** (por projeto): fotos, vídeos, PDFs e qualquer arquivo que você costuma mostrar para a IA, sem limite de
+  tamanho além do disco. **Adicionar**, arrastar ou colar faz uma cópia; o original não é tocado. Marque e clique em
+  **Mandar para a IA**, ou arraste até o terminal: o app escreve os caminhos na sessão e você completa e aperta Enter.
+  De um vídeo dá para mandar 4, 8 ou 12 quadros (precisa do `ffmpeg`, que também faz as miniaturas). Para arquivos
+  muito grandes, **Adicionar** é mais rápido que arrastar.
 - **Alterações**: os arquivos que mudaram e o diff de cada um. Marque os que quiser, escreva a mensagem e faça o
   commit, podendo ligá-lo a uma tarefa (e concluí-la). O push é um botão à parte, com confirmação. O app só
   acrescenta o commit: não descarta mudanças, não reescreve commits, e o que ficou desmarcado continua como estava.
@@ -42,7 +47,7 @@ cd empacotamento && makepkg -si
 - Issues e PRs pelo GitHub CLI (`gh`), quando o remoto é do GitHub.
 - Barra lateral com **Abertos agora**, **Favoritos**, **Recentes** e **grupos** seus (crie, arraste os projetos,
   botão direito para as ações) e filtro por nome. No botão direito também dá para **trocar o ícone** do projeto e
-  **mover para cima ou para baixo** projetos, grupos, seções e telas. "Recentes" segue o uso.
+  **mover para cima ou para baixo** projetos, grupos, seções e telas. Clique no título de uma seção para recolhê-la. "Recentes" segue o uso.
 - **Mascote**: um lêmure em pixel art que reage ao que você faz (tarefa, commit, push, erro, troca de tela), coda num
   notebook com uma IA trabalhando ou com você no terminal do app (mouse em cima ou digitando), acena quando uma espera você (o clique leva até ela) e dorme quando o app fica
   parado. Os olhos seguem o mouse; clicar bate nele e o botão direito abre um menu. Ele fica em um quadro de fala na
@@ -63,10 +68,11 @@ cd empacotamento && makepkg -si
 
 | O quê | Linux | Windows |
 |---|---|---|
-| Tarefas e notas | `Documentos/ButureGit/dados/` | `Documentos\ButureGit\dados\` |
+| Tarefas, notas e documentos | `Documentos/ButureGit/dados/` | `Documentos\ButureGit\dados\` |
 | Configurações | `~/.config/buturegit/` | `%APPDATA%\ButureGit\` |
 
-Sem a ButureGitNotes, os dados existem só no seu computador.
+Sem a ButureGitNotes, os dados existem só no seu computador. Os documentos ficam sempre só nele: nunca vão para o Git,
+nem com a ButureGitNotes ligada. O backup em `.zip` leva tudo, então pode ficar grande.
 
 Os commits de uma tarefa ficam no cabeçalho dela; as revisões, em `<projeto>/revisoes.md`. O formato está no
 `LEIA-ME-IA.md` que o app cria na pasta de dados.
@@ -125,6 +131,8 @@ A tela **Sessões** mostra o que está aberto em cada projeto e quem está esper
   (filtros, por exemplo) ainda podem executar programas, como em qualquer ferramenta Git:
   oculte repositórios em que você não confia.
 - O diff ignora programas externos (`diff.external`, `textconv`) e verificação de assinatura configurados no repositório.
+- Documentos: um clique só abre tipos conhecidos (imagem, vídeo, PDF, texto, planilhas…). Programas, scripts e páginas
+  guardados ali nunca são executados; use **Mostrar na pasta**.
 - "Sem push" compara com o último fetch.
 - Sessões de IA: os comandos são montados pelo app a partir de uma lista fixa, sem opções que pulem permissões. O app
   lê pasta, nome e situação das sessões. Para listar as conversas antigas, lê dos arquivos de cada ferramenta só o

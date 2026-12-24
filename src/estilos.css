@@ -42,6 +42,8 @@ html, body, #raiz { height: 100%; margin: 0; overflow: hidden; }
 .projetos [role='group'] { display: flex; flex-direction: column; gap: 2px; }
 .menu .projetos button { min-height: 30px; font-size: 13px; flex: none; }
 .filtro-lateral { margin: 6px 4px 0; flex: none; }
+.menu button.rotulo { min-height: 26px; margin-top: 10px; padding: 2px 10px; gap: 6px; font-size: 12px; }
+.menu button.rotulo span { flex: 1; }
 .menu .rotulo.linha { display: flex; align-items: center; justify-content: space-between; padding-bottom: 0; }
 .menu .rotulo.linha button { width: auto; min-height: 24px; min-width: 24px; padding: 0 4px; }
 .menu .dica-lateral { padding: 2px 10px 4px; font-size: 12px; color: var(--colorNeutralForeground3); }
@@ -456,3 +458,23 @@ html:not(:has(.escuro)) .area-terminal { background: #fafafa; }
 .atalhos dt { flex: none; width: 130px; }
 .atalhos dd { margin: 0; }
 .atalhos kbd { padding: 1px 6px; border: 1px solid var(--colorNeutralStroke1); border-radius: 4px; font-family: inherit; font-size: 12px; }
+
+/* Documentos */
+.documentos { position: relative; flex: 1; display: flex; flex-direction: column; gap: 12px; }
+.grade-documentos { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.cartao-documento { position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.cartao-documento.marcado { border-color: var(--colorCompoundBrandStroke); box-shadow: 0 0 0 1px var(--colorCompoundBrandStroke); }
+.abrir-documento { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; text-align: left; min-width: 0; cursor: pointer; }
+.abrir-documento:hover { background: var(--colorSubtleBackgroundHover); }
+.miniatura { height: 120px; font-size: 48px; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--colorNeutralBackground3); color: var(--colorNeutralForeground3); }
+.miniatura img { width: 100%; height: 100%; object-fit: cover; }
+.nome-documento { display: flex; align-items: center; gap: 4px; padding: 8px 10px 0; font-weight: 600; min-width: 0; }
+.nome-documento svg { flex: none; }
+.rodape-documento { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 4px 10px; min-width: 0; }
+/* Duas classes, para valer sobre a posição do Fluent. */
+.cartao-documento .marcar-documento { position: absolute; top: 4px; left: 4px; border-radius: 4px; background: color-mix(in srgb, var(--colorNeutralBackground1) 75%, transparent); }
+.envios { padding: 6px 12px; }
+.envio { display: grid; grid-template-columns: minmax(0, 2fr) minmax(80px, 3fr) auto 28px; align-items: center; gap: 12px; padding: 4px 0; }
+.erro-envio { grid-column: 2 / 4; color: var(--colorPaletteRedForeground1); }
+.janela-imagem { max-width: min(92vw, 1400px); width: fit-content; }
+.janela-imagem img { display: block; max-width: 100%; max-height: 74vh; margin: 0 auto; }

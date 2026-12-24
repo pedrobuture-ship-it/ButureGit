@@ -95,7 +95,7 @@ fn gravar(dados: &Path, id: &str, mut cabecalho: Mapping, r: &RepoInfo) -> Resul
 }
 
 fn contem_itens(dados: &Path, id: &str) -> bool {
-    super::repo_das_notas(dados, id).is_some() || dados.join(id).join("revisoes.md").exists() || ["tarefas", "notas", "anexos"].iter().any(|sub| {
+    super::repo_das_notas(dados, id).is_some() || dados.join(id).join("revisoes.md").exists() || ["tarefas", "notas", "anexos", "documentos"].iter().any(|sub| {
         std::fs::read_dir(dados.join(id).join(sub)).is_ok_and(|mut d| d.next().is_some())
     })
 }
@@ -166,7 +166,7 @@ pub fn religar(dados: &Path, orfao: &str, repo: &RepoInfo) -> Resultado<()> {
     }
     if repo.id != orfao {
         if contem_itens(dados, &repo.id) {
-            return Err(msg("O repositório escolhido já tem tarefas, notas ou revisões."));
+            return Err(msg("O repositório escolhido já tem tarefas, notas, documentos ou revisões."));
         }
         let vazio = pasta_base(dados, &repo.id)?;
         if vazio.exists() {

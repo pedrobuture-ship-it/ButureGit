@@ -45,6 +45,8 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_notification::init())
+        // Só o lado Rust usa: a interface não ganha permissão nenhuma.
+        .plugin(tauri_plugin_dialog::init())
         .manage(Estado { servico: Arc::new(Servico::default()), area: Area::default(), vigia: Mutex::new(None) })
         .setup(|app| {
             ligar_vigia(app.handle());
@@ -124,6 +126,22 @@ fn main() {
             comandos::ler_area,
             comandos::escrever_area,
             comandos::avisar_sistema,
+            comandos::documentos,
+            comandos::escolher_documentos,
+            comandos::iniciar_documento,
+            comandos::pedaco_documento,
+            comandos::concluir_documento,
+            comandos::cancelar_documento,
+            comandos::renomear_documento,
+            comandos::fixar_documento,
+            comandos::excluir_documento,
+            comandos::miniatura_documento,
+            comandos::ver_documento,
+            comandos::abrir_documento,
+            comandos::mostrar_documentos,
+            comandos::copiar_caminhos,
+            comandos::pedido_documentos,
+            comandos::quadros_documento,
         ])
         .run(tauri::generate_context!())
         .expect("não foi possível abrir o ButureGit");

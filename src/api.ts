@@ -1,5 +1,5 @@
 import { invoke, type Channel } from '@tauri-apps/api/core';
-import type { Config, Detalhe, DiffArquivo, Edicao, Historico, Ligacao, EntradaGitHub, Item, Panorama, Perdido, PlanoPush, Revisoes, Tipo, Tudo, Destino, Escolha, PlanoEnvio, Recebimento, Ferramenta, InfoTerminal, Mensagem, Painel, Lateral, AcaoLateral, Excluido, Alteracoes, Antiga, Uso, NotaRecente } from './tipos';
+import type { Config, Detalhe, DiffArquivo, Edicao, Historico, Ligacao, EntradaGitHub, Item, Panorama, Perdido, PlanoPush, Revisoes, Tipo, Tudo, Destino, Escolha, PlanoEnvio, Recebimento, Ferramenta, InfoTerminal, Mensagem, Painel, Lateral, AcaoLateral, Excluido, Alteracoes, Antiga, Uso, NotaRecente, Documento, ProgressoCopia } from './tipos';
 
 export interface Falha {
   mensagem: string;
@@ -97,6 +97,22 @@ export const api = {
     invoke<InfoTerminal>('retomar_antiga', { projeto, ferramenta, id, colunas, linhas, canal }),
   uso: () => invoke<Uso>('uso'),
   apagarUso: () => invoke<void>('apagar_uso'),
+  documentos: (projeto: string) => invoke<Documento[]>('documentos', { projeto }),
+  escolherDocumentos: (projeto: string, canal: Channel<ProgressoCopia>) => invoke<void>('escolher_documentos', { projeto, canal }),
+  iniciarDocumento: (projeto: string, nome: string, tamanho: number) => invoke<number>('iniciar_documento', { projeto, nome, tamanho }),
+  pedacoDocumento: (id: number, base64: string) => invoke<void>('pedaco_documento', { id, base64 }),
+  concluirDocumento: (id: number) => invoke<string>('concluir_documento', { id }),
+  cancelarDocumento: (id: number) => invoke<void>('cancelar_documento', { id }),
+  renomearDocumento: (projeto: string, nome: string, novo: string) => invoke<string>('renomear_documento', { projeto, nome, novo }),
+  fixarDocumento: (projeto: string, nome: string, fixar: boolean) => invoke<void>('fixar_documento', { projeto, nome, fixar }),
+  excluirDocumento: (projeto: string, nome: string) => invoke<void>('excluir_documento', { projeto, nome }),
+  miniaturaDocumento: (projeto: string, nome: string) => invoke<string | null>('miniatura_documento', { projeto, nome }),
+  verDocumento: (projeto: string, nome: string) => invoke<string>('ver_documento', { projeto, nome }),
+  abrirDocumento: (projeto: string, nome: string) => invoke<void>('abrir_documento', { projeto, nome }),
+  mostrarDocumentos: (projeto: string) => invoke<void>('mostrar_documentos', { projeto }),
+  copiarCaminhos: (projeto: string, nomes: string[]) => invoke<void>('copiar_caminhos', { projeto, nomes }),
+  pedidoDocumentos: (projeto: string, nomes: string[]) => invoke<string>('pedido_documentos', { projeto, nomes }),
+  quadrosDocumento: (projeto: string, nome: string, quantos: number) => invoke<string>('quadros_documento', { projeto, nome, quantos }),
   notasRecentes: () => invoke<NotaRecente[]>('notas_recentes'),
   github: (projeto: string) => invoke<{ issues: EntradaGitHub[]; prs: EntradaGitHub[] }>('github', { projeto }),
 };

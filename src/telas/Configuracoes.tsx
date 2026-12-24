@@ -110,7 +110,7 @@ export function Configuracoes() {
         <Field label="Pasta de dados" hint="Mudar a pasta não move o que já existe.">
           <Input value={rascunho.pastaDados} onChange={(_, d) => mudar({ pastaDados: d.value })} />
         </Field>
-        <span className="fraco">Tarefas e notas existem só neste computador. Faça um backup de vez em quando.</span>
+        <span className="fraco">Tarefas, notas e documentos existem só neste computador. Faça um backup de vez em quando: ele inclui os documentos e pode ficar grande.</span>
         <div className="linha-flex">
           <Button onClick={() => void tentar(() => api.abrirPastaDados())}>Abrir pasta</Button>
           <Button onClick={() => void tentar(async () => {

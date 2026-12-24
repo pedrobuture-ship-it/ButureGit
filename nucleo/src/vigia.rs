@@ -15,7 +15,9 @@ pub struct Vigia {
 fn interessa(caminho: &Path) -> bool {
     let nome = caminho.file_name().and_then(|n| n.to_str()).unwrap_or("");
     // projeto.md é escrito pelo próprio app a cada varredura.
-    !nome.starts_with(".tmp-") && nome != "projeto.md" && nome != "LEIA-ME-IA.md"
+    // Cópias em andamento, miniaturas e quadros também são do próprio app.
+    let gerado = caminho.components().any(|c| matches!(c.as_os_str().to_str(), Some(".miniaturas" | ".quadros")));
+    !gerado && !nome.starts_with(".tmp-") && !nome.starts_with(".parcial-") && nome != "projeto.md" && nome != "LEIA-ME-IA.md"
 }
 
 pub fn vigiar(pastas: &[std::path::PathBuf], avisar: impl Fn() + Send + 'static) -> Resultado<Vigia> {

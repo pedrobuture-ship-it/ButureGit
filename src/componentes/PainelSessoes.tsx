@@ -4,6 +4,7 @@ import {
   Add20Regular, ArrowMaximize20Regular, ArrowMinimize20Regular, Dismiss16Regular, Dismiss20Regular, PanelBottom20Regular,
   PanelRight20Regular, Pin16Filled, Pin20Regular, PinOff20Regular, WindowConsole20Regular,
 } from '@fluentui/react-icons';
+import { api } from '../api';
 import { useCentral } from '../central';
 import { useApp } from '../contexto';
 import type { Tela } from '../terminais';
@@ -99,13 +100,14 @@ export function PainelSessoes() {
           e.preventDefault();
           setSobre(false);
           const solta = central.arrastoRef.current;
-          if (solta) void central.entregar(atual, solta.projeto, solta.arquivo);
+          if (solta?.documentos) void central.escreverNaSessao(atual, () => api.pedidoDocumentos(solta.projeto, solta.documentos!));
+          else if (solta) void central.entregar(atual, solta.projeto, solta.arquivo);
           central.setArrasto(null);
         }}
       >
         <TelaTerminal key={atual.ref} t={atual} />
         {central.arrasto && (
-          <div className={sobre ? 'solte sobre' : 'solte'}>Solte para escrever o pedido de "{central.arrasto.titulo}". Nada é enviado sozinho.</div>
+          <div className={sobre ? 'solte sobre' : 'solte'}>Solte para escrever {central.arrasto.documentos ? 'o caminho' : 'o pedido'} de "{central.arrasto.titulo}". Nada é enviado sozinho.</div>
         )}
       </div>
     </section>

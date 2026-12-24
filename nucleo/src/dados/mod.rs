@@ -1,5 +1,6 @@
 //! Os dados do app são arquivos Markdown, legíveis por pessoas e por IAs.
 pub mod anexos;
+pub mod documentos;
 pub mod itens;
 pub mod projetos;
 pub mod revisoes;

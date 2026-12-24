@@ -17,6 +17,7 @@ const SOBRE_ABA: Record<Aba, string> = {
   commits: 'Em Commits, arraste uma tarefa até o commit que a resolveu: os dois ficam ligados.',
   tarefas: 'Tarefas com prioridade, prazo e branch. São arquivos Markdown seus.',
   notas: 'Notas em Markdown. Dá para colar imagens direto nelas.',
+  documentos: 'Fotos, vídeos, PDFs e o que mais você costuma mostrar para a IA. Marque e mande direto para a sessão.',
   branches: 'As branches do repositório, com a situação de cada uma.',
   github: 'Issues e pull requests do GitHub, trazidos pelo gh.',
 };

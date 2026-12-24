@@ -1,7 +1,6 @@
 //! Operações do app. A interface só se refere a projetos pelo `id`,
 //! nunca por caminho, e por isso não alcança arquivos fora da lista.
 use std::collections::{BTreeMap, HashMap};
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -18,9 +17,13 @@ use crate::sessoes::{self, Ferramenta, Painel, Sessao, Situacao};
 use crate::terminal::{self, Comando, Evento, Terminais};
 use crate::{alteracoes, conversas, lateral, uso, busca, cofre, envio, git, github, historico, plataforma, remoto, Resultado};
 
+mod documentos;
+pub use documentos::Progresso;
+
 const LEIA_ME: &str = include_str!("leia_me_ia.md");
 /// Versões anteriores: se o arquivo ainda é igual a uma delas, ninguém o editou.
-const LEIA_ME_ANTIGOS: [&str; 2] = [include_str!("leia_me_ia_v1.md"), include_str!("leia_me_ia_v2.md")];
+const LEIA_ME_ANTIGOS: [&str; 3] =
+    [include_str!("leia_me_ia_v1.md"), include_str!("leia_me_ia_v2.md"), include_str!("leia_me_ia_v3.md")];
 /// Quantas ligações de commits dá para desfazer.
 const DESFAZER_MAXIMO: usize = 30;
 
@@ -253,6 +256,8 @@ pub struct Servico {
     sessoes: Mutex<Vec<Sessao>>,
     /// Sessões do Claude criadas pelo app: id curto e projeto.
     criadas: Mutex<HashMap<String, (String, PathBuf)>>,
+    /// Documentos sendo copiados.
+    envios: documentos::Envios,
 }
 
 impl Default for Servico {
@@ -265,7 +270,8 @@ impl Servico {
     pub fn novo(pasta_config: PathBuf) -> Self {
         let config = Config::carregar(&pasta_config);
         Servico { pasta_config, config: Mutex::new(config), repos: Mutex::new(vec![]), escrita: Mutex::new(()), desfazer: Mutex::new(vec![]), gh: Mutex::new("gh".into()),
-            terminais: Terminais::default(), lateral: Mutex::new(()), sessoes: Mutex::new(vec![]), criadas: Mutex::new(HashMap::new()) }
+            terminais: Terminais::default(), lateral: Mutex::new(()), sessoes: Mutex::new(vec![]), criadas: Mutex::new(HashMap::new()),
+            envios: Default::default() }
     }
 
     pub fn config(&self) -> Config {
@@ -307,6 +313,7 @@ impl Servico {
             r.tarefas_total = tarefas.len() as u32;
             r.tarefas_abertas = tarefas.iter().filter(|t| t.status != "feita").count() as u32;
             r.notas = itens::listar(&dados, &r.id, Tipo::Nota).len() as u32;
+            r.documentos = crate::dados::documentos::contar(&dados, &r.id);
             r.favorito = config.favoritos.contains(&r.caminho);
         }
         *trancar(&self.repos) = repos.clone();
@@ -1125,7 +1132,6 @@ impl Servico {
 
     /// Copia toda a pasta de dados para um .zip.
     pub fn exportar(&self, destino: Option<PathBuf>) -> Resultado<String> {
-        let _trava = trancar(&self.escrita);
         let dados = self.dados();
         let destino = destino.unwrap_or_else(|| {
             plataforma::pasta_documentos().join(format!("ButureGit-backup-{}.zip", Local::now().format("%Y-%m-%d-%H%M%S")))
@@ -1136,13 +1142,25 @@ impl Servico {
         if let Some(pasta) = destino.parent() {
             std::fs::create_dir_all(pasta)?;
         }
+        let arquivo = std::fs::File::create_new(&destino)?;
+        if let Err(e) = self.escrever_backup(&dados, arquivo) {
+            // Disco cheio, por exemplo: meio backup pareceria um backup.
+            let _ = std::fs::remove_file(&destino);
+            return Err(e);
+        }
+        Ok(destino.to_string_lossy().into_owned())
+    }
+
+    fn escrever_backup(&self, dados: &Path, destino: std::fs::File) -> Resultado<()> {
         let erro_zip = |e: zip::result::ZipError| msg(format!("Falha ao criar o zip: {e}"));
-        let mut zip = zip::ZipWriter::new(std::fs::File::create_new(&destino)?);
+        let mut zip = zip::ZipWriter::new(destino);
         let opcoes = zip::write::SimpleFileOptions::default();
-        let mut fila = vec![(dados.clone(), "dados".to_string())];
-        for p in projetos::listar(&dados) {
-            if dados::repo_das_notas(&dados, &p.id).is_some()
-                && let Ok(pasta) = dados::pasta_projeto(&dados, &p.id)
+        let mut grandes = Vec::new();
+        let trava = trancar(&self.escrita);
+        let mut fila = vec![(dados.to_path_buf(), "dados".to_string())];
+        for p in projetos::listar(dados) {
+            if dados::repo_das_notas(dados, &p.id).is_some()
+                && let Ok(pasta) = dados::pasta_projeto(dados, &p.id)
             {
                 fila.push((pasta, format!("dados/{}", p.id)));
             }
@@ -1152,20 +1170,32 @@ impl Servico {
                 let entrada = entrada?;
                 let tipo = entrada.file_type()?;
                 let nome = entrada.file_name().to_string_lossy().into_owned();
-                if nome == ".git" {
+                // Miniaturas e quadros se refazem; cópias em andamento ainda não são de ninguém.
+                if matches!(nome.as_str(), ".git" | ".miniaturas" | ".quadros") || nome.starts_with(".parcial-") {
                     continue;
                 }
                 let relativo = format!("{prefixo}/{nome}");
                 if tipo.is_dir() {
                     fila.push((entrada.path(), relativo));
+                } else if tipo.is_file() && entrada.path().parent().is_some_and(|p| p.ends_with(crate::dados::documentos::PASTA)) {
+                    grandes.push((entrada.path(), relativo));
                 } else if tipo.is_file() {
                     zip.start_file(relativo, opcoes).map_err(erro_zip)?;
-                    zip.write_all(&std::fs::read(entrada.path())?)?;
+                    std::io::copy(&mut std::fs::File::open(entrada.path())?, &mut zip)?;
                 }
             }
         }
+        drop(trava);
+        // Documentos podem ter muitos GB: sem travar o app, e sem comprimir, que vídeo e foto já são comprimidos.
+        let opcoes = opcoes.compression_method(zip::CompressionMethod::Stored).large_file(true);
+        for (caminho, relativo) in grandes {
+            // Pode ter sido excluído ou renomeado enquanto os outros eram copiados.
+            let Ok(mut fonte) = std::fs::File::open(caminho) else { continue };
+            zip.start_file(relativo, opcoes).map_err(erro_zip)?;
+            std::io::copy(&mut fonte, &mut zip)?;
+        }
         zip.finish().map_err(erro_zip)?;
-        Ok(destino.to_string_lossy().into_owned())
+        Ok(())
     }
 
     pub fn historico(&self, projeto: &str, branch: Option<&str>, limite: u32) -> Resultado<historico::Historico> {

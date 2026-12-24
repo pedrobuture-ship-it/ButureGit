@@ -24,6 +24,8 @@ export interface Arrasto {
   projeto: string;
   arquivo: string;
   titulo: string;
+  /** Arquivos da aba Documentos, no lugar de uma tarefa. */
+  documentos?: string[];
 }
 /** Um terminal que estava aberto quando o app foi fechado. */
 export interface Anterior {
@@ -337,20 +339,41 @@ export function useCriarCentral({ rota, ir, contexto }: {
     else if (trazendo.projeto) void retomar(trazendo.projeto, trazendo.ferramentaNome, trazendo.ferramenta);
   }, [painel, trazendo, retomar, retomarConversa]);
 
+  /** A sessão de IA do terminal. `null` (com aviso) quando não dá para escrever nele. */
+  const quemRecebe = useCallback(async (t: Tela) => {
+    const sessao = t.saiu ? undefined : (await api.painelSessoes()).sessoes.find((s) => s.viva && s.terminal === t.id);
+    if (t.saiu) avisar('Essa sessão já foi encerrada.', 'info');
+    // Direto no shell, o texto do pedido viraria um comando.
+    else if (t.shell && !sessao) avisar('Abra uma IA neste terminal antes (digite claude, por exemplo).', 'info');
+    else return { sessao };
+    return null;
+  }, [avisar]);
+
+  /** Escreve no terminal um texto montado pelo Rust. Quem aperta Enter é a pessoa. */
+  const escreverNaSessao = useCallback(
+    async (t: Tela, texto: () => Promise<string>) => {
+      await tentar(async () => {
+        if (!(await quemRecebe(t))) return;
+        escreverSemEnviar(t, await texto());
+        avisar('Escrito na sessão. Complete o pedido e aperte Enter.', 'success');
+      });
+    },
+    [tentar, avisar, quemRecebe],
+  );
+
   const entregar = useCallback(
     async (t: Tela, projeto: string, arquivo: string) => {
-      if (t.saiu) return avisar('Essa sessão já foi encerrada.', 'info');
       await tentar(async () => {
-        const sessao = (await api.painelSessoes()).sessoes.find((s) => s.viva && s.terminal === t.id);
-        // Direto no shell, o texto do pedido viraria um comando.
-        if (t.shell && !sessao) return avisar('Abra uma IA neste terminal antes (digite claude, por exemplo).', 'info');
+        const quem = await quemRecebe(t);
+        if (!quem) return;
+        const { sessao } = quem;
         escreverSemEnviar(t, await api.pedidoParaIa(projeto, arquivo));
         await api.entregarTarefa(projeto, arquivo, sessao?.chave ?? t.chave ?? t.titulo);
         await atualizar();
         avisar('Pedido escrito na sessão. Confira e aperte Enter para enviar.', 'success');
       });
     },
-    [tentar, atualizar, avisar],
+    [tentar, atualizar, avisar, quemRecebe],
   );
 
   const soltarTela = useCallback((t: Tela) => {
@@ -432,7 +455,7 @@ export function useCriarCentral({ rota, ir, contexto }: {
     painel, atualizarPainel, lateral, mudarLateral, rotaDe,
     atual, grupo, cheio, setCheio, proporcao, setProporcao, posicao, trocarPosicao, fixado, fixar,
     nova, setNova, filtrosSessoes, setFiltrosSessoes, ferramentaDe, novaRapida, arrasto, arrastoRef, setArrasto, trazendo, setTrazendo, anteriores, reabrir, dispensar,
-    conectar, comecar, abrirShell, retomar, retomarConversa, retomarAntiga, entregar, fecharTerminal, fecharProjeto, escolherTela, mostrar,
+    conectar, comecar, abrirShell, retomar, retomarConversa, retomarAntiga, entregar, escreverNaSessao, fecharTerminal, fecharProjeto, escolherTela, mostrar,
   };
 }
 

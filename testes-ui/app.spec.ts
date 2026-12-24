@@ -17,7 +17,7 @@ async function abrir(page: Page, opcoes: { convite?: boolean; semRepos?: boolean
       id, nome: id, caminho: `/repos/${id}`, branch: 'main', commits: 10, ultimoCommit: Date.now() / 1000 - 3600,
       alteracoes: 0, semPush: 0, atras: 0, remoto: 'https://github.com/a/b.git', pagina: 'https://github.com/a/b',
       branches: [{ nome: 'main', ultimoCommit: 1, upstream: 'origin/main', situacao: '' }], worktrees: [],
-      ultimoFetch: null, primeiroCommit: 'abc', erro: null, tarefasAbertas: 0, tarefasTotal: 0, notas: 0, aRevisar: 0, favorito: false, notasNoRepo: false, notasPendentes: 0, notasProblema: null,
+      ultimoFetch: null, primeiroCommit: 'abc', erro: null, tarefasAbertas: 0, tarefasTotal: 0, notas: 0, documentos: 0, aRevisar: 0, favorito: false, notasNoRepo: false, notasPendentes: 0, notasProblema: null,
       notasNoRemoto: false, notasCopia: false, ...extra,
     });
     const tarefa = (arquivo: string, titulo: string, prazo: string | null, prioridade = 'media') => ({
@@ -71,6 +71,14 @@ async function abrir(page: Page, opcoes: { convite?: boolean; semRepos?: boolean
       apps: ['Zed'], aviso: null,
       ferramentas: [{ ferramenta: 'claude', nome: 'Claude Code', instalada: true }],
     };
+    const documento = (nome: string, especie: string, tamanho: number, dias: number) => ({ nome, especie, tamanho, quando: Date.now() - dias * 86_400_000, fixado: false });
+    (estado as any).documentos = [
+      documento('tela do bug.png', 'imagem', 2_400_000, 1),
+      documento('demonstração.mp4', 'video', 3_400_000_000, 2),
+      documento('contrato.pdf', 'pdf', 90_000, 3),
+    ];
+    const recebidos = new Map<number, { nome: string; tamanho: number }>();
+    const PONTO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
     const mudanca = (caminho: string, situacao: string) => ({ caminho, antigo: null, situacao, novo: situacao === 'A', parcial: false, submodulo: false, versao: '1' });
     (estado as any).mudancas = [mudanca('docs/novo.md', 'A'), mudanca('src/login.ts', 'M')];
     (estado as any).antigas = Array.from({ length: 12 }, (_, i) => ({
@@ -140,6 +148,19 @@ async function abrir(page: Page, opcoes: { convite?: boolean; semRepos?: boolean
       avisar_sistema: () => null,
       pedido_para_ia: () => 'Leia primeiro as instruções\nDepois leia a tarefa',
       entregar_tarefa: (a) => Object.assign(estado.tarefas.find((t) => t.arquivo === a.arquivo)!, { status: 'fazendo', sessao: a.sessao }),
+      documentos: (a) => (a.projeto === 'alfa' ? (estado as any).documentos : []),
+      iniciar_documento: (a) => { recebidos.set(++proximo, a); return proximo; },
+      pedaco_documento: (a) => { if (recebidos.get(a.id)!.nome === 'ruim.bin') throw { mensagem: 'Disco cheio.' }; return null; },
+      concluir_documento: (a) => { const { nome, tamanho } = recebidos.get(a.id)!; (estado as any).documentos.push(documento(nome, 'outro', tamanho, 0)); return nome; },
+      cancelar_documento: () => null,
+      renomear_documento: (a) => { (estado as any).documentos.find((d: any) => d.nome === a.nome).nome = a.novo; return a.novo; },
+      fixar_documento: (a) => { (estado as any).documentos.find((d: any) => d.nome === a.nome).fixado = a.fixar; return null; },
+      excluir_documento: (a) => { (estado as any).documentos = (estado as any).documentos.filter((d: any) => d.nome !== a.nome); return null; },
+      miniatura_documento: (a) => (a.nome.endsWith('.png') ? PONTO : null),
+      ver_documento: () => PONTO,
+      abrir_documento: () => null,
+      pedido_documentos: (a) => `Veja estes arquivos:\n${a.nomes.map((n: string) => `- "/dados/alfa/documentos/${n}"`).join('\n')}`,
+      quadros_documento: () => 'Quadros do vídeo, em ordem:\n- "/dados/q1.jpg" (0:01)',
       uso: () => ({ dias: 20, maisUsados: [{ projeto: 'beta', vezes: 12 }, { projeto: 'alfa', vezes: 3 }] }),
       apagar_uso: () => null,
       notas_recentes: () => [{ projeto: 'alfa', arquivo: '0001-ideia.md', titulo: 'Ideia do rodapé', quando: agora }],
@@ -1410,5 +1431,143 @@ test('sessões: busca, filtros, conversa fixada e mostrar mais', async ({ page }
   await page.getByRole('button', { name: 'Visão geral', exact: true }).click();
   await page.getByRole('button', { name: 'Sessões', exact: true }).click();
   await expect(page.getByRole('combobox', { name: 'Filtrar por projeto' })).toHaveValue('beta');
+  expect(erros).toEqual([]);
+});
+
+const abrirDocumentos = async (page: Page) => {
+  await page.getByRole('cell', { name: /repos\/alfa/ }).click();
+  const aba = page.getByRole('tab', { name: /Documentos/ });
+  if (await aba.isVisible()) await aba.click();
+  else {
+    await page.getByRole('button', { name: 'Mais abas' }).click();
+    await page.getByRole('menuitem', { name: /Documentos/ }).click();
+  }
+  await expect(page.getByRole('article', { name: 'contrato.pdf' })).toBeVisible();
+};
+const escrito = async (page: Page) => ((await chamadas(page, 'escrever_terminal')) as any[]).map((c) => c.args.dados).join('');
+
+test('documentos: busca, tipo, ordem, ver, fixar, renomear e excluir', async ({ page }) => {
+  const erros = await abrir(page);
+  await abrirDocumentos(page);
+  const cartoes = page.getByRole('article');
+  await expect(cartoes).toHaveCount(3);
+  await expect(page.getByText('3 arquivos · 3,2 GB')).toBeVisible();
+  await expect(cartoes.first().locator('img')).toBeVisible();
+
+  await page.getByRole('combobox', { name: 'Ordenar' }).selectOption('tamanho');
+  await expect(cartoes.first()).toHaveAccessibleName('demonstração.mp4');
+  await page.getByRole('searchbox', { name: 'Buscar documentos' }).fill('demonstracao');
+  await expect(cartoes).toHaveCount(1);
+  await page.getByRole('searchbox', { name: 'Buscar documentos' }).fill('');
+  await page.getByRole('combobox', { name: 'Filtrar por tipo' }).selectOption('imagem');
+  await expect(cartoes).toHaveCount(1);
+  await page.getByRole('button', { name: 'Abrir tela do bug.png' }).click();
+  await expect(page.getByRole('dialog', { name: 'tela do bug.png' }).locator('img')).toBeVisible();
+  await page.getByRole('button', { name: 'Fechar a imagem' }).click();
+  expect(await chamadas(page, 'abrir_documento'), 'imagem abre dentro do app').toHaveLength(0);
+  await page.getByRole('combobox', { name: 'Filtrar por tipo' }).selectOption('');
+  await page.getByRole('button', { name: 'Abrir contrato.pdf' }).click();
+  await expect.poll(async () => (await chamadas(page, 'abrir_documento')).length).toBe(1);
+
+  await page.getByRole('article', { name: 'contrato.pdf' }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Fixar no topo' }).click();
+  await expect(cartoes.first()).toHaveAccessibleName('contrato.pdf');
+  await page.getByRole('button', { name: 'Mais ações para contrato.pdf' }).click();
+  await page.getByRole('menuitem', { name: 'Renomear…' }).click();
+  await page.getByLabel('Nome do arquivo').fill('contrato assinado.pdf');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('article', { name: 'contrato assinado.pdf' })).toBeVisible();
+
+  await page.getByRole('checkbox', { name: 'Marcar tela do bug.png' }).check();
+  await page.getByRole('button', { name: 'Excluir', exact: true }).click();
+  const pergunta = page.getByRole('dialog', { name: 'Excluir o arquivo?' });
+  await expect(pergunta).toContainText('lixeira do sistema');
+  expect(await chamadas(page, 'excluir_documento')).toHaveLength(0);
+  await pergunta.getByRole('button', { name: 'Excluir' }).click();
+  await expect(cartoes).toHaveCount(2);
+  expect(erros).toEqual([]);
+});
+
+test('documentos: arrastar de fora guarda em pedaços, e um erro não para os outros', async ({ page }) => {
+  await abrir(page);
+  await abrirDocumentos(page);
+  const dados = await page.evaluateHandle(() => {
+    const d = new DataTransfer();
+    d.items.add(new File([new Uint8Array(10)], 'ruim.bin'));
+    d.items.add(new File([new Uint8Array(9 * 1024 * 1024)], 'grande.zip'));
+    return d;
+  });
+  const area = page.locator('.documentos');
+  await area.dispatchEvent('dragover', { dataTransfer: dados });
+  await expect(page.getByText('Solte para guardar em Documentos')).toBeVisible();
+  await area.dispatchEvent('drop', { dataTransfer: dados });
+  await expect(page.getByRole('article', { name: 'grande.zip' })).toBeVisible();
+  // 9 MB em pedaços de 4 MB, mais o que falhou.
+  expect(await chamadas(page, 'pedaco_documento')).toHaveLength(4);
+  const copias = page.getByRole('group', { name: 'Cópias em andamento' });
+  await expect(copias).toContainText('Disco cheio.');
+  await copias.getByRole('button', { name: 'Fechar o aviso de ruim.bin' }).click();
+  await expect(copias).toHaveCount(0);
+});
+
+test('documentos: manda para a IA sem apertar Enter, por botão, arrastando e em quadros', async ({ page }) => {
+  const erros = await abrir(page);
+  await abrirDocumentos(page);
+  await page.getByRole('checkbox', { name: 'Marcar contrato.pdf' }).check();
+  await page.getByRole('button', { name: 'Mandar para a IA (1)' }).click();
+  await expect(page.getByRole('dialog', { name: 'Abrir uma sessão?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  expect(await chamadas(page, 'pedido_documentos')).toHaveLength(0);
+
+  // Num terminal sem IA nada é escrito: viraria comando.
+  await page.getByRole('button', { name: 'Terminal', exact: true }).click();
+  await expect(page.locator('.area-terminal')).toContainText('sessao falsa pronta');
+  await page.getByRole('button', { name: 'Mandar para a IA (1)' }).click();
+  await expect(page.getByText('Abra uma IA neste terminal antes').first()).toBeVisible();
+  expect(await escrito(page)).toBe('');
+
+  await page.evaluate(() => Object.assign((window as any).__simulado.estado.painel.sessoes[0], { terminal: 7 }));
+  await page.getByRole('button', { name: 'Mandar para a IA (1)' }).click();
+  await expect.poll(() => escrito(page)).toContain('documentos/contrato.pdf');
+  const texto = await escrito(page);
+  expect(texto.startsWith('\x1b[200~') && texto.endsWith('\x1b[201~')).toBe(true);
+
+  await page.getByRole('button', { name: 'Abrir tela do bug.png' }).hover();
+  await page.mouse.down();
+  await page.locator('.area-terminal').hover();
+  await page.locator('.area-terminal').hover({ position: { x: 60, y: 60 } });
+  await expect(page.getByText('Solte para escrever o caminho de "tela do bug.png"')).toBeVisible();
+  await expect(page.getByText('Solte para guardar')).toHaveCount(0);
+  await page.mouse.up();
+  await expect.poll(() => escrito(page)).toContain('documentos/tela do bug.png');
+
+  await page.getByRole('button', { name: 'Mais ações para demonstração.mp4' }).click();
+  await page.getByRole('menuitem', { name: 'Mandar quadros do vídeo' }).click();
+  await page.getByRole('menuitem', { name: '8 imagens' }).click();
+  await expect.poll(() => escrito(page)).toContain('/dados/q1.jpg');
+  expect(((await chamadas(page, 'quadros_documento')) as any[])[0].args).toMatchObject({ nome: 'demonstração.mp4', quantos: 8 });
+  expect(erros).toEqual([]);
+});
+
+test('lateral: Favoritos recolhe, mostra quantos são e continua recolhido ao reabrir', async ({ page }) => {
+  const erros = await abrir(page);
+  const lateral = page.getByRole('navigation', { name: 'Principal' });
+  const favoritar = async () => {
+    await page.evaluate(() => { (window as any).__simulado.estado.repos[0].favorito = true; });
+    await page.getByRole('button', { name: 'Atualizar', exact: true }).first().click();
+  };
+  await favoritar();
+  const favoritos = lateral.getByRole('group', { name: 'Favoritos' });
+  await expect(favoritos.getByRole('button')).toHaveCount(2);
+  const titulo = favoritos.getByRole('button', { name: /^Favoritos/ });
+  await titulo.click();
+  await expect(titulo).toHaveAttribute('aria-expanded', 'false');
+  await expect(titulo).toContainText('1');
+  await expect(favoritos.getByRole('button')).toHaveCount(1);
+  await page.reload();
+  await favoritar();
+  await expect(titulo).toHaveAttribute('aria-expanded', 'false');
+  await titulo.click();
+  await expect(favoritos.getByRole('button')).toHaveCount(2);
   expect(erros).toEqual([]);
 });

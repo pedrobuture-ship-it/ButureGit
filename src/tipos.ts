@@ -29,6 +29,7 @@ export interface Repo {
   tarefasAbertas: number;
   tarefasTotal: number;
   notas: number;
+  documentos: number;
   aRevisar: number;
   notasNoRepo: boolean;
   notasPendentes: number;
@@ -130,7 +131,7 @@ export interface NotaRecente {
   quando: number;
 }
 
-export type Aba = 'resumo' | 'alteracoes' | 'commits' | 'tarefas' | 'notas' | 'branches' | 'github';
+export type Aba = 'resumo' | 'alteracoes' | 'commits' | 'tarefas' | 'notas' | 'documentos' | 'branches' | 'github';
 
 export type Rota =
   | { tela: 'geral' }
@@ -367,4 +368,22 @@ export interface Antiga {
   titulo: string;
   pasta: string;
   quando: number;
+}
+
+/** Um arquivo da aba Documentos. O nome basta: o caminho fica só no Rust. */
+export interface Documento {
+  nome: string;
+  tamanho: number;
+  /** Milissegundos desde 1970. */
+  quando: number;
+  especie: 'imagem' | 'video' | 'pdf' | 'outro';
+  fixado: boolean;
+}
+export interface ProgressoCopia {
+  id: number;
+  nome: string;
+  feito: number;
+  total: number;
+  fim: boolean;
+  erro: string | null;
 }

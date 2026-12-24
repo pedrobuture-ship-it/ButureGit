@@ -4,6 +4,7 @@ use std::sync::Arc;
 use buturegit_nucleo::alteracoes::Alteracoes;
 use buturegit_nucleo::config::Config;
 use buturegit_nucleo::conversas::Antiga;
+use buturegit_nucleo::dados::documentos::Documento;
 use buturegit_nucleo::github::GitHub;
 use buturegit_nucleo::historico::{Detalhe, DiffArquivo, Historico};
 use buturegit_nucleo::modelos::{Edicao, Excluido, Item, Panorama, Tipo};
@@ -13,11 +14,12 @@ use buturegit_nucleo::{Erro, Resultado};
 use serde::Serialize;
 use buturegit_nucleo::envio::{Destino, Escolha, PlanoEnvio, Recebimento};
 use buturegit_nucleo::lateral::Acao;
-use buturegit_nucleo::servico::{Lateral, NotaRecente, Uso};
+use buturegit_nucleo::servico::{Lateral, NotaRecente, Progresso, Uso};
 use buturegit_nucleo::sessoes::{Ferramenta, Painel};
 use buturegit_nucleo::terminal::{Evento, Info, Mensagem};
 use tauri::ipc::Channel;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, State, WebviewWindow};
+use tauri_plugin_dialog::DialogExt;
 
 use crate::Estado;
 
@@ -563,4 +565,107 @@ pub fn avisar_sistema(app: AppHandle, titulo: String, texto: String) -> Resposta
         .body(texto)
         .show()
         .map_err(|e| Falha { mensagem: format!("Não consegui mostrar o aviso: {e}"), atual: None })
+}
+
+// ---- documentos ----
+
+#[tauri::command]
+pub async fn documentos(estado: State<'_, Estado>, projeto: String) -> Resposta<Vec<Documento>> {
+    em_segundo_plano(estado, move |s| s.documentos(&projeto)).await
+}
+
+/// A janela de escolher é aberta daqui: os caminhos nunca passam pela interface.
+#[tauri::command]
+pub async fn escolher_documentos(
+    app: AppHandle,
+    janela: WebviewWindow,
+    estado: State<'_, Estado>,
+    projeto: String,
+    canal: Channel<Progresso>,
+) -> Resposta<()> {
+    em_segundo_plano(estado, move |s| {
+        let escolhidos = app.dialog().file().set_parent(&janela).set_title("Adicionar aos documentos").blocking_pick_files();
+        let caminhos = escolhidos.unwrap_or_default().into_iter().filter_map(|f| f.into_path().ok()).collect();
+        s.adicionar_documentos(&projeto, caminhos, |p| drop(canal.send(p)))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn iniciar_documento(estado: State<'_, Estado>, projeto: String, nome: String, tamanho: u64) -> Resposta<u32> {
+    em_segundo_plano(estado, move |s| s.iniciar_documento(&projeto, &nome, tamanho)).await
+}
+
+#[tauri::command]
+pub async fn pedaco_documento(estado: State<'_, Estado>, id: u32, base64: String) -> Resposta<()> {
+    em_segundo_plano(estado, move |s| {
+        let bytes = buturegit_nucleo::dados::anexos::decodificar(&base64)?;
+        s.pedaco_documento(id, &bytes)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn concluir_documento(estado: State<'_, Estado>, id: u32) -> Resposta<String> {
+    em_segundo_plano(estado, move |s| s.concluir_documento(id)).await
+}
+
+#[tauri::command]
+pub async fn cancelar_documento(estado: State<'_, Estado>, id: u32) -> Resposta<()> {
+    em_segundo_plano(estado, move |s| {
+        s.cancelar_documento(id);
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn renomear_documento(estado: State<'_, Estado>, projeto: String, nome: String, novo: String) -> Resposta<String> {
+    em_segundo_plano(estado, move |s| s.renomear_documento(&projeto, &nome, &novo)).await
+}
+
+#[tauri::command]
+pub async fn fixar_documento(estado: State<'_, Estado>, projeto: String, nome: String, fixar: bool) -> Resposta<()> {
+    em_segundo_plano(estado, move |s| s.fixar_documento(&projeto, &nome, fixar)).await
+}
+
+#[tauri::command]
+pub async fn excluir_documento(estado: State<'_, Estado>, projeto: String, nome: String) -> Resposta<()> {
+    em_segundo_plano(estado, move |s| s.excluir_documento(&projeto, &nome)).await
+}
+
+#[tauri::command]
+pub async fn miniatura_documento(estado: State<'_, Estado>, projeto: String, nome: String) -> Resposta<Option<String>> {
+    em_segundo_plano(estado, move |s| s.miniatura_documento(&projeto, &nome)).await
+}
+
+#[tauri::command]
+pub async fn ver_documento(estado: State<'_, Estado>, projeto: String, nome: String) -> Resposta<String> {
+    em_segundo_plano(estado, move |s| s.ver_documento(&projeto, &nome)).await
+}
+
+#[tauri::command]
+pub async fn abrir_documento(estado: State<'_, Estado>, projeto: String, nome: String) -> Resposta<()> {
+    em_segundo_plano(estado, move |s| s.abrir_documento(&projeto, &nome)).await
+}
+
+#[tauri::command]
+pub async fn mostrar_documentos(estado: State<'_, Estado>, projeto: String) -> Resposta<()> {
+    em_segundo_plano(estado, move |s| s.mostrar_documentos(&projeto)).await
+}
+
+#[tauri::command]
+pub async fn copiar_caminhos(estado: State<'_, Estado>, projeto: String, nomes: Vec<String>) -> Resposta<()> {
+    let caminhos = estado.servico.caminhos_documentos(&projeto, &nomes)?;
+    Ok(estado.area.copiar(caminhos.join("\n"))?)
+}
+
+#[tauri::command]
+pub async fn pedido_documentos(estado: State<'_, Estado>, projeto: String, nomes: Vec<String>) -> Resposta<String> {
+    em_segundo_plano(estado, move |s| s.pedido_documentos(&projeto, &nomes)).await
+}
+
+#[tauri::command]
+pub async fn quadros_documento(estado: State<'_, Estado>, projeto: String, nome: String, quantos: u32) -> Resposta<String> {
+    em_segundo_plano(estado, move |s| s.quadros_documento(&projeto, &nome, quantos)).await
 }

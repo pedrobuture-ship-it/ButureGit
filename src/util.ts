@@ -76,3 +76,10 @@ export const mesmoCommit = (a: string, b: string) => a.startsWith(b) || b.starts
 
 /** Para comparar textos na busca. */
 export const semAcento = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+export function tamanhoLegivel(bytes: number): string {
+  const unidades = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0;
+  while (bytes >= 1024 && i < unidades.length - 1) { bytes /= 1024; i++; }
+  return `${bytes.toLocaleString('pt-BR', { maximumFractionDigits: bytes < 10 && i > 0 ? 1 : 0 })} ${unidades[i]}`;
+}

@@ -12,7 +12,7 @@ use crate::Resultado;
 const LIMITE: usize = 20 * 1024 * 1024;
 
 /// O tipo vem do conteúdo, não do nome. SVG fica de fora porque pode ter script.
-fn tipo_da_imagem(b: &[u8]) -> Option<(&'static str, &'static str)> {
+pub(crate) fn tipo_da_imagem(b: &[u8]) -> Option<(&'static str, &'static str)> {
     match b {
         [0x89, b'P', b'N', b'G', ..] => Some(("png", "image/png")),
         [0xFF, 0xD8, 0xFF, ..] => Some(("jpg", "image/jpeg")),

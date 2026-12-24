@@ -53,6 +53,8 @@ export function Lateral({ rota }: { rota: Rota }) {
   const [recolhido, setRecolhido] = useState(false);
   const [filtro, setFiltro] = useState('');
   const [todos, setTodos] = useState(() => ler('lateral-todos', false));
+  /** Seções de projetos que a pessoa recolheu (só neste computador). */
+  const [fechadas, setFechadas] = useState(() => ler<string[]>('lateral-fechadas', []));
   const [pedirNome, setPedirNome] = useState<{ grupo?: string; mover?: string } | null>(null);
   const [trocarIcone, setTrocarIcone] = useState<Repo | null>(null);
   // O `ref` decide quem está sendo arrastado.
@@ -202,11 +204,26 @@ export function Lateral({ rota }: { rota: Rota }) {
     );
   };
 
+  const alternar = (chave: string) => {
+    const nova = fechadas.includes(chave) ? fechadas.filter((s) => s !== chave) : [...fechadas, chave];
+    localStorage.setItem('lateral-fechadas', JSON.stringify(nova));
+    setFechadas(nova);
+  };
+
   const secao = (nome: string, itens: Repo[], chave: string, ordenavel = true) =>
     itens.length > 0 && (
       <div role="group" aria-label={nome}>
-        {!recolhido && <BotaoDireito itens={moverSecao(chave)}><div className="rotulo">{nome}</div></BotaoDireito>}
-        {itens.map((r) => projeto(r, chave, ordenavel ? itens : undefined))}
+        {!recolhido && (
+          <BotaoDireito itens={moverSecao(chave)}>
+            <button className="rotulo" aria-expanded={!fechadas.includes(chave)} onClick={() => alternar(chave)}>
+              <span>{nome}</span>
+              {fechadas.includes(chave) && <small>{itens.length}</small>}
+              {fechadas.includes(chave) ? <ChevronRight16Regular /> : <ChevronDown16Regular />}
+            </button>
+          </BotaoDireito>
+        )}
+        {/* No menu estreito não há título para reabrir: os ícones ficam. */}
+        {(recolhido || !fechadas.includes(chave)) && itens.map((r) => projeto(r, chave, ordenavel ? itens : undefined))}
       </div>
     );
 

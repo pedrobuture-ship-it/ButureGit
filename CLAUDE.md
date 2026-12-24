@@ -30,6 +30,9 @@ App desktop (Tauri 2 + Rust + React 19 + Fluent UI 9). Planos aprovados em `PLAN
   ferramentas falsas; com o `claude` real, só com o ok da pessoa.
 - Lixeira: excluir sempre pela lixeira do sistema. Restaurar grava uma cópia nova (nunca por cima de um arquivo) e só
   depois tira da lixeira. A interface recebe uma chave, nunca o caminho. O app não apaga nada de vez por conta própria.
+- Documentos (`dados/documentos.rs`): sempre em `pasta_base`, nunca na ButureGitNotes nem no Git. A cópia cresce em
+  `.parcial-*` e só ganha o nome no fim, sem passar por cima de nada. Só abre extensões da lista `pode_abrir`. Podem ter
+  muitos GB: nunca ler um inteiro na memória nem segurar a trava `escrita` durante a cópia.
 - `src/icones.tsx`: o nome do ícone fica gravado em `lateral.json`; não renomear os que já existem.
 - Pergunta de confirmação dentro de uma janela abre dentro dela (`JanelaItem.tsx`): vinda de fora, a janela fica
   inacessível para o teclado ao fechar a pergunta.
