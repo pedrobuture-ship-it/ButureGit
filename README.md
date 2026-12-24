@@ -171,6 +171,20 @@ PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1 npx playwright test --browser=webki
 No Arch, o WebKit do Playwright precisa de `libicu*.so.74` e `libxml2.so.2` (do Ubuntu 24.04) copiadas para
 `~/.cache/ms-playwright/webkit-*/minibrowser-wpe/sys/lib/`.
 
+## Site
+
+A pasta `site/` é a página de apresentação, em português (`/`) e inglês (`/en/`): estática, sem cookies nem rastreador.
+Ela usa o desenho e a animação do app direto de `src/`.
+
+```sh
+npm run site         # ver enquanto edita, em http://localhost:4321
+npm run site:gerar   # monta em site/publico/
+```
+
+Os textos ficam em `site/textos/`. Enquanto `disponivel` for `false` em `site/config.json`, os botões de download dizem
+"Em breve"; no lançamento, troque para `true` depois de publicar o rascunho no GitHub. Os vídeos do trailer vão em
+`site/estatico/video/` (fora do Git por enquanto); sem eles a página avisa que o trailer vem em breve.
+
 ## Windows
 
 O código específico está em `nucleo/src/plataforma/windows.rs`. O workflow `.github/workflows/instaladores.yml`

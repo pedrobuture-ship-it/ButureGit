@@ -12,3 +12,6 @@ node_modules/
 *.pkg.tar.zst
 .claude/worktrees/
 __pycache__/
+/site/publico/
+# Os vídeos do trailer entram depois de aprovados.
+/site/estatico/video/

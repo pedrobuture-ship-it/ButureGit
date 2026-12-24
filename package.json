@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri",
-    "test:ui": "playwright test"
+    "test:ui": "playwright test",
+    "site": "vite --config site/vite.config.ts",
+    "site:gerar": "vite build --config site/vite.config.ts",
+    "site:ver": "vite preview --config site/vite.config.ts"
   },
   "dependencies": {
     "@fluentui/react-components": "^9.75.3",
