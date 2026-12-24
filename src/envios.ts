@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { api, mensagemDe } from './api';
 import type { ProgressoCopia } from './tipos';
 import { paraBase64 } from './util';
+import { tx } from './i18n';
 
 const PEDACO = 4 * 1024 * 1024;
 
@@ -70,7 +71,7 @@ export async function enviar(projeto: string, arquivos: File[]) {
     } catch (e) {
       if (id !== null) void api.cancelarDocumento(id).catch(() => {});
       // Uma pasta arrastada chega como um arquivo que não dá para ler.
-      if (!cancelados.has(chave)) mudar(chave, { erro: e instanceof DOMException ? 'Não consegui ler. Pastas não entram, só arquivos.' : mensagemDe(e) });
+      if (!cancelados.has(chave)) mudar(chave, { erro: e instanceof DOMException ? tx('Não consegui ler. Pastas não entram, só arquivos.') : mensagemDe(e) });
     }
   }
 }

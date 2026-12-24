@@ -6,6 +6,7 @@ import { useCentral } from '../central';
 import { useApp } from '../contexto';
 import type { Item } from '../tipos';
 import { semAcento } from '../util';
+import { tx } from '../i18n';
 
 
 interface Opcao {
@@ -57,11 +58,11 @@ export function Paleta({ fechar }: { fechar: () => void }) {
 
   return (
     <Dialog open onOpenChange={(_, d) => !d.open && fechar()}>
-      <DialogSurface className="paleta" aria-label="Ir para">
+      <DialogSurface className="paleta" aria-label={tx('Ir para')}>
         <DialogBody>
           <DialogContent>
             <Input
-              autoFocus className="paleta-busca" contentBefore={<Search20Regular />} placeholder="Ir para um projeto, sessão ou tarefa"
+              autoFocus className="paleta-busca" contentBefore={<Search20Regular />} placeholder={tx('Ir para um projeto, sessão ou tarefa')}
               role="combobox" aria-expanded aria-controls="paleta-opcoes" aria-activedescendant={opcoes[atual] ? `opcao-${atual}` : undefined}
               value={busca} onChange={(_, d) => { setBusca(d.value); setMarcada(0); }}
               onKeyDown={(e) => {
@@ -77,16 +78,16 @@ export function Paleta({ fechar }: { fechar: () => void }) {
                 }
               }}
             />
-            <div id="paleta-opcoes" role="listbox" aria-label="Resultados" className="paleta-lista">
+            <div id="paleta-opcoes" role="listbox" aria-label={tx('Resultados')} className="paleta-lista">
               {opcoes.map((o, i) => (
                 <button key={o.chave} id={`opcao-${i}`} role="option" aria-selected={i === atual} onClick={() => escolher(o)}>
                   {o.tipo === 'Projeto' ? <Folder20Regular /> : o.tipo === 'Sessão' ? <Bot20Regular /> : <TaskListSquareLtr20Regular />}
                   <span className="corta">{o.nome}</span>
                   <small className="corta">{o.detalhe}</small>
-                  <small>{o.tipo}</small>
+                  <small>{tx(o.tipo)}</small>
                 </button>
               ))}
-              {opcoes.length === 0 && <div className="vazio">Nada encontrado.</div>}
+              {opcoes.length === 0 && <div className="vazio">{tx('Nada encontrado.')}</div>}
             </div>
           </DialogContent>
         </DialogBody>

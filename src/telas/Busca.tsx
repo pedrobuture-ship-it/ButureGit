@@ -4,6 +4,7 @@ import { SearchBox } from '@fluentui/react-components';
 import { api } from '../api';
 import { useApp } from '../contexto';
 import type { Item } from '../tipos';
+import { tx } from '../i18n';
 
 export function Busca() {
   const { panorama, ir, tentar, revisao } = useApp();
@@ -27,15 +28,15 @@ export function Busca() {
 
   return (
     <div className="pagina" data-guia="pagina">
-      <div className="cabecalho"><h1>Busca</h1></div>
-      <SearchBox autoFocus size="large" placeholder="Repositórios, tarefas e notas" value={consulta} onChange={(_, d) => setConsulta(d.value)} style={{ maxWidth: 560 }} />
-      {texto && !repos.length && !itens.length && <div className="painel vazio"><CenaVazia cena="lupa">Nada encontrado.</CenaVazia></div>}
+      <div className="cabecalho"><h1>{tx('Busca')}</h1></div>
+      <SearchBox autoFocus size="large" placeholder={tx('Repositórios, tarefas e notas')} value={consulta} onChange={(_, d) => setConsulta(d.value)} style={{ maxWidth: 560 }} />
+      {texto && !repos.length && !itens.length && <div className="painel vazio"><CenaVazia cena="lupa">{tx('Nada encontrado.')}</CenaVazia></div>}
       {repos.length > 0 && (
         <div className="painel lista">
           {repos.map((r) => (
             <button key={r.id} className="item" onClick={() => ir({ tela: 'projeto', id: r.id, aba: 'resumo' })}>
               <span>{r.nome}</span>
-              <span className="fraco">Repositório · {r.caminho}</span>
+              <span className="fraco">{tx('Repositório · {0}', r.caminho)}</span>
             </button>
           ))}
         </div>
@@ -48,7 +49,7 @@ export function Busca() {
               onClick={() => ir({ tela: 'projeto', id: i.projeto, aba: i.tipo === 'tarefa' ? 'tarefas' : 'notas', arquivo: i.arquivo })}
             >
               <span>{i.titulo}</span>
-              <span className="fraco">{i.tipo === 'tarefa' ? 'Tarefa' : 'Nota'} · {i.projeto}</span>
+              <span className="fraco">{i.tipo === 'tarefa' ? tx('Tarefa') : tx('Nota')} · {i.projeto}</span>
             </button>
           ))}
         </div>

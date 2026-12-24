@@ -4,6 +4,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { mensagemDe } from '../api';
 import { linguagemDe, realcar } from '../realce';
 import type { Arquivo, DiffArquivo, LinhaDiff } from '../tipos';
+import { tx, local } from '../i18n';
 
 const ALTURA = 20;
 
@@ -116,18 +117,18 @@ export function Diff({ arquivo, lados, versao, carregar }: {
   }, [versao, completo]);
 
   if (erro) return <div className="vazio">{erro}</div>;
-  if (!diff) return <div className="vazio"><Spinner size="tiny" label="Lendo as mudanças…" /></div>;
+  if (!diff) return <div className="vazio"><Spinner size="tiny" label={tx('Lendo as mudanças…')} /></div>;
   if (diff.cortado) {
     return (
       <div className="vazio">
-        <p>Arquivo grande: {diff.totalLinhas.toLocaleString('pt-BR')} linhas no diff.</p>
-        <Button onClick={() => setCompleto(true)}>Mostrar mesmo assim</Button>
+        <p>{tx('Arquivo grande: {0} linhas no diff.', diff.totalLinhas.toLocaleString(local()))}</p>
+        <Button onClick={() => setCompleto(true)}>{tx('Mostrar mesmo assim')}</Button>
       </div>
     );
   }
   // Trocar de modo recria a lista: as alturas medidas de um não servem para o outro.
   if (arquivo.submodulo) return <Corpo key={String(lados)} diff={diff} linguagem={null} lados={lados} />;
-  if (diff.binario) return <div className="vazio">Arquivo binário: não há texto para comparar.</div>;
-  if (!diff.blocos.length) return <div className="vazio">{arquivo.antigo ? `Só foi renomeado (antes: ${arquivo.antigo}).` : 'Sem mudança no conteúdo (só permissões ou arquivo vazio).'}</div>;
+  if (diff.binario) return <div className="vazio">{tx('Arquivo binário: não há texto para comparar.')}</div>;
+  if (!diff.blocos.length) return <div className="vazio">{arquivo.antigo ? tx('Só foi renomeado (antes: {0}).', arquivo.antigo) : tx('Sem mudança no conteúdo (só permissões ou arquivo vazio).')}</div>;
   return <Corpo key={String(lados)} diff={diff} linguagem={linguagemDe(arquivo.caminho)} lados={lados} />;
 }

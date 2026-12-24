@@ -15,6 +15,7 @@ import { useCentral } from '../central';
 import { useApp } from '../contexto';
 import { corDoProjeto, usePintado } from '../escritorio/pintar';
 import type { Sessao } from '../tipos';
+import { tx } from '../i18n';
 
 const LUGARES = 8;
 const JANELAS = { manha: janelaManha, tarde: janelaTarde, noite: janelaNoite };
@@ -31,13 +32,13 @@ function Lugar({ s }: { s: Sessao }) {
   const pose = s.situacao === 'esperando' ? 'esperando' : s.situacao === 'trabalhando' ? 'trabalhando' : 'parada';
   const quadros = usePintado(POSES[pose], repo ? corDoProjeto(panorama.repos, repo.id) : null);
   const nome = s.nome ?? s.ferramentaNome;
-  const onde = repo?.nome ?? 'Outra pasta';
+  const onde = repo?.nome ?? tx('Outra pasta');
   const abre = s.conectavel || s.terminal !== null;
   const traz = !abre && (s.sessaoId !== null || s.projeto !== null);
-  const situacao = pose === 'esperando' ? 'esperando você' : pose === 'trabalhando' ? 'trabalhando' : 'aberta';
+  const situacao = pose === 'esperando' ? tx('esperando você') : pose === 'trabalhando' ? tx('trabalhando') : tx('aberta');
   return (
     <button
-      className={`lugar ${pose}`} aria-label={`Na reunião: ${nome} em ${onde}, ${situacao}`} title={`${nome} · ${onde}`}
+      className={`lugar ${pose}`} aria-label={tx('Na reunião: {0} em {1}, {2}', nome, onde, situacao)} title={`${nome} · ${onde}`}
       disabled={!abre && !traz} onClick={() => (abre ? void central.conectar(s) : central.setTrazendo(s))}
     >
       <span className="ator">{quadros.map((src, i) => <img key={i} className={`quadro-${i}`} src={src} alt="" draggable={false} />)}</span>
@@ -53,7 +54,7 @@ export function SalaReuniao({ sessoes }: { sessoes: Sessao[] }) {
   const lugares = todos ? sessoes : sessoes.slice(0, LUGARES);
   const classes = `reuniao${config.mascote === 'animado' || !config.mascote ? '' : ' quieta'}`;
   return (
-    <section className={classes} aria-label="Sala de reunião">
+    <section className={classes} aria-label={tx('Sala de reunião')}>
       <img className="janela-reuniao" src={JANELAS[periodo]} alt="" draggable={false} />
       <div className="cadeiras" style={{ '--mesa': `url(${mesa})` } as CSSProperties}>
         {lugares.map((s) => <Lugar key={s.chave} s={s} />)}

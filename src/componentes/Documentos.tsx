@@ -18,12 +18,13 @@ import type { Documento, Repo } from '../tipos';
 import { haQuanto, semAcento, tamanhoLegivel } from '../util';
 import { useEntrega } from './AcoesDeSessao';
 import { tocar } from '../sons';
+import { tx, local } from '../i18n';
 
 const ICONES = { imagem: ImageRegular, video: VideoRegular, pdf: DocumentPdfRegular, outro: DocumentRegular };
-const TIPOS: [Documento['especie'], string][] = [['imagem', 'Imagens'], ['video', 'Vídeos'], ['pdf', 'PDFs'], ['outro', 'Outros']];
+const tipos = (): [Documento['especie'], string][] => [['imagem', tx('Imagens')], ['video', tx('Vídeos')], ['pdf', 'PDFs'], ['outro', tx('Outros')]];
 const ORDENS = {
   data: (a: Documento, b: Documento) => b.quando - a.quando,
-  nome: (a: Documento, b: Documento) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }),
+  nome: (a: Documento, b: Documento) => a.nome.localeCompare(b.nome, local(), { numeric: true }),
   tamanho: (a: Documento, b: Documento) => b.tamanho - a.tamanho,
 };
 
@@ -75,11 +76,11 @@ function Renomear({ repo, nome, aoFechar }: { repo: Repo; nome: string; aoFechar
       <DialogSurface>
         <form onSubmit={(e) => { e.preventDefault(); void salvar(); }}>
           <DialogBody>
-            <DialogTitle>Renomear</DialogTitle>
-            <DialogContent><Field label="Nome do arquivo"><Input value={novo} onChange={(_, d) => setNovo(d.value)} autoFocus /></Field></DialogContent>
+            <DialogTitle>{tx('Renomear')}</DialogTitle>
+            <DialogContent><Field label={tx('Nome do arquivo')}><Input value={novo} onChange={(_, d) => setNovo(d.value)} autoFocus /></Field></DialogContent>
             <DialogActions>
-              <Button type="submit" appearance="primary" disabled={!novo.trim() || novo.trim() === nome}>Renomear</Button>
-              <Button onClick={() => aoFechar(false)}>Cancelar</Button>
+              <Button type="submit" appearance="primary" disabled={!novo.trim() || novo.trim() === nome}>{tx('Renomear')}</Button>
+              <Button onClick={() => aoFechar(false)}>{tx('Cancelar')}</Button>
             </DialogActions>
           </DialogBody>
         </form>
@@ -98,8 +99,8 @@ function Ver({ repo, nome, aoFechar }: { repo: Repo; nome: string; aoFechar: () 
     <Dialog open onOpenChange={(_, d) => !d.open && aoFechar()}>
       <DialogSurface className="janela-imagem">
         <DialogBody>
-          <DialogTitle action={<Button appearance="subtle" aria-label="Fechar a imagem" icon={<Dismiss20Regular />} onClick={aoFechar} />}>{nome}</DialogTitle>
-          <DialogContent>{imagem ? <img src={imagem} alt={nome} /> : <Spinner size="tiny" label="Abrindo" />}</DialogContent>
+          <DialogTitle action={<Button appearance="subtle" aria-label={tx('Fechar a imagem')} icon={<Dismiss20Regular />} onClick={aoFechar} />}>{nome}</DialogTitle>
+          <DialogContent>{imagem ? <img src={imagem} alt={nome} /> : <Spinner size="tiny" label={tx('Abrindo')} />}</DialogContent>
         </DialogBody>
       </DialogSurface>
     </Dialog>
@@ -182,21 +183,21 @@ export function Documentos({ repo }: { repo: Repo }) {
       return central.escreverNaSessao(destino, texto);
     }
     const ok = await perguntar({
-      titulo: 'Abrir uma sessão?', confirmar: 'Abrir sessão',
-      texto: `Nenhuma sessão de ${repo.nome} está aberta no painel do app. Quando ela estiver pronta, mande os arquivos de novo.`,
+      titulo: tx('Abrir uma sessão?'), confirmar: tx('Abrir sessão'),
+      texto: tx('Nenhuma sessão de {0} está aberta no painel do app. Quando ela estiver pronta, mande os arquivos de novo.', repo.nome),
     });
     if (ok) await central.novaRapida(repo.id, repo.nome);
   }
   const mandarNomes = (nomes: string[]) => mandar(() => api.pedidoDocumentos(repo.id, nomes));
   const mandarQuadros = (nome: string, quantos: number) => mandar(() => {
-    avisar('Tirando os quadros do vídeo…', 'info');
+    avisar(tx('Tirando os quadros do vídeo…'), 'info');
     return api.quadrosDocumento(repo.id, nome, quantos);
   });
 
   async function excluir(nomes: string[]) {
     const ok = await perguntar({
-      titulo: nomes.length === 1 ? 'Excluir o arquivo?' : `Excluir ${nomes.length} arquivos?`, confirmar: 'Excluir',
-      texto: `${nomes.length === 1 ? `"${nomes[0]}" vai` : 'Eles vão'} para a lixeira do sistema.`,
+      titulo: nomes.length === 1 ? tx('Excluir o arquivo?') : tx('Excluir {0} arquivos?', nomes.length), confirmar: tx('Excluir'),
+      texto: tx('{0} para a lixeira do sistema.', nomes.length === 1 ? tx('"{0}" vai', nomes[0]) : tx('Eles vão')),
     });
     if (ok && (await mudar(async () => { for (const n of nomes) await api.excluirDocumento(repo.id, n); }))) tocar('papel');
   }
@@ -206,22 +207,22 @@ export function Documentos({ repo }: { repo: Repo }) {
 
   const itens = (d: Documento): ReactNode => (
     <>
-      <MenuItem onClick={() => void mandarNomes([d.nome])}>Mandar para a IA</MenuItem>
+      <MenuItem onClick={() => void mandarNomes([d.nome])}>{tx('Mandar para a IA')}</MenuItem>
       {d.especie === 'video' && (
         <Menu>
-          <MenuTrigger disableButtonEnhancement><MenuItem>Mandar quadros do vídeo</MenuItem></MenuTrigger>
+          <MenuTrigger disableButtonEnhancement><MenuItem>{tx('Mandar quadros do vídeo')}</MenuItem></MenuTrigger>
           <MenuPopover>
-            <MenuList>{[4, 8, 12].map((n) => <MenuItem key={n} onClick={() => void mandarQuadros(d.nome, n)}>{n} imagens</MenuItem>)}</MenuList>
+            <MenuList>{[4, 8, 12].map((n) => <MenuItem key={n} onClick={() => void mandarQuadros(d.nome, n)}>{tx('{0} imagens', n)}</MenuItem>)}</MenuList>
           </MenuPopover>
         </Menu>
       )}
-      <MenuItem onClick={() => void tentar(() => api.copiarCaminhos(repo.id, [d.nome]), 'Caminho copiado')}>Copiar caminho</MenuItem>
+      <MenuItem onClick={() => void tentar(() => api.copiarCaminhos(repo.id, [d.nome]), tx('Caminho copiado'))}>{tx('Copiar caminho')}</MenuItem>
       <MenuDivider />
-      {d.especie !== 'outro' && <MenuItem onClick={() => void tentar(() => api.abrirDocumento(repo.id, d.nome))}>Abrir no programa do sistema</MenuItem>}
-      <MenuItem onClick={() => void tentar(() => api.mostrarDocumentos(repo.id))}>Mostrar na pasta</MenuItem>
-      <MenuItem onClick={() => void mudar(() => api.fixarDocumento(repo.id, d.nome, !d.fixado))}>{d.fixado ? 'Desafixar' : 'Fixar no topo'}</MenuItem>
-      <MenuItem onClick={() => setJanela({ qual: 'renomear', nome: d.nome })}>Renomear…</MenuItem>
-      <MenuItem onClick={() => void excluir([d.nome])}>Excluir</MenuItem>
+      {d.especie !== 'outro' && <MenuItem onClick={() => void tentar(() => api.abrirDocumento(repo.id, d.nome))}>{tx('Abrir no programa do sistema')}</MenuItem>}
+      <MenuItem onClick={() => void tentar(() => api.mostrarDocumentos(repo.id))}>{tx('Mostrar na pasta')}</MenuItem>
+      <MenuItem onClick={() => void mudar(() => api.fixarDocumento(repo.id, d.nome, !d.fixado))}>{d.fixado ? tx('Desafixar') : tx('Fixar no topo')}</MenuItem>
+      <MenuItem onClick={() => setJanela({ qual: 'renomear', nome: d.nome })}>{tx('Renomear…')}</MenuItem>
+      <MenuItem onClick={() => void excluir([d.nome])}>{tx('Excluir')}</MenuItem>
     </>
   );
 
@@ -241,45 +242,45 @@ export function Documentos({ repo }: { repo: Repo }) {
       }}
     >
       <div className="linha-flex">
-        <Button appearance="primary" icon={<Add20Regular />} onClick={() => void mudar(() => escolher(repo.id))}>Adicionar</Button>
+        <Button appearance="primary" icon={<Add20Regular />} onClick={() => void mudar(() => escolher(repo.id))}>{tx('Adicionar')}</Button>
         {escolhidos.length > 0 && (
           <>
-            <Button icon={<Bot20Regular />} onClick={() => void mandarNomes(escolhidos.map((d) => d.nome))}>Mandar para a IA ({escolhidos.length})</Button>
-            <Button appearance="subtle" onClick={() => void excluir(escolhidos.map((d) => d.nome))}>Excluir</Button>
-            <Button appearance="subtle" onClick={() => setMarcados([])}>Desmarcar</Button>
+            <Button icon={<Bot20Regular />} onClick={() => void mandarNomes(escolhidos.map((d) => d.nome))}>{tx('Mandar para a IA ({0})', escolhidos.length)}</Button>
+            <Button appearance="subtle" onClick={() => void excluir(escolhidos.map((d) => d.nome))}>{tx('Excluir')}</Button>
+            <Button appearance="subtle" onClick={() => setMarcados([])}>{tx('Desmarcar')}</Button>
           </>
         )}
         <span style={{ flex: 1 }} />
-        <span className="fraco">{lista.length} {lista.length === 1 ? 'arquivo' : 'arquivos'} · {tamanhoLegivel(total)}</span>
-        <Button appearance="subtle" icon={<FolderOpen20Regular />} aria-label="Mostrar na pasta" title="Mostrar na pasta" onClick={() => void tentar(() => api.mostrarDocumentos(repo.id))} />
+        <span className="fraco">{lista.length} {lista.length === 1 ? tx('arquivo') : tx('arquivos')} · {tamanhoLegivel(total)}</span>
+        <Button appearance="subtle" icon={<FolderOpen20Regular />} aria-label={tx('Mostrar na pasta')} title={tx('Mostrar na pasta')} onClick={() => void tentar(() => api.mostrarDocumentos(repo.id))} />
       </div>
-      {temVideo && <div className="fraco">O Claude Code não assiste a vídeos. No menu do vídeo, use "Mandar quadros do vídeo".</div>}
+      {temVideo && <div className="fraco">{tx('O Claude Code não assiste a vídeos. No menu do vídeo, use "Mandar quadros do vídeo".')}</div>}
       {lista.length > 0 && (
         <div className="filtros-sessoes">
-          <SearchBox aria-label="Buscar documentos" placeholder="Buscar pelo nome" value={busca} onChange={(_, d) => setBusca(d.value)} />
-          <Select aria-label="Filtrar por tipo" value={tipo} onChange={(_, d) => setTipo(d.value as Documento['especie'] | '')}>
-            <option value="">Todos os tipos</option>
-            {TIPOS.map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
+          <SearchBox aria-label={tx('Buscar documentos')} placeholder={tx('Buscar pelo nome')} value={busca} onChange={(_, d) => setBusca(d.value)} />
+          <Select aria-label={tx('Filtrar por tipo')} value={tipo} onChange={(_, d) => setTipo(d.value as Documento['especie'] | '')}>
+            <option value="">{tx('Todos os tipos')}</option>
+            {tipos().map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
           </Select>
-          <Select aria-label="Ordenar" value={ordem} onChange={(_, d) => setOrdem(d.value as keyof typeof ORDENS)}>
-            <option value="data">Mais novos</option>
-            <option value="nome">Nome</option>
-            <option value="tamanho">Maiores</option>
+          <Select aria-label={tx('Ordenar')} value={ordem} onChange={(_, d) => setOrdem(d.value as keyof typeof ORDENS)}>
+            <option value="data">{tx('Mais novos')}</option>
+            <option value="nome">{tx('Nome')}</option>
+            <option value="tamanho">{tx('Maiores')}</option>
           </Select>
         </div>
       )}
       {envios.length > 0 && (
-        <div className="painel envios" role="group" aria-label="Cópias em andamento">
+        <div className="painel envios" role="group" aria-label={tx('Cópias em andamento')}>
           {envios.map((e) => (
             <div key={e.chave} className="envio">
               <span className="corta">{e.nome}</span>
               {e.erro ? <span className="erro-envio">{e.erro}</span> : (
                 <>
-                  <ProgressBar aria-label={`Copiando ${e.nome}`} value={e.total ? e.feito / e.total : undefined} />
-                  <span className="fraco">{tamanhoLegivel(e.feito)} de {tamanhoLegivel(e.total)}</span>
+                  <ProgressBar aria-label={tx('Copiando {0}', e.nome)} value={e.total ? e.feito / e.total : undefined} />
+                  <span className="fraco">{tx('{0} de {1}', tamanhoLegivel(e.feito), tamanhoLegivel(e.total))}</span>
                 </>
               )}
-              <Button size="small" appearance="subtle" icon={<Dismiss16Regular />} aria-label={`${e.erro ? 'Fechar o aviso de' : 'Cancelar'} ${e.nome}`} onClick={() => cancelar(e)} />
+              <Button size="small" appearance="subtle" icon={<Dismiss16Regular />} aria-label={`${e.erro ? tx('Fechar o aviso de') : tx('Cancelar')} ${e.nome}`} onClick={() => cancelar(e)} />
             </div>
           ))}
         </div>
@@ -287,7 +288,7 @@ export function Documentos({ repo }: { repo: Repo }) {
       {visiveis.length === 0 ? (
         <div className="painel vazio">
           <CenaVazia cena={lista.length ? 'lupa' : 'arquivista'}>
-            {lista.length ? 'Nenhum arquivo com esses filtros.' : 'Guarde aqui o que você sempre mostra para a IA: fotos, vídeos, PDFs, qualquer arquivo. Clique em Adicionar ou arraste para cá.'}
+            {lista.length ? tx('Nenhum arquivo com esses filtros.') : tx('Guarde aqui o que você sempre mostra para a IA: fotos, vídeos, PDFs, qualquer arquivo. Clique em Adicionar ou arraste para cá.')}
           </CenaVazia>
         </div>
       ) : (
@@ -301,20 +302,20 @@ export function Documentos({ repo }: { repo: Repo }) {
                     const nomes = marcados.includes(d.nome) ? escolhidos.map((x) => x.nome) : [d.nome];
                     e.dataTransfer.effectAllowed = 'copy';
                     e.dataTransfer.setData('application/x-buturegit-documento', d.nome);
-                    central.setArrasto({ projeto: repo.id, arquivo: '', titulo: nomes.length === 1 ? d.nome : `${nomes.length} arquivos`, documentos: nomes });
+                    central.setArrasto({ projeto: repo.id, arquivo: '', titulo: nomes.length === 1 ? d.nome : tx('{0} arquivos', nomes.length), documentos: nomes });
                   }}
                   onDragEnd={() => central.setArrasto(null)}
                 >
-                  <button className="abrir-documento" title={d.nome} aria-label={`Abrir ${d.nome}`} onClick={() => abrir(d)}>
+                  <button className="abrir-documento" title={d.nome} aria-label={tx('Abrir {0}', d.nome)} onClick={() => abrir(d)}>
                     <Miniatura projeto={repo.id} d={d} />
-                    <span className="nome-documento">{d.fixado && <Pin16Filled aria-label="Fixado" />}<span className="corta">{d.nome}</span></span>
+                    <span className="nome-documento">{d.fixado && <Pin16Filled aria-label={tx('Fixado')} />}<span className="corta">{d.nome}</span></span>
                   </button>
-                  <Checkbox className="marcar-documento" aria-label={`Marcar ${d.nome}`} checked={marcados.includes(d.nome)} onChange={(_, x) => marcar(d.nome, !!x.checked)} />
+                  <Checkbox className="marcar-documento" aria-label={tx('Marcar {0}', d.nome)} checked={marcados.includes(d.nome)} onChange={(_, x) => marcar(d.nome, !!x.checked)} />
                   <div className="rodape-documento">
                     <span className="fraco corta">{tamanhoLegivel(d.tamanho)} · {haQuanto(d.quando / 1000)}</span>
                     <Menu>
                       <MenuTrigger disableButtonEnhancement>
-                        <Button size="small" appearance="subtle" icon={<MoreHorizontal16Regular />} aria-label={`Mais ações para ${d.nome}`} />
+                        <Button size="small" appearance="subtle" icon={<MoreHorizontal16Regular />} aria-label={tx('Mais ações para {0}', d.nome)} />
                       </MenuTrigger>
                       <MenuPopover><MenuList>{itens(d)}</MenuList></MenuPopover>
                     </Menu>
@@ -326,7 +327,7 @@ export function Documentos({ repo }: { repo: Repo }) {
           ))}
         </div>
       )}
-      {soltando && <div className="solte sobre">Solte para guardar em Documentos</div>}
+      {soltando && <div className="solte sobre">{tx('Solte para guardar em Documentos')}</div>}
       {janela?.qual === 'ver' && <Ver repo={repo} nome={janela.nome} aoFechar={() => setJanela(null)} />}
       {janela?.qual === 'renomear' && <Renomear repo={repo} nome={janela.nome} aoFechar={(mudou) => { setJanela(null); if (mudou) void carregar(); }} />}
     </div>

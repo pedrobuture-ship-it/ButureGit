@@ -19,6 +19,7 @@ pub const PERMITIDOS: [&str; 8] =
     ["README.md", "tarefas", "concluidas", "notas", "anexos", "revisoes.md", "vercel.json", "netlify.toml"];
 
 const README: &str = include_str!("cofre_readme.md");
+const README_EN: &str = include_str!("cofre_readme_en.md");
 // Impedem a Vercel e a Netlify de gerar uma prévia a cada envio das notas. Valem
 // só para esta branch, mesmo que um dia o arquivo vá parar em outra.
 const VERCEL: &str = "{\n  \"git\": { \"deploymentEnabled\": { \"buturegit-notes\": false } }\n}\n";
@@ -177,7 +178,7 @@ pub fn criar_pasta(repo: &Path, identidade: &Identidade) -> Resultado<PathBuf> {
 fn commit_inicial(repo: &Path, identidade: &Identidade) -> Resultado<String> {
     let mut entradas = String::new();
     // O git exige os nomes em ordem.
-    for (nome, conteudo) in [("README.md", README), ("netlify.toml", NETLIFY), ("vercel.json", VERCEL)] {
+    for (nome, conteudo) in [("README.md", crate::idioma::escolher(README, README_EN)), ("netlify.toml", NETLIFY), ("vercel.json", VERCEL)] {
         let blob = com_entrada(repo, &["hash-object", "-w", "--stdin"], conteudo)?;
         entradas += &format!("100644 blob {blob}\t{nome}\n");
     }
@@ -223,7 +224,7 @@ pub fn preparar(pasta: &Path) -> Resultado<()> {
         std::fs::create_dir_all(pasta.join(sub))?;
     }
     if !pasta.join("README.md").exists() {
-        gravar_atomico(&pasta.join("README.md"), README.as_bytes())?;
+        gravar_atomico(&pasta.join("README.md"), crate::idioma::escolher(README, README_EN).as_bytes())?;
     }
     for (nome, conteudo) in [("vercel.json", VERCEL), ("netlify.toml", NETLIFY)] {
         if !pasta.join(nome).exists() {

@@ -12,8 +12,9 @@ import { dataCurta, dataHora, ordenarTarefas } from '../util';
 import { Diff } from './Diff';
 import { Markdown } from './Markdown';
 import { SelosTarefa } from './Selos';
+import { tx } from '../i18n';
 
-const SITUACOES: Record<string, string> = { A: 'adicionado', M: 'alterado', D: 'removido', R: 'renomeado', C: 'copiado', T: 'tipo alterado' };
+const SITUACOES: Record<string, string> = { get A() { return tx('adicionado'); }, get M() { return tx('alterado'); }, get D() { return tx('removido'); }, get R() { return tx('renomeado'); }, get C() { return tx('copiado'); }, get T() { return tx('tipo alterado'); } };
 const MAXIMO = 300;
 
 function Arquivos({ arquivos, aberto, abrir }: { arquivos: Arquivo[]; aberto: number; abrir: (i: number) => void }) {
@@ -23,7 +24,7 @@ function Arquivos({ arquivos, aberto, abrir }: { arquivos: Arquivo[]; aberto: nu
   return (
     <div className="arquivos">
       <div className="fraco">
-        {arquivos.length} arquivo(s) <span className="soma-mais">+{soma((a) => a.mais)}</span> <span className="soma-menos">−{soma((a) => a.menos)}</span>
+        {tx('{0} arquivo(s)', arquivos.length)}{' '}<span className="soma-mais">+{soma((a) => a.mais)}</span> <span className="soma-menos">−{soma((a) => a.menos)}</span>
       </div>
       {visiveis.map((a, i) => {
         const corte = a.caminho.lastIndexOf('/') + 1;
@@ -31,11 +32,11 @@ function Arquivos({ arquivos, aberto, abrir }: { arquivos: Arquivo[]; aberto: nu
           <button key={a.caminho} className="arquivo" aria-current={i === aberto} title={a.antigo ? `${a.antigo} → ${a.caminho}` : a.caminho} onClick={() => abrir(i)}>
             <span className={`situacao situacao-${a.situacao}`} role="img" aria-label={SITUACOES[a.situacao] ?? a.situacao}>{a.situacao}</span>
             <span className="corta"><span>{a.caminho.slice(corte)}</span> <span className="fraco">{a.caminho.slice(0, corte)}</span></span>
-            {a.mais === null ? <span className="fraco">bin</span> : <span className="numeros"><span className="soma-mais">+{a.mais}</span> <span className="soma-menos">−{a.menos}</span></span>}
+            {a.mais === null ? <span className="fraco">{tx('bin')}</span> : <span className="numeros"><span className="soma-mais">+{a.mais}</span> <span className="soma-menos">−{a.menos}</span></span>}
           </button>
         );
       })}
-      {visiveis.length < arquivos.length && <Button size="small" onClick={() => setTodos(true)}>Mostrar todos ({arquivos.length})</Button>}
+      {visiveis.length < arquivos.length && <Button size="small" onClick={() => setTodos(true)}>{tx('Mostrar todos ({0})', arquivos.length)}</Button>}
     </div>
   );
 }
@@ -53,7 +54,7 @@ function TarefaLigada({ projeto, tarefa, aoDesligar }: { projeto: string; tarefa
         <h2>{tarefa.titulo}</h2>
         <SelosTarefa tarefa={tarefa} />
         <Markdown projeto={projeto} texto={tarefa.corpo} />
-        <Button size="small" icon={<LinkDismiss16Regular />} onClick={aoDesligar}>Desligar deste commit</Button>
+        <Button size="small" icon={<LinkDismiss16Regular />} onClick={aoDesligar}>{tx('Desligar deste commit')}</Button>
       </PopoverSurface>
     </Popover>
   );
@@ -70,12 +71,12 @@ function Comentario({ rascunho, aoMudar, aoSalvar, aoFechar }: { rascunho: Rascu
   return (
     <div className="escrever-comentario">
       <Textarea
-        autoFocus aria-label="Comentário da revisão" placeholder="O que você notou neste commit?" resize="vertical" value={rascunho.texto}
+        autoFocus aria-label={tx('Comentário da revisão')} placeholder={tx('O que você notou neste commit?')} resize="vertical" value={rascunho.texto}
         onChange={(_, d) => aoMudar(d.value)}
         onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'Enter')) { e.preventDefault(); if (mudou(rascunho)) aoSalvar(); } }}
       />
-      <Button size="small" appearance="primary" disabled={!mudou(rascunho)} onClick={aoSalvar}>Salvar comentário</Button>
-      <Button size="small" onClick={aoFechar}>Cancelar</Button>
+      <Button size="small" appearance="primary" disabled={!mudou(rascunho)} onClick={aoSalvar}>{tx('Salvar comentário')}</Button>
+      <Button size="small" onClick={aoFechar}>{tx('Cancelar')}</Button>
     </div>
   );
 }
@@ -141,41 +142,41 @@ export function DetalheCommit({ projeto, hash, tarefas, ligadas, revisao, quanto
           <div className="linha-flex acoes-commit">
             <ToggleButton
               size="small" checked={!!revisao?.revisado} icon={revisao?.revisado ? <CheckmarkCircle16Filled className="icone-feita" /> : <CheckmarkCircle16Regular />}
-              title={revisao?.revisado && revisao.data ? `Revisado em ${dataCurta(revisao.data)}` : 'Atalho na lista: R'}
+              title={revisao?.revisado && revisao.data ? tx('Revisado em {0}', dataCurta(revisao.data)) : tx('Atalho na lista: R')}
               onClick={() => aoRevisar(!revisao?.revisado)}
             >
-              {revisao?.revisado ? 'Revisado' : quantos > 1 ? `Marcar ${quantos} como revisados` : 'Marcar como revisado'}
+              {revisao?.revisado ? tx('Revisado') : quantos > 1 ? tx('Marcar {0} como revisados', quantos) : tx('Marcar como revisado')}
             </ToggleButton>
-            <Button size="small" icon={<Comment16Regular />} aria-expanded={!!rascunho} disabled={!!rascunho} onClick={comentar}>Comentar</Button>
+            <Button size="small" icon={<Comment16Regular />} aria-expanded={!!rascunho} disabled={!!rascunho} onClick={comentar}>{tx('Comentar')}</Button>
             <Menu>
               <MenuTrigger disableButtonEnhancement>
-                <Button size="small" icon={<LinkAdd16Regular />}>{quantos > 1 ? `Ligar tarefa a ${quantos} commits…` : 'Ligar tarefa…'}</Button>
+                <Button size="small" icon={<LinkAdd16Regular />}>{quantos > 1 ? tx('Ligar tarefa a {0} commits…', quantos) : tx('Ligar tarefa…')}</Button>
               </MenuTrigger>
               <MenuPopover className="menu-tarefas">
                 <MenuList>
                   {disponiveis.map((t) => <MenuItem key={t.arquivo} onClick={() => aoLigar(t)}>{t.titulo}</MenuItem>)}
-                  {disponiveis.length === 0 && <MenuItem disabled>Nenhuma tarefa aberta</MenuItem>}
+                  {disponiveis.length === 0 && <MenuItem disabled>{tx('Nenhuma tarefa aberta')}</MenuItem>}
                 </MenuList>
               </MenuPopover>
             </Menu>
-            <Button size="small" icon={<NoteAdd16Regular />} onClick={() => aoCriarTarefa(detalhe)}>Criar tarefa</Button>
+            <Button size="small" icon={<NoteAdd16Regular />} onClick={() => aoCriarTarefa(detalhe)}>{tx('Criar tarefa')}</Button>
           </div>
         </div>
         <div className="linha-flex fraco">
           <code className="hash">{detalhe.hash.slice(0, 8)}</code>
-          <Tooltip content="Copiar o hash completo" relationship="label">
-            <Button size="small" appearance="subtle" icon={<Copy16Regular />} onClick={() => void navigator.clipboard.writeText(detalhe.hash).then(() => avisar('Hash copiado', 'success'), () => avisar('Não consegui copiar', 'error'))} />
+          <Tooltip content={tx('Copiar o hash completo')} relationship="label">
+            <Button size="small" appearance="subtle" icon={<Copy16Regular />} onClick={() => void navigator.clipboard.writeText(detalhe.hash).then(() => avisar(tx('Hash copiado'), 'success'), () => avisar(tx('Não consegui copiar'), 'error'))} />
           </Tooltip>
           <span>{detalhe.autor} · {dataHora(detalhe.data)}</span>
           {detalhe.pais.length > 0 && (
             <span>
-              {detalhe.pais.length > 1 ? 'Merge de' : 'Pai'}
+              {detalhe.pais.length > 1 ? tx('Merge de') : tx('Pai')}
               {detalhe.pais.map((p) => <button key={p} className="ligacao" onClick={() => irParaCommit(p)}>{p.slice(0, 8)}</button>)}
             </span>
           )}
           {corpo && (
             <Button size="small" appearance="subtle" aria-expanded={mensagem} icon={mensagem ? <ChevronUp16Regular /> : <ChevronDown16Regular />} iconPosition="after" onClick={() => setMensagem(!mensagem)}>
-              Mensagem
+              {tx('Mensagem')}
             </Button>
           )}
         </div>
@@ -188,10 +189,10 @@ export function DetalheCommit({ projeto, hash, tarefas, ligadas, revisao, quanto
             aoFechar={fecharRascunho}
           />
         ) : revisao?.comentario ? (
-          <button className="comentario" title="Editar o comentário" onClick={comentar}><Comment16Regular /><span>{revisao.comentario}</span></button>
+          <button className="comentario" title={tx('Editar o comentário')} onClick={comentar}><Comment16Regular /><span>{revisao.comentario}</span></button>
         ) : null}
         {ligadas.length > 0 && (
-          <div className="linha-flex" role="group" aria-label="Tarefas ligadas">
+          <div className="linha-flex" role="group" aria-label={tx('Tarefas ligadas')}>
             {ligadas.map((t) => <TarefaLigada key={t.arquivo} projeto={projeto} tarefa={t} aoDesligar={() => aoDesligar(t)} />)}
           </div>
         )}
@@ -203,11 +204,11 @@ export function DetalheCommit({ projeto, hash, tarefas, ligadas, revisao, quanto
             <>
               <div className="diff-titulo">
                 <span className="corta" title={arquivo.caminho}>{arquivo.caminho}</span>
-                <TabList size="small" selectedValue={lados ? 'lados' : 'unificado'} onTabSelect={(_, d) => setLados(d.value === 'lados')} aria-label="Modo do diff">
-                  <Tab value="unificado">Unificado</Tab>
-                  <Tab value="lados">Lado a lado</Tab>
+                <TabList size="small" selectedValue={lados ? 'lados' : 'unificado'} onTabSelect={(_, d) => setLados(d.value === 'lados')} aria-label={tx('Modo do diff')}>
+                  <Tab value="unificado">{tx('Unificado')}</Tab>
+                  <Tab value="lados">{tx('Lado a lado')}</Tab>
                 </TabList>
-                <Tooltip content={telaCheia ? 'Voltar (Esc)' : 'Ampliar a revisão'} relationship="label">
+                <Tooltip content={telaCheia ? tx('Voltar (Esc)') : tx('Ampliar a revisão')} relationship="label">
                   <Button size="small" appearance="subtle" icon={telaCheia ? <ArrowMinimize16Regular /> : <ArrowMaximize16Regular />} onClick={aoTelaCheia} />
                 </Tooltip>
               </div>
@@ -217,7 +218,7 @@ export function DetalheCommit({ projeto, hash, tarefas, ligadas, revisao, quanto
               />
             </>
           ) : (
-            <div className="vazio">{detalhe.pais.length > 1 ? 'Este merge não mudou arquivos em relação ao primeiro pai.' : 'Este commit não tem arquivos.'}</div>
+            <div className="vazio">{detalhe.pais.length > 1 ? tx('Este merge não mudou arquivos em relação ao primeiro pai.') : tx('Este commit não tem arquivos.')}</div>
           )}
         </div>
       </div>

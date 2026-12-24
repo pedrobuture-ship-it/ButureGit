@@ -14,11 +14,12 @@ import { SelosIA } from '../componentes/SelosSessao';
 import { useApp } from '../contexto';
 import type { Orfao, Repo } from '../tipos';
 import { estaParado, haQuanto, semCommit } from '../util';
+import { tx, local } from '../i18n';
 
 type Alerta = 'commit' | 'push' | 'remoto' | 'parado' | 'notas';
 type Coluna = 'nome' | 'commits' | 'ultimoCommit' | 'alteracoes' | 'semPush' | 'aRevisar' | 'tarefasAbertas' | 'notas';
 
-const numero = (n: number) => n.toLocaleString('pt-BR');
+const numero = (n: number) => n.toLocaleString(local());
 
 function ProjetoOrfao({ orfao }: { orfao: Orfao }) {
   const { panorama, tentar, atualizar } = useApp();
@@ -26,12 +27,12 @@ function ProjetoOrfao({ orfao }: { orfao: Orfao }) {
   return (
     <MessageBar intent="warning" layout="multiline">
       <MessageBarBody>
-        A pasta de <b>{orfao.nome}</b> ({orfao.caminho}) sumiu, mas as tarefas e notas continuam salvas. Se o repositório mudou de lugar, religue:
+        {tx('A pasta de')}{' '}<b>{orfao.nome}</b>{' '}{tx('({0}) sumiu, mas as tarefas e notas continuam salvas. Se o repositório mudou de lugar, religue:', orfao.caminho)}
       </MessageBarBody>
       <MessageBarActions>
         <Dropdown
-          aria-label={`Religar ${orfao.nome}`} placeholder="Escolher repositório"
-          onOptionSelect={(_, d) => void tentar(async () => { await api.religar(orfao.id, d.optionValue!); await atualizar(); }, 'Religado')}
+          aria-label={tx('Religar {0}', orfao.nome)} placeholder={tx('Escolher repositório')}
+          onOptionSelect={(_, d) => void tentar(async () => { await api.religar(orfao.id, d.optionValue!); await atualizar(); }, tx('Religado'))}
         >
           {livres.map((r) => <Option key={r.id} value={r.id} text={r.nome}>{`${r.nome} — ${r.caminho}`}</Option>)}
         </Dropdown>
@@ -70,8 +71,8 @@ export function VisaoGeral() {
       .sort((a, b) => {
         const x = a[ordem.coluna] ?? 0;
         const y = b[ordem.coluna] ?? 0;
-        const c = typeof x === 'string' ? x.localeCompare(y as string, 'pt-BR') : x - (y as number);
-        return c * fator || a.nome.localeCompare(b.nome, 'pt-BR');
+        const c = typeof x === 'string' ? x.localeCompare(y as string, local()) : x - (y as number);
+        return c * fator || a.nome.localeCompare(b.nome, local());
       });
   }, [repos, filtro, texto, ordem, config.diasParado]);
 
@@ -80,28 +81,28 @@ export function VisaoGeral() {
     await tentar(async () => {
       const falhas = await api.fetchTodos();
       await atualizar();
-      if (falhas.length) avisar(`Fetch falhou em ${falhas.length}: ${falhas.join(' | ').slice(0, 300)}`, 'error');
-      else avisar('Fetch concluído', 'success');
+      if (falhas.length) avisar(tx('Fetch falhou em {0}: {1}', falhas.length, falhas.join(' | ').slice(0, 300)), 'error');
+      else avisar(tx('Fetch concluído'), 'success');
     });
     setBuscando(false);
   }
 
   const soma = (f: (r: Repo) => number) => repos.reduce((s, r) => s + f(r), 0);
   const totais = [
-    ['Repositórios', repos.length],
-    ['Commits', soma((r) => r.commits)],
-    ['Tarefas abertas', soma((r) => r.tarefasAbertas)],
-    ['Anotações', soma((r) => r.notas)],
+    [tx('Repositórios'), repos.length],
+    [tx('Commits'), soma((r) => r.commits)],
+    [tx('Tarefas abertas'), soma((r) => r.tarefasAbertas)],
+    [tx('Anotações'), soma((r) => r.notas)],
   ] as const;
 
   const alertas: [Alerta, string, typeof Edit16Regular][] = [
-    ['commit', 'Sem commit', Edit16Regular],
-    ['push', 'Sem push', CloudArrowUp16Regular],
-    ['remoto', 'Sem remoto', CloudDismiss16Regular],
-    ['parado', `Parados há ${config.diasParado}+ dias`, Clock16Regular],
+    ['commit', tx('Sem commit'), Edit16Regular],
+    ['push', tx('Sem push'), CloudArrowUp16Regular],
+    ['remoto', tx('Sem remoto'), CloudDismiss16Regular],
+    ['parado', tx('Parados há {0}+ dias', config.diasParado), Clock16Regular],
   ];
   // Só aparece para quem usa a ButureGitNotes.
-  if (repos.some((r) => r.notasNoRepo)) alertas.push(['notas', 'Notas por enviar', Note16Regular]);
+  if (repos.some((r) => r.notasNoRepo)) alertas.push(['notas', tx('Notas por enviar'), Note16Regular]);
 
   const cabecalho = (coluna: Coluna, nome: string, largura?: number) => (
     <TableHeaderCell
@@ -116,16 +117,16 @@ export function VisaoGeral() {
   return (
     <div className="pagina" data-guia="pagina">
       <div className="cabecalho">
-        <h1>Visão geral</h1>
-        {(carregando || buscando) && <Spinner size="tiny" aria-label="Atualizando" />}
-        <div className="ver-como" role="group" aria-label="Ver como">
-          <ToggleButton appearance={visao === 'escritorio' ? 'primary' : 'subtle'} checked={visao === 'escritorio'} onClick={() => verComo('escritorio')}>Escritório</ToggleButton>
-          <ToggleButton appearance={visao === 'tabela' ? 'primary' : 'subtle'} checked={visao === 'tabela'} onClick={() => verComo('tabela')}>Tabela</ToggleButton>
+        <h1>{tx('Visão geral')}</h1>
+        {(carregando || buscando) && <Spinner size="tiny" aria-label={tx('Atualizando')} />}
+        <div className="ver-como" role="group" aria-label={tx('Ver como')}>
+          <ToggleButton appearance={visao === 'escritorio' ? 'primary' : 'subtle'} checked={visao === 'escritorio'} onClick={() => verComo('escritorio')}>{tx('Escritório')}</ToggleButton>
+          <ToggleButton appearance={visao === 'tabela' ? 'primary' : 'subtle'} checked={visao === 'tabela'} onClick={() => verComo('tabela')}>{tx('Tabela')}</ToggleButton>
         </div>
-        <Button appearance="subtle" icon={<ArrowDownload20Regular />} disabled={buscando} title="Baixa as novidades dos remotos, sem mexer nos seus arquivos" onClick={() => void fetchTodos()}>
-          Fetch em todos
+        <Button appearance="subtle" icon={<ArrowDownload20Regular />} disabled={buscando} title={tx('Baixa as novidades dos remotos, sem mexer nos seus arquivos')} onClick={() => void fetchTodos()}>
+          {tx('Fetch em todos')}
         </Button>
-        <Button appearance="subtle" icon={<ArrowSync20Regular />} disabled={carregando} onClick={() => void atualizar()}>Atualizar</Button>
+        <Button appearance="subtle" icon={<ArrowSync20Regular />} disabled={carregando} onClick={() => void atualizar()}>{tx('Atualizar')}</Button>
       </div>
 
       <dl className="totais">
@@ -137,7 +138,7 @@ export function VisaoGeral() {
         ))}
       </dl>
 
-      <div className="cartoes" data-guia="visao" role="group" aria-label="Filtrar por alerta">
+      <div className="cartoes" data-guia="visao" role="group" aria-label={tx('Filtrar por alerta')}>
         {alertas.map(([chave, nome, Icone]) => {
           const n = repos.filter(testes[chave]).length;
           return (
@@ -152,24 +153,24 @@ export function VisaoGeral() {
       {panorama.orfaos.map((o) => <ProjetoOrfao key={o.id} orfao={o} />)}
 
       <div className="linha-flex">
-        <SearchBox placeholder="Filtrar repositórios" value={texto} onChange={(_, d) => setTexto(d.value)} />
-        <span className="fraco">{lista.length} de {repos.length}</span>
+        <SearchBox placeholder={tx('Filtrar repositórios')} value={texto} onChange={(_, d) => setTexto(d.value)} />
+        <span className="fraco">{tx('{0} de {1}', lista.length, repos.length)}</span>
       </div>
 
       {visao === 'escritorio' ? <Escritorio repos={repos} combina={combina} filtrando={!!filtro || !!texto.trim()} /> : (
       <div className="painel tabela">
-        <Table sortable aria-label="Repositórios" style={{ tableLayout: 'fixed' }}>
+        <Table sortable aria-label={tx('Repositórios')} style={{ tableLayout: 'fixed' }}>
           <TableHeader>
             <TableRow>
-              {cabecalho('nome', 'Repositório')}
-              <TableHeaderCell style={{ width: 130 }}>Branch</TableHeaderCell>
-              {cabecalho('commits', 'Commits', 90)}
-              {cabecalho('ultimoCommit', 'Último commit', 130)}
-              {cabecalho('alteracoes', 'Alterações', 100)}
-              {cabecalho('semPush', 'Sem push', 100)}
-              {cabecalho('aRevisar', 'A revisar', 90)}
-              {cabecalho('tarefasAbertas', 'Tarefas', 80)}
-              {cabecalho('notas', 'Notas', 70)}
+              {cabecalho('nome', tx('Repositório'))}
+              <TableHeaderCell style={{ width: 130 }}>{tx('Branch')}</TableHeaderCell>
+              {cabecalho('commits', tx('Commits'), 90)}
+              {cabecalho('ultimoCommit', tx('Último commit'), 130)}
+              {cabecalho('alteracoes', tx('Alterações'), 100)}
+              {cabecalho('semPush', tx('Sem push'), 100)}
+              {cabecalho('aRevisar', tx('A revisar'), 90)}
+              {cabecalho('tarefasAbertas', tx('Tarefas'), 80)}
+              {cabecalho('notas', tx('Notas'), 70)}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -183,7 +184,7 @@ export function VisaoGeral() {
                   <div className="linha-flex" style={{ flexWrap: 'nowrap' }}>
                     <Button
                       appearance="transparent" size="small"
-                      aria-label={r.favorito ? `Tirar ${r.nome} dos favoritos` : `Favoritar ${r.nome}`}
+                      aria-label={r.favorito ? tx('Tirar {0} dos favoritos', r.nome) : tx('Favoritar {0}', r.nome)}
                       icon={r.favorito ? <Star16Filled /> : <Star16Regular />}
                       onClick={(e) => { e.stopPropagation(); void tentar(async () => { await api.marcar(r.id, 'favorito', !r.favorito); await atualizar(); }); }}
                     />
@@ -193,19 +194,19 @@ export function VisaoGeral() {
                     </span>
                   </div>
                 </TableCell>
-                <TableCell><span className="corta">{r.branch ?? 'HEAD solto'}</span></TableCell>
+                <TableCell><span className="corta">{r.branch ?? tx('HEAD solto')}</span></TableCell>
                 <TableCell>
-                  {r.erro ? <Badge color="danger" appearance="tint" title={r.erro}>Erro</Badge> : r.commits === 0 ? <Badge color="warning" appearance="tint">Nenhum</Badge> : numero(r.commits)}
+                  {r.erro ? <Badge color="danger" appearance="tint" title={r.erro}>{tx('Erro')}</Badge> : r.commits === 0 ? <Badge color="warning" appearance="tint">{tx('Nenhum')}</Badge> : numero(r.commits)}
                 </TableCell>
                 <TableCell>{haQuanto(r.ultimoCommit)}</TableCell>
                 <TableCell>{r.alteracoes ? <Badge color="warning" appearance="tint">{r.alteracoes}</Badge> : '0'}</TableCell>
                 <TableCell>
-                  {!r.remoto ? <Badge color="danger" appearance="tint">Sem remoto</Badge> : r.semPush ? <Badge color="warning" appearance="tint">{r.semPush}</Badge> : '0'}
+                  {!r.remoto ? <Badge color="danger" appearance="tint">{tx('Sem remoto')}</Badge> : r.semPush ? <Badge color="warning" appearance="tint">{r.semPush}</Badge> : '0'}
                 </TableCell>
                 <TableCell>
                   {r.aRevisar ? (
                     <Button
-                      size="small" title="Ver os commits que você ainda não revisou" aria-label={`Revisar ${r.aRevisar} commit(s) de ${r.nome}`}
+                      size="small" title={tx('Ver os commits que você ainda não revisou')} aria-label={tx('Revisar {0} commit(s) de {1}', r.aRevisar, r.nome)}
                       onClick={(e) => { e.stopPropagation(); ir({ tela: 'projeto', id: r.id, aba: 'commits', revisar: true }); }}
                     >
                       {r.aRevisar}
@@ -218,7 +219,7 @@ export function VisaoGeral() {
             ))}
           </TableBody>
         </Table>
-        {lista.length === 0 && <div className="vazio"><CenaVazia cena="lupa">{repos.length ? 'Nenhum repositório com esse filtro.' : 'Nenhum repositório encontrado. Confira as pastas em Configurações.'}</CenaVazia></div>}
+        {lista.length === 0 && <div className="vazio"><CenaVazia cena="lupa">{repos.length ? tx('Nenhum repositório com esse filtro.') : tx('Nenhum repositório encontrado. Confira as pastas em Configurações.')}</CenaVazia></div>}
       </div>
       )}
     </div>

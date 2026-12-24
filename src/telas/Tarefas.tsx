@@ -6,6 +6,7 @@ import { SelosTarefa } from '../componentes/Selos';
 import { useApp } from '../contexto';
 import type { Item, Tudo } from '../tipos';
 import { isoDe, ordenarTarefas, PRIORIDADES, STATUS } from '../util';
+import { tx } from '../i18n';
 
 export function Tarefas() {
   const { revisao, panorama, tentar, ir, avisar } = useApp();
@@ -28,19 +29,19 @@ export function Tarefas() {
 
   const hoje = isoDe(new Date());
   const grupos: [string, (t: Item) => boolean][] = [
-    ['Atrasadas', (t) => t.status !== 'feita' && !!t.prazo && t.prazo < hoje],
-    ['Hoje', (t) => t.status !== 'feita' && t.prazo === hoje],
-    ['Próximas', (t) => t.status !== 'feita' && !!t.prazo && t.prazo > hoje],
-    ['Sem prazo', (t) => t.status !== 'feita' && !t.prazo],
-    ['Feitas', (t) => t.status === 'feita'],
+    [tx('Atrasadas'), (t) => t.status !== 'feita' && !!t.prazo && t.prazo < hoje],
+    [tx('Hoje'), (t) => t.status !== 'feita' && t.prazo === hoje],
+    [tx('Próximas'), (t) => t.status !== 'feita' && !!t.prazo && t.prazo > hoje],
+    [tx('Sem prazo'), (t) => t.status !== 'feita' && !t.prazo],
+    [tx('Feitas'), (t) => t.status === 'feita'],
   ];
 
   const comTarefas = tudo.projetos.filter((p) => tudo.tarefas.some((t) => t.projeto === p.id));
-  const nomeStatus: Record<string, string> = { abertas: 'Abertas', todas: 'Todas', ...Object.fromEntries(STATUS.map((s) => [s.valor, s.nome])) };
+  const nomeStatus: Record<string, string> = { abertas: tx('Abertas'), todas: tx('Todas'), ...Object.fromEntries(STATUS.map((s) => [s.valor, s.nome])) };
 
   function abrir(t: Item) {
     if (!panorama.repos.some((r) => r.id === t.projeto)) {
-      avisar('Este repositório não está na lista (oculto ou movido). Veja a Visão geral ou as Configurações.', 'info');
+      avisar(tx('Este repositório não está na lista (oculto ou movido). Veja a Visão geral ou as Configurações.'), 'info');
       return;
     }
     ir({ tela: 'projeto', id: t.projeto, aba: 'tarefas', arquivo: t.arquivo });
@@ -48,24 +49,24 @@ export function Tarefas() {
 
   return (
     <div className="pagina" data-guia="pagina">
-      <div className="cabecalho"><h1>Tarefas</h1></div>
+      <div className="cabecalho"><h1>{tx('Tarefas')}</h1></div>
       <div className="linha-flex">
-        <Dropdown aria-label="Status" value={nomeStatus[status]} selectedOptions={[status]} onOptionSelect={(_, d) => setStatus(d.optionValue!)}>
+        <Dropdown aria-label={tx('Status')} value={nomeStatus[status]} selectedOptions={[status]} onOptionSelect={(_, d) => setStatus(d.optionValue!)}>
           {Object.entries(nomeStatus).map(([v, n]) => <Option key={v} value={v}>{n}</Option>)}
         </Dropdown>
-        <Dropdown aria-label="Prioridade" value={PRIORIDADES.find((p) => p.valor === prioridade)?.nome ?? 'Toda prioridade'} selectedOptions={[prioridade]} onOptionSelect={(_, d) => setPrioridade(d.optionValue ?? '')}>
-          <Option value="">Toda prioridade</Option>
+        <Dropdown aria-label={tx('Prioridade')} value={PRIORIDADES.find((p) => p.valor === prioridade)?.nome ?? tx('Toda prioridade')} selectedOptions={[prioridade]} onOptionSelect={(_, d) => setPrioridade(d.optionValue ?? '')}>
+          <Option value="">{tx('Toda prioridade')}</Option>
           {PRIORIDADES.map((p) => <Option key={p.valor} value={p.valor}>{p.nome}</Option>)}
         </Dropdown>
-        <Dropdown aria-label="Projeto" value={projeto ? nomeDe(projeto) : 'Todos os projetos'} selectedOptions={[projeto]} onOptionSelect={(_, d) => setProjeto(d.optionValue ?? '')}>
-          <Option value="">Todos os projetos</Option>
+        <Dropdown aria-label={tx('Projeto')} value={projeto ? nomeDe(projeto) : tx('Todos os projetos')} selectedOptions={[projeto]} onOptionSelect={(_, d) => setProjeto(d.optionValue ?? '')}>
+          <Option value="">{tx('Todos os projetos')}</Option>
           {comTarefas.map((p) => <Option key={p.id} value={p.id}>{p.nome}</Option>)}
         </Dropdown>
       </div>
 
       {filtradas.length === 0 && (
         <div className="painel vazio">
-          <CenaVazia cena={tudo.tarefas.length ? 'lupa' : 'folga'}>{tudo.tarefas.length ? 'Nada com esses filtros.' : 'Nenhuma tarefa ainda. Abra um repositório e crie a primeira.'}</CenaVazia>
+          <CenaVazia cena={tudo.tarefas.length ? 'lupa' : 'folga'}>{tudo.tarefas.length ? tx('Nada com esses filtros.') : tx('Nenhuma tarefa ainda. Abra um repositório e crie a primeira.')}</CenaVazia>
         </div>
       )}
       {grupos.map(([nome, teste]) => {

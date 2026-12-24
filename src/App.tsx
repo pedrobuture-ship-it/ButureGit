@@ -29,11 +29,16 @@ import { atalhoPaletaNoTerminal, ocupadas, telas, temaDosTerminais } from './ter
 import { Tarefas } from './telas/Tarefas';
 import { VisaoGeral } from './telas/VisaoGeral';
 import type { Config, Panorama, Rota } from './tipos';
+import { tx } from './i18n';
 
 const consultaEscuro = window.matchMedia('(prefers-color-scheme: dark)');
 
 /** A tela em que a pessoa estava. Detalhes abertos (arquivo, commit) não voltam. */
+// Sobrevive à troca de idioma, que monta a interface de novo sem reiniciar o app.
+let rotaAtual: Rota | null = null;
+
 function rotaGuardada(): Rota {
+  if (rotaAtual) return rotaAtual;
   const r = ler<Rota | null>('rota', null);
   if (r?.tela === 'projeto') return { tela: 'projeto', id: r.id, aba: r.aba };
   return r && ['geral', 'tarefas', 'sessoes'].includes(r.tela) ? r : { tela: 'geral' };
@@ -120,7 +125,7 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
 
   const descartar = useCallback(async () => {
     if (!sujo.current) return true;
-    const ok = await perguntar({ titulo: 'Descartar alterações?', texto: 'O que você editou ainda não foi salvo.', confirmar: 'Descartar' });
+    const ok = await perguntar({ titulo: tx('Descartar alterações?'), texto: tx('O que você editou ainda não foi salvo.'), confirmar: tx('Descartar') });
     if (ok) sujo.current = false;
     return ok;
   }, [perguntar]);
@@ -159,7 +164,7 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
       if (!(await descartar())) return e.preventDefault();
       // Sessões em segundo plano continuam; as outras morrem com o app.
       const vivas = (await ocupadas(telas())).length;
-      if (vivas && !(await perguntar({ titulo: 'Fechar o ButureGit?', texto: `${vivas} terminal(is) com algo rodando serão encerrados. Conversas com IA ficam salvas e dá para retomar.`, confirmar: 'Fechar' }))) {
+      if (vivas && !(await perguntar({ titulo: tx('Fechar o ButureGit?'), texto: tx('{0} terminal(is) com algo rodando serão encerrados. Conversas com IA ficam salvas e dá para retomar.', vivas), confirmar: tx('Fechar') }))) {
         e.preventDefault();
       }
     });
@@ -206,7 +211,7 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
   const temPainel = !!central.atual && central.cheio !== 'app';
   const embaixo = central.posicao === 'baixo';
 
-  useEffect(() => localStorage.setItem('rota', JSON.stringify(rota)), [rota]);
+  useEffect(() => { rotaAtual = rota; localStorage.setItem('rota', JSON.stringify(rota)); }, [rota]);
   // O projeto guardado pode não existir mais.
   useEffect(() => {
     if (panorama && rota.tela === 'projeto' && !panorama.repos.some((r) => r.id === rota.id)) setRota({ tela: 'geral' });
@@ -264,7 +269,7 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
                       {central.cheio === 'nada' && (
                         <div
                           className="divisoria" role="separator" aria-orientation={embaixo ? 'horizontal' : 'vertical'}
-                          aria-label={embaixo ? 'Altura do terminal' : 'Largura do terminal'} tabIndex={0}
+                          aria-label={embaixo ? tx('Altura do terminal') : tx('Largura do terminal')} tabIndex={0}
                           aria-valuenow={Math.round(central.proporcao * 100)}
                           onPointerDown={arrastarDivisoria}
                           onKeyDown={(e) => {
@@ -286,12 +291,12 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
             {tour && <Tour passos={tour} rota={rota} modo={config.mascote ?? 'animado'} fechar={() => setTour(null)} />}
             {paleta && <Paleta fechar={() => setPaleta(false)} />}
             {central.atual && central.cheio === 'app' && (
-              <Button className="mostrar-terminal" appearance="primary" onClick={() => central.setCheio('nada')}>Mostrar terminal (Ctrl+')</Button>
+              <Button className="mostrar-terminal" appearance="primary" onClick={() => central.setCheio('nada')}>{tx('Mostrar terminal (Ctrl+\')')}</Button>
             )}
           </ContextoCentral.Provider>
         </ContextoApp.Provider>
       ) : (
-        <div className="vazio">{erroInicial ? erroInicial : <Spinner label="Procurando seus repositórios..." />}</div>
+        <div className="vazio">{erroInicial ? erroInicial : <Spinner label={tx('Procurando seus repositórios...')} />}</div>
       )}
       <Toaster toasterId="avisos" position="bottom-end" />
       <Confirmacao pergunta={pergunta} responder={responder} />

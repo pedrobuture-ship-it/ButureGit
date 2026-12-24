@@ -17,6 +17,7 @@ import { useApp } from '../contexto';
 import type { Commit, Historico, Item, Ligacao, Perdido, Referencia, Repo, Revisao, Revisoes, Status } from '../tipos';
 import { dataHora, mesmoCommit } from '../util';
 import { tocar } from '../sons';
+import { tx, local } from '../i18n';
 
 const PAGINA = 200;
 
@@ -167,7 +168,7 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
     return mapa;
   }, [historico, tarefas]);
 
-  const autores = useMemo(() => [...new Set(historico?.commits.map((c) => c.autor) ?? [])].sort((a, b) => a.localeCompare(b, 'pt-BR')), [historico]);
+  const autores = useMemo(() => [...new Set(historico?.commits.map((c) => c.autor) ?? [])].sort((a, b) => a.localeCompare(b, local())), [historico]);
 
   const lista = useMemo(() => {
     const t = texto.trim().toLowerCase();
@@ -283,7 +284,7 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
     await tentar(async () => {
       trocarTarefa(await api.desfazer(numero));
       void atualizar();
-    }, 'Desfeito');
+    }, tx('Desfeito'));
   }
 
   function avisarLigacao(titulo: string, texto: string, numero: number, semConcluir?: () => Promise<void>) {
@@ -295,8 +296,8 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
         <ToastTitle>{titulo}</ToastTitle>
         <ToastBody>{texto}</ToastBody>
         <ToastFooter>
-          <Link onClick={agir(() => desfazer(numero))}>Desfazer</Link>
-          {semConcluir && <Link onClick={agir(semConcluir)}>Ligar sem concluir</Link>}
+          <Link onClick={agir(() => desfazer(numero))}>{tx('Desfazer')}</Link>
+          {semConcluir && <Link onClick={agir(semConcluir)}>{tx('Ligar sem concluir')}</Link>}
         </ToastFooter>
       </Toast>,
       { toastId: id, intent: 'success', timeout: 10_000, pauseOnHover: true },
@@ -309,8 +310,8 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
       trocarTarefa(item);
       const concluiu = tarefa.status !== 'feita';
       avisarLigacao(
-        concluiu ? 'Tarefa concluída' : 'Commit ligado',
-        `“${item.titulo}” ligada a ${hashes.length > 1 ? `${hashes.length} commits` : `${hashes[0].slice(0, 7)}`}.`,
+        concluiu ? tx('Tarefa concluída') : tx('Commit ligado'),
+        tx('“{0}” ligada a {1}.', item.titulo, hashes.length > 1 ? `${hashes.length} commits` : `${hashes[0].slice(0, 7)}`),
         numero,
         concluiu
           ? async () => {
@@ -320,7 +321,7 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
                 ultimoDesfazer.current = nova.desfazer;
                 trocarTarefa(nova.item);
                 void atualizar();
-              }, 'Ligada, e continua aberta');
+              }, tx('Ligada, e continua aberta'));
             }
           : undefined,
       );
@@ -334,7 +335,7 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
     await tentar(async () => {
       const { item, desfazer: numero } = await comVersaoAtual(tarefa, (v) => api.desligarCommit(repo.id, tarefa.arquivo, v, vinculo.hash));
       trocarTarefa(item);
-      avisarLigacao('Commit desligado', `“${item.titulo}” continua ${item.status === 'feita' ? 'feita' : 'aberta'}.`, numero);
+      avisarLigacao(tx('Commit desligado'), tx(item.status === 'feita' ? '“{0}” continua feita.' : '“{0}” continua aberta.', item.titulo), numero);
     });
   }
 
@@ -345,7 +346,7 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
       const acao = (v: string) => p.sugestao ? api.religarCommit(repo.id, p.arquivo, v, p.hash, p.sugestao) : api.desligarCommit(repo.id, p.arquivo, v, p.hash);
       const { item, desfazer: numero } = await comVersaoAtual(tarefa, acao);
       trocarTarefa(item);
-      avisarLigacao(p.sugestao ? 'Commit religado' : 'Vínculo removido', p.sugestao ? `“${item.titulo}” agora aponta para ${p.sugestao.slice(0, 7)}.` : `“${item.titulo}” não aponta mais para ${p.hash.slice(0, 7)}.`, numero);
+      avisarLigacao(p.sugestao ? tx('Commit religado') : tx('Vínculo removido'), p.sugestao ? tx('“{0}” agora aponta para {1}.', item.titulo, p.sugestao.slice(0, 7)) : tx('“{0}” não aponta mais para {1}.', item.titulo, p.hash.slice(0, 7)), numero);
     });
   }
 
@@ -365,8 +366,8 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
   }
 
   async function excluirTarefa(t: Item) {
-    if (!(await perguntar({ titulo: 'Excluir tarefa?', texto: `"${t.titulo}" vai para a lixeira.`, confirmar: 'Excluir' }))) return;
-    if (await tentar(() => api.excluir(repo.id, 'tarefa', t.arquivo), 'Movido para a lixeira')) {
+    if (!(await perguntar({ titulo: tx('Excluir tarefa?'), texto: tx('"{0}" vai para a lixeira.', t.titulo), confirmar: tx('Excluir') }))) return;
+    if (await tentar(() => api.excluir(repo.id, 'tarefa', t.arquivo), tx('Movido para a lixeira'))) {
       tocar('papel');
       void carregarTarefas();
       void atualizar();
@@ -428,11 +429,11 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
         ))}
       </span>
       {c.semPush ? (
-        <Tooltip content="Ainda não foi enviado (sem push)" relationship="label"><span className="marca-push"><CloudArrowUp16Regular /></span></Tooltip>
+        <Tooltip content={tx('Ainda não foi enviado (sem push)')} relationship="label"><span className="marca-push"><CloudArrowUp16Regular /></span></Tooltip>
       ) : <span />}
       {(() => {
         const r = revisaoDe.get(c.hash);
-        const nome = r?.revisado ? 'Revisado' : pendente(c) ? 'A revisar' : 'Marcar como revisado';
+        const nome = r?.revisado ? tx('Revisado') : pendente(c) ? tx('A revisar') : tx('Marcar como revisado');
         return (
           <button
             className={`marca-revisao${r?.revisado ? ' feita' : pendente(c) ? ' pendente' : ''}`} tabIndex={-1} title={r?.comentario ? `${nome} · ${r.comentario}` : nome} aria-label={nome}
@@ -470,51 +471,50 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
     >
       <div className="linha-flex filtros">
         <Dropdown
-          aria-label="Branch" value={branch ?? 'Todas as branches'} selectedOptions={[branch ?? '']}
+          aria-label={tx('Branch')} value={branch ?? tx('Todas as branches')} selectedOptions={[branch ?? '']}
           onOptionSelect={(_, d) => { setBranch(d.optionValue || null); setAtivo(null); setLimite(PAGINA); }}
         >
-          <Option value="">Todas as branches</Option>
+          <Option value="">{tx('Todas as branches')}</Option>
           {repo.branches.map((b) => <Option key={b.nome} value={b.nome}>{b.nome}</Option>)}
         </Dropdown>
-        <SearchBox placeholder="Mensagem, autor ou hash" value={texto} onChange={(_, d) => setTexto(d.value)} />
-        <Dropdown aria-label="Autor" value={autor ?? 'Todos os autores'} selectedOptions={[autor ?? '']} onOptionSelect={(_, d) => setAutor(d.optionValue || null)}>
-          <Option value="">Todos os autores</Option>
+        <SearchBox placeholder={tx('Mensagem, autor ou hash')} value={texto} onChange={(_, d) => setTexto(d.value)} />
+        <Dropdown aria-label={tx('Autor')} value={autor ?? tx('Todos os autores')} selectedOptions={[autor ?? '']} onOptionSelect={(_, d) => setAutor(d.optionValue || null)}>
+          <Option value="">{tx('Todos os autores')}</Option>
           {autores.map((a) => <Option key={a} value={a}>{a}</Option>)}
         </Dropdown>
-        <ToggleButton checked={semPush} onClick={() => setSemPush(!semPush)}>Sem push</ToggleButton>
-        <ToggleButton checked={semTarefa} onClick={() => setSemTarefa(!semTarefa)}>Sem tarefa</ToggleButton>
-        <ToggleButton checked={naoRevisados} onClick={() => setNaoRevisados(!naoRevisados)}>Não revisados</ToggleButton>
+        <ToggleButton checked={semPush} onClick={() => setSemPush(!semPush)}>{tx('Sem push')}</ToggleButton>
+        <ToggleButton checked={semTarefa} onClick={() => setSemTarefa(!semTarefa)}>{tx('Sem tarefa')}</ToggleButton>
+        <ToggleButton checked={naoRevisados} onClick={() => setNaoRevisados(!naoRevisados)}>{tx('Não revisados')}</ToggleButton>
         <span style={{ flex: 1 }} />
-        {carregando && <Spinner size="tiny" aria-label="Lendo o histórico" />}
+        {carregando && <Spinner size="tiny" aria-label={tx('Lendo o histórico')} />}
       </div>
 
       {historico && historico.total > 0 && (
         <div className="progresso">
           <div>
             <span className="linha-progresso">
-              <span><b>{comTarefa}</b> de {lista.length} commits com tarefa</span>
-              {lista.length < historico.total && <span className="fraco">mostrando {lista.length} de {historico.total}</span>}
+              <span><b>{comTarefa}</b>{' '}{tx('de {0} commits com tarefa', lista.length)}</span>
+              {lista.length < historico.total && <span className="fraco">{tx('mostrando {0} de {1}', lista.length, historico.total)}</span>}
             </span>
-            <ProgressBar aria-label="Commits com tarefa" value={lista.length ? comTarefa / lista.length : 0} />
+            <ProgressBar aria-label={tx('Commits com tarefa')} value={lista.length ? comTarefa / lista.length : 0} />
           </div>
-          <div title={revisoes ? `Só contam os commits a partir de ${dataHora(revisoes.desde)}` : undefined}>
-            <span>{cobrados ? <><b>{revisados}</b> de {cobrados} commits revisados</> : 'Nenhum commit novo para revisar'}</span>
-            <ProgressBar aria-label="Commits revisados" color="success" value={cobrados ? revisados / cobrados : 0} />
+          <div title={revisoes ? tx('Só contam os commits a partir de {0}', dataHora(revisoes.desde)) : undefined}>
+            <span>{cobrados ? <><b>{revisados}</b>{' '}{tx('de {0} commits revisados', cobrados)}</> : tx('Nenhum commit novo para revisar')}</span>
+            <ProgressBar aria-label={tx('Commits revisados')} color="success" value={cobrados ? revisados / cobrados : 0} />
           </div>
         </div>
       )}
 
-      {erroRevisoes && <MessageBar intent="warning"><MessageBarBody>{erroRevisoes} As revisões não aparecem nem são gravadas até lá.</MessageBarBody></MessageBar>}
+      {erroRevisoes && <MessageBar intent="warning"><MessageBarBody>{tx('{0} As revisões não aparecem nem são gravadas até lá.', erroRevisoes)}</MessageBarBody></MessageBar>}
 
       {perdidos.slice(0, 2).map((p) => (
         <MessageBar key={p.arquivo + p.hash} intent="warning">
           <MessageBarBody>
-            O commit {p.hash.slice(0, 7)}, ligado a “{p.tarefa}”, saiu do histórico (rebase ou amend).
-            {p.sugestao ? ` O ${p.sugestao.slice(0, 7)} tem o mesmo título e a mesma data.` : ' Não achei outro igual.'}
+            {tx('O commit {0}, ligado a “{1}”, saiu do histórico (rebase ou amend).{2}', p.hash.slice(0, 7), p.tarefa, p.sugestao ? tx(' O {0} tem o mesmo título e a mesma data.', p.sugestao.slice(0, 7)) : tx(' Não achei outro igual.'))}
           </MessageBarBody>
           <MessageBarActions>
-            {p.sugestao && <Button size="small" onClick={() => mostrar(p.sugestao!)}>Ver</Button>}
-            <Button size="small" onClick={() => void religar(p)}>{p.sugestao ? 'Religar' : 'Remover vínculo'}</Button>
+            {p.sugestao && <Button size="small" onClick={() => mostrar(p.sugestao!)}>{tx('Ver')}</Button>}
+            <Button size="small" onClick={() => void religar(p)}>{p.sugestao ? tx('Religar') : tx('Remover vínculo')}</Button>
           </MessageBarActions>
         </MessageBar>
       ))}
@@ -523,7 +523,7 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
         <div className="commits-principal">
           <div className="painel commits-lista" style={{ height: altura }}>
             <div
-              ref={rolagem} className="commits-rolagem" role="listbox" aria-multiselectable tabIndex={0} aria-label="Commits"
+              ref={rolagem} className="commits-rolagem" role="listbox" aria-multiselectable tabIndex={0} aria-label={tx('Commits')}
               aria-activedescendant={ativo ? `commit-${ativo}` : undefined} onKeyDown={teclas}
             >
               <div style={{ height: virtual.getTotalSize(), position: 'relative' }}>
@@ -564,15 +564,15 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
               </div>
               {historico && historico.commits.length < historico.total && !filtrando && (
                 <div className="mais-commits">
-                  <Button size="small" onClick={() => setLimite((l) => l + PAGINA)}>Carregar mais</Button>
+                  <Button size="small" onClick={() => setLimite((l) => l + PAGINA)}>{tx('Carregar mais')}</Button>
                 </div>
               )}
             </div>
-            {historico && lista.length === 0 && <div className="vazio sobre"><CenaVazia cena="lupa" pequena>{historico.total ? 'Nenhum commit com esse filtro.' : 'Este repositório ainda não tem commits.'}</CenaVazia></div>}
+            {historico && lista.length === 0 && <div className="vazio sobre"><CenaVazia cena="lupa" pequena>{historico.total ? tx('Nenhum commit com esse filtro.') : tx('Este repositório ainda não tem commits.')}</CenaVazia></div>}
           </div>
 
           <div
-            className="divisor" role="separator" aria-orientation="horizontal" aria-label="Altura da lista de commits" tabIndex={0}
+            className="divisor" role="separator" aria-orientation="horizontal" aria-label={tx('Altura da lista de commits')} tabIndex={0}
             aria-valuenow={altura} aria-valuemin={96} aria-valuemax={600}
             onPointerDown={arrastarDivisor}
             onKeyDown={(e) => {
@@ -591,9 +591,9 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
                 aoRevisar={(v) => void marcarRevisado(escolhidos(ativo), v)}
               aoComentar={(texto) => marcarRevisado([ativo], !!revisaoDe.get(ativo)?.revisado, texto)}
               telaCheia={telaCheia} aoTelaCheia={() => setTelaCheia(!telaCheia)}
-              aoCriarTarefa={(d) => setJanela({ titulo: `Rever: ${d.titulo}`, corpo: revisaoDe.get(d.hash)?.comentario ?? '', hash: d.hash })}
+              aoCriarTarefa={(d) => setJanela({ titulo: tx('Rever: {0}', d.titulo), corpo: revisaoDe.get(d.hash)?.comentario ?? '', hash: d.hash })}
               />
-            ) : <div className="vazio">Escolha um commit.</div>}
+            ) : <div className="vazio">{tx('Escolha um commit.')}</div>}
           </div>
         </div>
 
@@ -613,7 +613,7 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
           aoAbrir={(t) => setJanela({ arquivo: t.arquivo })}
           aoCriar={() => setJanela({ titulo: '', corpo: '' })}
           aoMudarStatus={(t, s) => void mudarStatus(t, s)}
-          aoCopiar={(t) => void tentar(() => api.copiarParaIa(repo.id, 'tarefa', t.arquivo), 'Pedido copiado')}
+          aoCopiar={(t) => void tentar(() => api.copiarParaIa(repo.id, 'tarefa', t.arquivo), tx('Pedido copiado'))}
           aoAbrirArquivo={(t) => void tentar(() => api.abrirItem(repo.id, 'tarefa', t.arquivo))}
           aoExcluir={(t) => void excluirTarefa(t)}
           aoRestaurar={() => void carregarTarefas()}

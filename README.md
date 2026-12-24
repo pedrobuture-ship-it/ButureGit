@@ -179,3 +179,9 @@ conferida lá.
 ## Fonte
 
 Selawik, da Microsoft, sob a SIL Open Font License (`src/fontes/LICENSE-Selawik.txt`).
+
+## Idioma
+
+A interface está em português e em inglês: **Configurações > Idioma** (do sistema, Português ou English). O português
+é o texto do código; o inglês fica em `src/idiomas/en.ts`, e um teste falha se faltar alguma frase. Os arquivos de
+tarefas e notas não são traduzidos.

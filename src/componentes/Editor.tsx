@@ -10,14 +10,21 @@ import type { Edicao, Item, Prioridade, Repo, Status, Tipo } from '../tipos';
 import { dataDe, isoDe, paraBase64, PRIORIDADES, STATUS } from '../util';
 import { Markdown } from './Markdown';
 import { tocar } from '../sons';
+import { tx, local } from '../i18n';
 
-const TEXTOS_DATA = {
-  days: ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'],
-  shortDays: ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'],
-  months: ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'],
-  shortMonths: ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'],
-  goToToday: 'Ir para hoje',
-};
+// Nomes de dias e meses vêm do próprio navegador, no idioma escolhido.
+function textosData() {
+  const nome = (op: Intl.DateTimeFormatOptions, d: Date) => new Intl.DateTimeFormat(local(), op).format(d).replace('.', '');
+  const dias = Array.from({ length: 7 }, (_, i) => new Date(2023, 0, 1 + i)); // 1º de janeiro de 2023 foi domingo
+  const meses = Array.from({ length: 12 }, (_, i) => new Date(2023, i, 1));
+  return {
+    days: dias.map((d) => nome({ weekday: 'long' }, d).replace('-feira', '')),
+    shortDays: dias.map((d) => nome({ weekday: 'narrow' }, d).toUpperCase()),
+    months: meses.map((d) => nome({ month: 'long' }, d)),
+    shortMonths: meses.map((d) => nome({ month: 'short' }, d)),
+    goToToday: tx('Ir para hoje'),
+  };
+}
 
 const paraEdicao = (i: Item | null): Edicao => ({
   titulo: i?.titulo ?? '',
@@ -90,7 +97,7 @@ export function Editor({ repo, tipo, item, sumiu, aoSalvar, aoExcluir, inicial, 
       setConflito(null);
       marcarSujo(false);
       aoSalvar(salvo);
-      avisar('Salvo', 'success');
+      avisar(tx('Salvo'), 'success');
       void atualizar();
     } catch (e) {
       const atual = (e as Falha)?.atual;
@@ -103,8 +110,8 @@ export function Editor({ repo, tipo, item, sumiu, aoSalvar, aoExcluir, inicial, 
 
   async function excluir() {
     if (!base) return;
-    const ok = await perguntar({ titulo: `Excluir ${tipo}?`, texto: `"${base.titulo}" vai para a lixeira.`, confirmar: 'Excluir' });
-    if (ok && (await tentar(() => api.excluir(repo.id, tipo, base.arquivo), 'Movido para a lixeira'))) {
+    const ok = await perguntar({ titulo: `Excluir ${tipo}?`, texto: tx('"{0}" vai para a lixeira.', base.titulo), confirmar: tx('Excluir') });
+    if (ok && (await tentar(() => api.excluir(repo.id, tipo, base.arquivo), tx('Movido para a lixeira')))) {
       tocar('papel');
       marcarSujo(false);
       aoExcluir();
@@ -127,7 +134,7 @@ export function Editor({ repo, tipo, item, sumiu, aoSalvar, aoExcluir, inicial, 
         const link = await api.anexar(repo.id, arquivo.name || 'colada.png', await paraBase64(arquivo));
         const nome = (arquivo.name || 'imagem').replace(/[[\]]/g, '');
         inserir(`![${nome}](${link})\n`);
-      }, 'Imagem anexada');
+      }, tx('Imagem anexada'));
     }
   }
 
@@ -139,7 +146,7 @@ export function Editor({ repo, tipo, item, sumiu, aoSalvar, aoExcluir, inicial, 
     } else if (!e.clipboardData.getData('text/plain')) {
       // Algumas versões da webview não entregam a imagem no evento.
       e.preventDefault();
-      void tentar(async () => inserir(`![imagem](${await api.colarImagem(repo.id)})\n`), 'Imagem anexada');
+      void tentar(async () => inserir(`![imagem](${await api.colarImagem(repo.id)})\n`), tx('Imagem anexada'));
     }
   }
 
@@ -148,7 +155,7 @@ export function Editor({ repo, tipo, item, sumiu, aoSalvar, aoExcluir, inicial, 
     setSoltando(false);
     const imagens = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/'));
     if (imagens.length) void anexar(imagens);
-    else avisar('Arraste um arquivo de imagem.', 'info');
+    else avisar(tx('Arraste um arquivo de imagem.'), 'info');
   }
 
   const branches = repo.branches.map((b) => b.nome);
@@ -157,7 +164,7 @@ export function Editor({ repo, tipo, item, sumiu, aoSalvar, aoExcluir, inicial, 
   return (
     <section
       className={soltando ? 'painel editor soltando' : 'painel editor'}
-      aria-label={tipo === 'tarefa' ? 'Editar tarefa' : 'Editar nota'}
+      aria-label={tipo === 'tarefa' ? tx('Editar tarefa') : tx('Editar nota')}
       onDragOver={(e) => { e.preventDefault(); setSoltando(true); }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setSoltando(false); }}
       onDrop={soltar}
@@ -170,32 +177,32 @@ export function Editor({ repo, tipo, item, sumiu, aoSalvar, aoExcluir, inicial, 
     >
       {invalido && (
         <MessageBar intent="warning">
-          <MessageBarBody>{base!.aviso}. O app não vai sobrescrever este arquivo; corrija-o no editor de texto.</MessageBarBody>
+          <MessageBarBody>{tx('{0}. O app não vai sobrescrever este arquivo; corrija-o no editor de texto.', base!.aviso)}</MessageBarBody>
         </MessageBar>
       )}
       {sumiu && base && (
         <MessageBar intent="warning">
-          <MessageBarBody>Este arquivo foi removido do disco. Copie o que precisar antes de sair.</MessageBarBody>
+          <MessageBarBody>{tx('Este arquivo foi removido do disco. Copie o que precisar antes de sair.')}</MessageBarBody>
         </MessageBar>
       )}
       {conflito && (
         <MessageBar intent="warning" layout="multiline">
-          <MessageBarBody>O arquivo mudou no disco enquanto você editava. Qual versão fica?</MessageBarBody>
+          <MessageBarBody>{tx('O arquivo mudou no disco enquanto você editava. Qual versão fica?')}</MessageBarBody>
           <MessageBarActions>
-            <Button size="small" onClick={() => { setBase(conflito); setRascunho(paraEdicao(conflito)); setConflito(null); }}>Usar a do disco</Button>
-            <Button size="small" onClick={() => void salvar(conflito.versao)}>Manter a minha</Button>
+            <Button size="small" onClick={() => { setBase(conflito); setRascunho(paraEdicao(conflito)); setConflito(null); }}>{tx('Usar a do disco')}</Button>
+            <Button size="small" onClick={() => void salvar(conflito.versao)}>{tx('Manter a minha')}</Button>
           </MessageBarActions>
         </MessageBar>
       )}
 
-      <Field label="Título" required>
+      <Field label={tx('Título')} required>
         <Input value={rascunho.titulo} disabled={invalido} autoFocus={!item} onChange={(_, d) => mudar({ titulo: d.value })} />
       </Field>
 
       <div className="campos">
         {tipo === 'tarefa' && (
           <>
-            <Field label="Prioridade">
+            <Field label={tx('Prioridade')}>
               <Dropdown
                 disabled={invalido}
                 value={PRIORIDADES.find((p) => p.valor === rascunho.prioridade)?.nome}
@@ -205,7 +212,7 @@ export function Editor({ repo, tipo, item, sumiu, aoSalvar, aoExcluir, inicial, 
                 {PRIORIDADES.map((p) => <Option key={p.valor} value={p.valor}>{p.nome}</Option>)}
               </Dropdown>
             </Field>
-            <Field label="Status">
+            <Field label={tx('Status')}>
               <Dropdown
                 disabled={invalido}
                 value={STATUS.find((s) => s.valor === rascunho.status)?.nome}
@@ -215,27 +222,27 @@ export function Editor({ repo, tipo, item, sumiu, aoSalvar, aoExcluir, inicial, 
                 {STATUS.map((s) => <Option key={s.valor} value={s.valor}>{s.nome}</Option>)}
               </Dropdown>
             </Field>
-            <Field label="Prazo">
+            <Field label={tx('Prazo')}>
               <DatePicker
                 disabled={invalido}
-                placeholder="Sem prazo"
+                placeholder={tx('Sem prazo')}
                 value={rascunho.prazo ? dataDe(rascunho.prazo) : null}
-                formatDate={(d) => d?.toLocaleDateString('pt-BR') ?? ''}
+                formatDate={(d) => d?.toLocaleDateString(local()) ?? ''}
                 onSelectDate={(d) => mudar({ prazo: d ? isoDe(d) : null })}
-                strings={TEXTOS_DATA}
+                strings={textosData()}
               />
-              {rascunho.prazo && <Button size="small" appearance="transparent" onClick={() => mudar({ prazo: null })}>Remover prazo</Button>}
+              {rascunho.prazo && <Button size="small" appearance="transparent" onClick={() => mudar({ prazo: null })}>{tx('Remover prazo')}</Button>}
             </Field>
           </>
         )}
-        <Field label="Branch">
+        <Field label={tx('Branch')}>
           <Dropdown
             disabled={invalido}
             value={rascunho.branch ?? 'Nenhuma'}
             selectedOptions={[rascunho.branch ?? '']}
             onOptionSelect={(_, d) => mudar({ branch: d.optionValue || null })}
           >
-            <Option value="">Nenhuma</Option>
+            <Option value="">{tx('Nenhuma')}</Option>
             {opcoesBranch.map((b) => <Option key={b} value={b} text={b}>{branches.includes(b) ? b : `${b} (removida)`}</Option>)}
           </Dropdown>
         </Field>
@@ -243,11 +250,11 @@ export function Editor({ repo, tipo, item, sumiu, aoSalvar, aoExcluir, inicial, 
 
       <div className="linha-flex">
         <TabList size="small" selectedValue={modo} onTabSelect={(_, d) => setModo(d.value as 'editar' | 'ver')}>
-          <Tab value="editar">Escrever</Tab>
-          <Tab value="ver">Visualizar</Tab>
+          <Tab value="editar">{tx('Escrever')}</Tab>
+          <Tab value="ver">{tx('Visualizar')}</Tab>
         </TabList>
         <Button size="small" appearance="subtle" icon={<Image20Regular />} disabled={invalido} onClick={() => arquivos.current?.click()}>
-          Anexar imagem
+          {tx('Anexar imagem')}
         </Button>
         <input
           ref={arquivos} type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden
@@ -257,8 +264,8 @@ export function Editor({ repo, tipo, item, sumiu, aoSalvar, aoExcluir, inicial, 
       {modo === 'editar' ? (
         <Textarea
           resize="vertical" disabled={invalido}
-          aria-label={tipo === 'tarefa' ? 'Descrição' : 'Texto da nota'}
-          placeholder="Markdown. Cole um print com Ctrl+V ou arraste uma imagem para cá."
+          aria-label={tipo === 'tarefa' ? tx('Descrição') : tx('Texto da nota')}
+          placeholder={tx('Markdown. Cole um print com Ctrl+V ou arraste uma imagem para cá.')}
           value={rascunho.corpo}
           textarea={{ ref: area, onPaste: colar }}
           onChange={(_, d) => mudar({ corpo: d.value })}
@@ -268,18 +275,18 @@ export function Editor({ repo, tipo, item, sumiu, aoSalvar, aoExcluir, inicial, 
       )}
 
       {tipo === 'tarefa' && base && (
-        <div className="commits-da-tarefa" role="group" aria-label="Commits desta tarefa">
-          <span className="rotulo-campo">Commits</span>
+        <div className="commits-da-tarefa" role="group" aria-label={tx('Commits desta tarefa')}>
+          <span className="rotulo-campo">{tx('Commits')}</span>
           {base.commits.map((c) => (
-            <button key={c.hash} className="commit-ligado" title="Ver as mudanças deste commit" onClick={() => verCommit(c.hash)}>
+            <button key={c.hash} className="commit-ligado" title={tx('Ver as mudanças deste commit')} onClick={() => verCommit(c.hash)}>
               <BranchCompare16Regular />
               <code className="hash">{c.hash.slice(0, 7)}</code>
-              <span className="corta">{c.titulo || 'Ver commit'}</span>
+              <span className="corta">{c.titulo || tx('Ver commit')}</span>
             </button>
           ))}
           {base.commits.length === 0 && (
             <span className="fraco">
-              Nenhum ainda. <button className="ligacao-texto" onClick={() => verCommit()}>Abra os commits</button> e arraste esta tarefa até o que a resolveu.
+              {tx('Nenhum ainda.')}{' '}<button className="ligacao-texto" onClick={() => verCommit()}>{tx('Abra os commits')}</button>{' '}{tx('e arraste esta tarefa até o que a resolveu.')}
             </span>
           )}
         </div>
@@ -287,17 +294,17 @@ export function Editor({ repo, tipo, item, sumiu, aoSalvar, aoExcluir, inicial, 
 
       <div className="linha-flex">
         <Button appearance="primary" icon={<Save20Regular />} disabled={invalido || ocupado || !rascunho.titulo.trim() || (!!base && !sujo)} onClick={() => void salvar()}>
-          {base ? 'Salvar' : 'Criar'}
+          {base ? tx('Salvar') : tx('Criar')}
         </Button>
         {acoes}
         {base && (
           <>
-            <Button icon={<Bot20Regular />} disabled={sujo} title={sujo ? 'Salve antes de copiar' : 'Copia um pedido pronto para a sua IA'}
-              onClick={() => void tentar(() => api.copiarParaIa(repo.id, tipo, base.arquivo), 'Pedido copiado')}>
-              Copiar para IA
+            <Button icon={<Bot20Regular />} disabled={sujo} title={sujo ? tx('Salve antes de copiar') : tx('Copia um pedido pronto para a sua IA')}
+              onClick={() => void tentar(() => api.copiarParaIa(repo.id, tipo, base.arquivo), tx('Pedido copiado'))}>
+              {tx('Copiar para IA')}
             </Button>
-            <Button icon={<DocumentText20Regular />} onClick={() => void tentar(() => api.abrirItem(repo.id, tipo, base.arquivo))}>Abrir arquivo</Button>
-            <Button appearance="subtle" icon={<Delete20Regular />} onClick={() => void excluir()}>Excluir</Button>
+            <Button icon={<DocumentText20Regular />} onClick={() => void tentar(() => api.abrirItem(repo.id, tipo, base.arquivo))}>{tx('Abrir arquivo')}</Button>
+            <Button appearance="subtle" icon={<Delete20Regular />} onClick={() => void excluir()}>{tx('Excluir')}</Button>
           </>
         )}
       </div>

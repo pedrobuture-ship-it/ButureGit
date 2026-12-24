@@ -7,8 +7,9 @@ import { Diff } from '../componentes/Diff';
 import { useApp } from '../contexto';
 import type { Alteracoes as Situacao, Item, Mudanca, Repo } from '../tipos';
 import { ordenarTarefas } from '../util';
+import { tx } from '../i18n';
 
-const NOMES: Record<string, string> = { A: 'adicionado', M: 'alterado', D: 'removido', R: 'renomeado', C: 'copiado', T: 'tipo alterado', U: 'em conflito' };
+const NOMES: Record<string, string> = { get A() { return tx('adicionado'); }, get M() { return tx('alterado'); }, get D() { return tx('removido'); }, get R() { return tx('renomeado'); }, get C() { return tx('copiado'); }, get T() { return tx('tipo alterado'); }, get U() { return tx('em conflito'); } };
 const INTERVALO = 3000;
 const MAXIMO = 500;
 
@@ -64,7 +65,7 @@ export function Alteracoes({ repo, aoPush }: { repo: Repo; aoPush: () => void })
   useEffect(() => void carregarTarefas(), [carregarTarefas]);
 
   if (erro && !situacao) return <div className="painel vazio">{erro}</div>;
-  if (!situacao) return <div className="vazio"><Spinner size="tiny" label="Olhando o que mudou…" /></div>;
+  if (!situacao) return <div className="vazio"><Spinner size="tiny" label={tx('Olhando o que mudou…')} /></div>;
 
   const arquivos = situacao.arquivos;
   const marcados = arquivos.filter((a) => rascunho.marcados.includes(a.caminho));
@@ -93,9 +94,9 @@ export function Alteracoes({ repo, aoPush }: { repo: Repo; aoPush: () => void })
             if (!nova) throw e;
             return ligar(nova.versao);
           });
-          texto += rascunho.concluir ? ` e tarefa “${tarefa.titulo}” concluída` : ` e ligado a “${tarefa.titulo}”`;
+          texto += rascunho.concluir ? tx(' e tarefa “{0}” concluída', tarefa.titulo) : tx(' e ligado a “{0}”', tarefa.titulo);
         } catch (e) {
-          avisar(`O commit foi feito, mas não consegui ligar a tarefa: ${mensagemDe(e)}`, 'error');
+          avisar(tx('O commit foi feito, mas não consegui ligar a tarefa: {0}', mensagemDe(e)), 'error');
         }
       }
       avisar(texto, 'success');
@@ -108,24 +109,24 @@ export function Alteracoes({ repo, aoPush }: { repo: Repo; aoPush: () => void })
 
   return (
     <div className="alteracoes">
-      <section className="painel mudados" aria-label="Arquivos alterados">
+      <section className="painel mudados" aria-label={tx('Arquivos alterados')}>
         <div className="mudados-topo">
           <Checkbox
-            checked={todos} disabled={!arquivos.length} label={`${arquivos.length} arquivo(s)`}
+            checked={todos} disabled={!arquivos.length} label={tx('{0} arquivo(s)', arquivos.length)}
             onChange={() => mudar({ marcados: todos === true ? [] : arquivos.map((a) => a.caminho) })}
           />
           <span style={{ flex: 1 }} />
-          <Tooltip content="Ler de novo" relationship="label">
+          <Tooltip content={tx('Ler de novo')} relationship="label">
             <Button size="small" appearance="subtle" icon={<ArrowClockwise16Regular />} onClick={() => void ler()} />
           </Tooltip>
         </div>
         <div className="mudados-lista">
-          {arquivos.length === 0 && <div className="vazio"><CenaVazia cena="varrendo" pequena>Nada para commitar: tudo está igual ao último commit.</CenaVazia></div>}
+          {arquivos.length === 0 && <div className="vazio"><CenaVazia cena="varrendo" pequena>{tx('Nada para commitar: tudo está igual ao último commit.')}</CenaVazia></div>}
           {arquivos.slice(0, MAXIMO).map((a) => {
             const corte = a.caminho.lastIndexOf('/', a.caminho.length - 2) + 1;
             return (
               <div key={a.caminho} className="mudado">
-                <Checkbox aria-label={`Incluir ${a.caminho}`} checked={rascunho.marcados.includes(a.caminho)} onChange={(_, d) => marcar(a, d.checked === true)} />
+                <Checkbox aria-label={tx('Incluir {0}', a.caminho)} checked={rascunho.marcados.includes(a.caminho)} onChange={(_, d) => marcar(a, d.checked === true)} />
                 <button className="arquivo" aria-current={a.caminho === atual?.caminho} title={a.antigo ? `${a.antigo} → ${a.caminho}` : a.caminho} onClick={() => setAberto(a.caminho)}>
                   <span className={`situacao situacao-${a.situacao}`} role="img" aria-label={NOMES[a.situacao] ?? a.situacao}>{a.situacao}</span>
                   <span className="corta"><span>{a.caminho.slice(corte)}</span> <span className="fraco">{a.caminho.slice(0, corte)}</span></span>
@@ -133,48 +134,48 @@ export function Alteracoes({ repo, aoPush }: { repo: Repo; aoPush: () => void })
               </div>
             );
           })}
-          {arquivos.length > MAXIMO && <div className="fraco">Mostrando {MAXIMO} de {arquivos.length}. “Marcar tudo” inclui todos.</div>}
+          {arquivos.length > MAXIMO && <div className="fraco">{tx('Mostrando {0} de {1}. “Marcar tudo” inclui todos.', MAXIMO, arquivos.length)}</div>}
         </div>
         <div className="caixa-commit">
           {situacao.impedimento && <MessageBar intent="warning" layout="multiline"><MessageBarBody>{situacao.impedimento}</MessageBarBody></MessageBar>}
-          {marcados.some((m) => m.parcial) && <div className="fraco">Há arquivo preparado só em parte: o commit leva o arquivo inteiro.</div>}
+          {marcados.some((m) => m.parcial) && <div className="fraco">{tx('Há arquivo preparado só em parte: o commit leva o arquivo inteiro.')}</div>}
           <Textarea
-            aria-label="Mensagem do commit" placeholder="Mensagem do commit" resize="vertical" rows={3} value={rascunho.mensagem}
+            aria-label={tx('Mensagem do commit')} placeholder={tx('Mensagem do commit')} resize="vertical" rows={3} value={rascunho.mensagem}
             onChange={(_, d) => mudar({ mensagem: d.value })}
             onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && pode) { e.preventDefault(); void commit(); } }}
           />
           {abertas.length > 0 && (
-            <Select aria-label="Ligar a uma tarefa" value={tarefa?.arquivo ?? ''} onChange={(_, d) => mudar({ tarefa: d.value })}>
-              <option value="">Sem tarefa</option>
+            <Select aria-label={tx('Ligar a uma tarefa')} value={tarefa?.arquivo ?? ''} onChange={(_, d) => mudar({ tarefa: d.value })}>
+              <option value="">{tx('Sem tarefa')}</option>
               {abertas.map((t) => <option key={t.arquivo} value={t.arquivo}>{t.titulo}</option>)}
             </Select>
           )}
-          {tarefa && <Checkbox checked={rascunho.concluir} label="Concluir a tarefa" onChange={(_, d) => mudar({ concluir: d.checked === true })} />}
+          {tarefa && <Checkbox checked={rascunho.concluir} label={tx('Concluir a tarefa')} onChange={(_, d) => mudar({ concluir: d.checked === true })} />}
           <Button appearance="primary" disabled={!pode} onClick={() => void commit()}>
-            {gravando ? 'Fazendo commit…' : marcados.length ? `Commit de ${marcados.length} arquivo(s)` : 'Fazer commit'}
+            {gravando ? tx('Fazendo commit…') : marcados.length ? tx('Commit de {0} arquivo(s)', marcados.length) : tx('Fazer commit')}
           </Button>
           {repo.remoto && (
             <Button icon={<ArrowUp16Regular />} disabled={gravando || !repo.branch || !repo.commits || (!!acompanha && !repo.semPush)} onClick={aoPush}>
-              {repo.semPush ? `Fazer push (${repo.semPush})` : 'Fazer push'}
+              {repo.semPush ? tx('Fazer push ({0})', repo.semPush) : tx('Fazer push')}
             </Button>
           )}
         </div>
       </section>
 
-      <section className="painel detalhe-diff" aria-label="O que mudou">
+      <section className="painel detalhe-diff" aria-label={tx('O que mudou')}>
         {atual ? (
           <>
             <div className="diff-titulo">
               <span className="corta" title={atual.caminho}>{atual.caminho}</span>
-              <TabList size="small" selectedValue={lados ? 'lados' : 'unificado'} onTabSelect={(_, d) => setLados(d.value === 'lados')} aria-label="Modo do diff">
-                <Tab value="unificado">Unificado</Tab>
-                <Tab value="lados">Lado a lado</Tab>
+              <TabList size="small" selectedValue={lados ? 'lados' : 'unificado'} onTabSelect={(_, d) => setLados(d.value === 'lados')} aria-label={tx('Modo do diff')}>
+                <Tab value="unificado">{tx('Unificado')}</Tab>
+                <Tab value="lados">{tx('Lado a lado')}</Tab>
               </TabList>
             </div>
             <Diff key={atual.caminho} arquivo={atual} lados={lados} versao={atual.versao + atual.situacao} carregar={(completo) => api.diffAlteracao(repo.id, atual.caminho, completo)} />
           </>
         ) : (
-          <div className="vazio">Sem alterações para mostrar.</div>
+          <div className="vazio">{tx('Sem alterações para mostrar.')}</div>
         )}
       </section>
     </div>

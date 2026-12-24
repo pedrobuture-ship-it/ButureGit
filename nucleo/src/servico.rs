@@ -21,6 +21,7 @@ mod documentos;
 pub use documentos::Progresso;
 
 const LEIA_ME: &str = include_str!("leia_me_ia.md");
+const LEIA_ME_EN: &str = include_str!("leia_me_ia_en.md");
 /// Versões anteriores: se o arquivo ainda é igual a uma delas, ninguém o editou.
 const LEIA_ME_ANTIGOS: [&str; 3] =
     [include_str!("leia_me_ia_v1.md"), include_str!("leia_me_ia_v2.md"), include_str!("leia_me_ia_v3.md")];
@@ -168,11 +169,14 @@ fn atualizar_leia_me(dados: &Path) -> Resultado<()> {
     let arquivo = dados.join("LEIA-ME-IA.md");
     let sem_cr = |t: &str| t.replace("\r\n", "\n");
     let gravar = match std::fs::read_to_string(&arquivo) {
-        Ok(atual) => LEIA_ME_ANTIGOS.iter().any(|v| sem_cr(v) == sem_cr(&atual)),
+        Ok(atual) => {
+            LEIA_ME_ANTIGOS.iter().chain([&LEIA_ME, &LEIA_ME_EN]).any(|v| sem_cr(v) == sem_cr(&atual))
+                && sem_cr(&atual) != sem_cr(crate::idioma::escolher(LEIA_ME, LEIA_ME_EN))
+        }
         Err(e) => e.kind() == std::io::ErrorKind::NotFound,
     };
     if gravar {
-        dados::gravar_atomico(&arquivo, LEIA_ME.as_bytes())?;
+        dados::gravar_atomico(&arquivo, crate::idioma::escolher(LEIA_ME, LEIA_ME_EN).as_bytes())?;
     }
     Ok(())
 }
@@ -280,6 +284,13 @@ impl Servico {
 
     pub fn dados(&self) -> PathBuf {
         PathBuf::from(&trancar(&self.config).pasta_dados)
+    }
+
+    /// O idioma da interface ("pt" ou "en"): vale para o que o núcleo escreve para a IA.
+    pub fn definir_idioma(&self, lingua: &str) -> Resultado<()> {
+        crate::idioma::definir(lingua == "en");
+        let _trava = trancar(&self.escrita);
+        atualizar_leia_me(&self.dados())
     }
 
     pub fn salvar_config(&self, nova: Config) -> Resultado<()> {
@@ -1036,24 +1047,33 @@ impl Servico {
             .unwrap_or_default();
         let no_repo = dados::repo_das_notas(&dados, projeto).is_some();
         let instrucoes = if no_repo { pasta.join("README.md") } else { dados.join("LEIA-ME-IA.md") };
-        let mut texto = format!("Leia primeiro as instruções em {}\n", instrucoes.display());
+        let en = crate::idioma::ingles();
+        let mut texto = if en {
+            format!("First read the instructions in {}\n", instrucoes.display())
+        } else {
+            format!("Leia primeiro as instruções em {}\n", instrucoes.display())
+        };
         match item {
             Some((tipo, arquivo)) => {
                 let caminho = itens::caminho(&dados, projeto, tipo, arquivo)?;
                 if tipo == Tipo::Tarefa {
-                    texto += &format!(
-                        "Depois leia a tarefa em {}\nO repositório fica em {repo}\nFaça o que a tarefa pede. Quando terminar, mude `status` para `feita` no arquivo da tarefa e, se fizer commits, anote os hashes em `commits`.\n",
-                        caminho.display()
-                    );
+                    texto += &if en {
+                        format!("Then read the task in {}\nThe repository is in {repo}\nDo what the task asks. When you finish, set `status` to `feita` in the task file and, if you make commits, write the hashes in `commits`.\n", caminho.display())
+                    } else {
+                        format!("Depois leia a tarefa em {}\nO repositório fica em {repo}\nFaça o que a tarefa pede. Quando terminar, mude `status` para `feita` no arquivo da tarefa e, se fizer commits, anote os hashes em `commits`.\n", caminho.display())
+                    };
+                } else if en {
+                    texto += &format!("Then read the note in {}\nThe repository is in {repo}\n", caminho.display());
                 } else {
                     texto += &format!("Depois leia a nota em {}\nO repositório fica em {repo}\n", caminho.display());
                 }
             }
             None => {
-                texto += &format!(
-                    "Depois leia a pasta do projeto {} (tarefas/ e notas/).\nO repositório fica em {repo}\n",
-                    pasta.display()
-                );
+                texto += &if en {
+                    format!("Then read the project folder {} (tarefas/ and notas/).\nThe repository is in {repo}\n", pasta.display())
+                } else {
+                    format!("Depois leia a pasta do projeto {} (tarefas/ e notas/).\nO repositório fica em {repo}\n", pasta.display())
+                };
             }
         }
         Ok(texto)

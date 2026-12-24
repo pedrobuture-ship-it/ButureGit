@@ -7,6 +7,7 @@ import {
 } from './terminais';
 import type { Antiga, AcaoLateral, Ferramenta, Lateral, Painel, Rota, Sessao } from './tipos';
 import { tocar } from './sons';
+import { tx } from './i18n';
 
 export type Cheio = 'nada' | 'app' | 'terminal';
 export type Posicao = 'direita' | 'baixo';
@@ -188,8 +189,8 @@ export function useCriarCentral({ rota, ir, contexto }: {
         if (s.situacao === 'esperando' && antes.current.get(s.chave) !== 'esperando' && !olho) {
           const nome = s.nome ?? s.ferramentaNome;
           tocar('chamado');
-          avisar(`${nome} está esperando você`, 'info');
-          if (avisarSistema && !document.hasFocus()) void api.avisarSistema('Uma sessão de IA espera você', nome).catch(() => {});
+          avisar(tx('{0} está esperando você', nome), 'info');
+          if (avisarSistema && !document.hasFocus()) void api.avisarSistema(tx('Uma sessão de IA espera você'), nome).catch(() => {});
         }
       }
     }
@@ -238,7 +239,7 @@ export function useCriarCentral({ rota, ir, contexto }: {
     const aberta = telas().find((t) => !t.saiu && ((s.terminal !== null && t.id === s.terminal) || t.chave === s.chave));
     if (aberta) return mostrar(aberta);
     if (!s.conectavel) {
-      avisar(s.instrucao ?? 'Não dá para abrir esta sessão aqui.', 'info');
+      avisar(s.instrucao ?? tx('Não dá para abrir esta sessão aqui.'), 'info');
       return;
     }
     await abrirTela({ titulo: s.nome ?? s.ferramentaNome, projeto: s.projeto, chave: s.chave }, (c, l, canal) => api.abrirSessao(s.chave, c, l, canal));
@@ -344,9 +345,9 @@ export function useCriarCentral({ rota, ir, contexto }: {
   /** A sessão de IA do terminal. `null` (com aviso) quando não dá para escrever nele. */
   const quemRecebe = useCallback(async (t: Tela) => {
     const sessao = t.saiu ? undefined : (await api.painelSessoes()).sessoes.find((s) => s.viva && s.terminal === t.id);
-    if (t.saiu) avisar('Essa sessão já foi encerrada.', 'info');
+    if (t.saiu) avisar(tx('Essa sessão já foi encerrada.'), 'info');
     // Direto no shell, o texto do pedido viraria um comando.
-    else if (t.shell && !sessao) avisar('Abra uma IA neste terminal antes (digite claude, por exemplo).', 'info');
+    else if (t.shell && !sessao) avisar(tx('Abra uma IA neste terminal antes (digite claude, por exemplo).'), 'info');
     else return { sessao };
     return null;
   }, [avisar]);
@@ -357,7 +358,7 @@ export function useCriarCentral({ rota, ir, contexto }: {
       await tentar(async () => {
         if (!(await quemRecebe(t))) return;
         escreverSemEnviar(t, await texto());
-        avisar('Escrito na sessão. Complete o pedido e aperte Enter.', 'success');
+        avisar(tx('Escrito na sessão. Complete o pedido e aperte Enter.'), 'success');
       });
     },
     [tentar, avisar, quemRecebe],
@@ -372,7 +373,7 @@ export function useCriarCentral({ rota, ir, contexto }: {
         escreverSemEnviar(t, await api.pedidoParaIa(projeto, arquivo));
         await api.entregarTarefa(projeto, arquivo, sessao?.chave ?? t.chave ?? t.titulo);
         await atualizar();
-        avisar('Pedido escrito na sessão. Confira e aperte Enter para enviar.', 'success');
+        avisar(tx('Pedido escrito na sessão. Confira e aperte Enter para enviar.'), 'success');
       });
     },
     [tentar, atualizar, avisar, quemRecebe],
@@ -385,7 +386,7 @@ export function useCriarCentral({ rota, ir, contexto }: {
 
   const fecharTerminal = useCallback(async (t: Tela) => {
     if ((await ocupadas([t])).length) {
-      const ok = await perguntar({ titulo: 'Encerrar a sessão?', texto: `Fechar "${t.titulo}" encerra o que está rodando nele. Conversas com IA ficam salvas na ferramenta e dá para retomar.`, confirmar: 'Encerrar' });
+      const ok = await perguntar({ titulo: tx('Encerrar a sessão?'), texto: tx('Fechar "{0}" encerra o que está rodando nele. Conversas com IA ficam salvas na ferramenta e dá para retomar.', t.titulo), confirmar: tx('Encerrar') });
       if (!ok) return;
     }
     soltarTela(t);
@@ -394,7 +395,7 @@ export function useCriarCentral({ rota, ir, contexto }: {
   const fecharProjeto = useCallback(async (projeto: string) => {
     const suas = telas().filter((t) => (t.projeto ?? '') === projeto);
     const vivas = (await ocupadas(suas)).length;
-    if (vivas && !(await perguntar({ titulo: 'Fechar os terminais?', texto: `${vivas} terminal(is) com algo rodando serão encerrados.`, confirmar: 'Fechar' }))) return;
+    if (vivas && !(await perguntar({ titulo: tx('Fechar os terminais?'), texto: tx('{0} terminal(is) com algo rodando serão encerrados.', vivas), confirmar: tx('Fechar') }))) return;
     suas.forEach(soltarTela);
   }, [perguntar, soltarTela]);
 

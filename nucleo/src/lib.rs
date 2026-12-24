@@ -15,6 +15,7 @@ pub mod erro;
 pub mod git;
 pub mod github;
 pub mod historico;
+pub mod idioma;
 pub mod lateral;
 pub mod midia;
 pub mod modelos;

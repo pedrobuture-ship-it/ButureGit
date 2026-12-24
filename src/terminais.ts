@@ -1,3 +1,4 @@
+import { tx } from './i18n';
 /**
  * Os terminais vivem aqui, fora do React: trocar de tela ou de workspace não
  * apaga o que já apareceu neles.
@@ -103,7 +104,7 @@ function conectar(t: Tela, ligar: Ligar) {
       return;
     }
     t.saiu = true;
-    t.xterm.write('\r\n\x1b[2m[sessão encerrada]\x1b[0m\r\n');
+    t.xterm.write(`\r\n\x1b[2m[${tx('sessão encerrada')}]\x1b[0m\r\n`);
     mudou();
   };
   ligar(t.xterm.cols, t.xterm.rows, canal).then(

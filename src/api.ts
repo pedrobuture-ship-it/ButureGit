@@ -1,5 +1,28 @@
-import { invoke, type Channel } from '@tauri-apps/api/core';
+import { invoke as chamar, type Channel } from '@tauri-apps/api/core';
+import { tr } from './i18n';
 import type { Config, Detalhe, DiffArquivo, Edicao, Historico, Ligacao, EntradaGitHub, Item, Panorama, Perdido, PlanoPush, Revisoes, Tipo, Tudo, Destino, Escolha, PlanoEnvio, Recebimento, Ferramenta, InfoTerminal, Mensagem, Painel, Lateral, AcaoLateral, Excluido, Alteracoes, Antiga, Uso, NotaRecente, Documento, ProgressoCopia } from './tipos';
+
+// Campos de texto escritos pelo Rust; o resto é da pessoa e não é traduzido.
+const DO_APP = new Set(['aviso', 'erro', 'instrucao']);
+
+function traduzir<T>(v: T, campo = ''): T {
+  if (typeof v === 'string') return (DO_APP.has(campo) ? tr(v) : v) as T;
+  if (Array.isArray(v)) return v.map((x) => traduzir(x, campo)) as T;
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, traduzir(x, k)])) as T;
+  return v;
+}
+
+// As respostas que são uma mensagem para a pessoa.
+const MENSAGENS = new Set(['fetch', 'pull', 'push', 'fetch_todos']);
+
+function invoke<T>(comando: string, args?: Record<string, unknown>): Promise<T> {
+  return chamar<T>(comando, args).then(
+    (r) => (MENSAGENS.has(comando) ? (Array.isArray(r) ? (r.map((x) => tr(String(x))) as T) : (tr(String(r)) as T)) : traduzir(r)),
+    (e) => {
+      throw typeof e === 'string' ? tr(e) : traduzir(e && typeof e === 'object' && 'mensagem' in e ? { ...e, mensagem: tr(String((e as Falha).mensagem)) } : e);
+    },
+  );
+}
 
 export interface Falha {
   mensagem: string;
@@ -15,6 +38,7 @@ export function mensagemDe(e: unknown): string {
 export const api = {
   panorama: () => invoke<Panorama>('panorama'),
   config: () => invoke<Config>('config_ler'),
+  definirIdioma: (lingua: string) => invoke<void>('definir_idioma', { lingua }),
   salvarConfig: (config: Config) => invoke<void>('config_salvar', { config }),
   itens: (projeto: string, tipo: Tipo) => invoke<Item[]>('itens', { projeto, tipo }),
   todasTarefas: () => invoke<Tudo>('todas_tarefas'),

@@ -1,19 +1,20 @@
 import type { Item, Prioridade, Repo } from './tipos';
+import { tx, local } from './i18n';
 
 export const PRIORIDADES: { valor: Prioridade; nome: string }[] = [
-  { valor: 'urgente', nome: 'Urgente' },
-  { valor: 'alta', nome: 'Alta' },
-  { valor: 'media', nome: 'Média' },
-  { valor: 'baixa', nome: 'Baixa' },
+  { valor: 'urgente', get nome() { return tx('Urgente'); } },
+  { valor: 'alta', get nome() { return tx('Alta'); } },
+  { valor: 'media', get nome() { return tx('Média'); } },
+  { valor: 'baixa', get nome() { return tx('Baixa'); } },
 ];
 
 export const STATUS = [
-  { valor: 'a-fazer', nome: 'A fazer' },
-  { valor: 'fazendo', nome: 'Fazendo' },
-  { valor: 'feita', nome: 'Feita' },
+  { valor: 'a-fazer', get nome() { return tx('A fazer'); } },
+  { valor: 'fazendo', get nome() { return tx('Fazendo'); } },
+  { valor: 'feita', get nome() { return tx('Feita'); } },
 ] as const;
 
-const relativo = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' });
+const relativo = () => new Intl.RelativeTimeFormat(local(), { numeric: 'auto' });
 
 export function haQuanto(segundos: number | null): string {
   if (!segundos) return '—';
@@ -26,9 +27,9 @@ export function haQuanto(segundos: number | null): string {
     ['minute', 60],
   ];
   for (const [unidade, tamanho] of passos) {
-    if (Math.abs(delta) >= tamanho) return relativo.format(Math.trunc(delta / tamanho), unidade);
+    if (Math.abs(delta) >= tamanho) return relativo().format(Math.trunc(delta / tamanho), unidade);
   }
-  return 'agora';
+  return tx('agora');
 }
 
 export function isoDe(data: Date): string {
@@ -41,7 +42,7 @@ export function dataDe(iso: string): Date {
   return new Date(a, m - 1, d);
 }
 
-export const dataCurta = (iso: string) => dataDe(iso).toLocaleDateString('pt-BR');
+export const dataCurta = (iso: string) => dataDe(iso).toLocaleDateString(local());
 
 export const estaParado = (r: Repo, dias: number) =>
   r.ultimoCommit !== null && Date.now() / 1000 - r.ultimoCommit > dias * 86_400;
@@ -69,7 +70,7 @@ export function paraBase64(arquivo: Blob): Promise<string> {
 }
 
 export const dataHora = (segundos: number) =>
-  new Date(segundos * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  new Date(segundos * 1000).toLocaleString(local(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 /** Um dos hashes pode ser a forma curta do outro. */
 export const mesmoCommit = (a: string, b: string) => a.startsWith(b) || b.startsWith(a);
@@ -81,5 +82,5 @@ export function tamanhoLegivel(bytes: number): string {
   const unidades = ['B', 'KB', 'MB', 'GB', 'TB'];
   let i = 0;
   while (bytes >= 1024 && i < unidades.length - 1) { bytes /= 1024; i++; }
-  return `${bytes.toLocaleString('pt-BR', { maximumFractionDigits: bytes < 10 && i > 0 ? 1 : 0 })} ${unidades[i]}`;
+  return `${bytes.toLocaleString(local(), { maximumFractionDigits: bytes < 10 && i > 0 ? 1 : 0 })} ${unidades[i]}`;
 }

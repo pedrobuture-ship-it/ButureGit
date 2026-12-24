@@ -7,6 +7,7 @@ import { useCentral } from '../central';
 import { useApp } from '../contexto';
 import { IconeProjeto } from '../icones';
 import type { Repo } from '../tipos';
+import { tx, local } from '../i18n';
 
 export function FaixaFixados() {
   const { panorama } = useApp();
@@ -22,7 +23,7 @@ export function FaixaFixados() {
   const presos = achar(fixados);
   // Sem nada fixado, sugere os mais usados (ou, no começo, os visitados há pouco).
   const mostrados = presos.length ? presos : achar(usados.length ? usados : recentes).slice(0, 3);
-  const soltos = panorama.repos.filter((r) => !fixados.includes(r.id)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const soltos = panorama.repos.filter((r) => !fixados.includes(r.id)).sort((a, b) => a.nome.localeCompare(b.nome, local()));
   if (!panorama.repos.length) return null;
 
   const fixar = (projeto: string, valor: boolean) => void central.mudarLateral({ acao: 'fixar', projeto, fixar: valor });
@@ -34,14 +35,14 @@ export function FaixaFixados() {
   };
 
   return (
-    <section className="fixados" aria-label={presos.length ? 'Projetos fixados' : 'Projetos mais usados'}>
+    <section className="fixados" aria-label={presos.length ? tx('Projetos fixados') : tx('Projetos mais usados')}>
       <div className="linha-flex">
-        <h2>{presos.length ? 'Fixados' : 'Mais usados'}</h2>
-        {!presos.length && <span className="fraco">Fixe os que você quer sempre aqui.</span>}
+        <h2>{presos.length ? tx('Fixados') : tx('Mais usados')}</h2>
+        {!presos.length && <span className="fraco">{tx('Fixe os que você quer sempre aqui.')}</span>}
         <span style={{ flex: 1 }} />
         <Menu>
           <MenuTrigger disableButtonEnhancement>
-            <Button size="small" appearance="subtle" icon={<Add16Regular />} disabled={!soltos.length}>Fixar projeto</Button>
+            <Button size="small" appearance="subtle" icon={<Add16Regular />} disabled={!soltos.length}>{tx('Fixar projeto')}</Button>
           </MenuTrigger>
           <MenuPopover className="menu-longo">
             <MenuList>
@@ -58,7 +59,7 @@ export function FaixaFixados() {
           const outras = central.painel.ferramentas.filter((f) => f.instalada);
           return (
             <div
-              key={r.id} className="painel cartao-fixado" role="group" aria-label={`Projeto ${r.nome}`} draggable={preso}
+              key={r.id} className="painel cartao-fixado" role="group" aria-label={tx('Projeto {0}', r.nome)} draggable={preso}
               onDragStart={(e) => {
                 arrastado.current = r.id;
                 e.dataTransfer.setData('application/x-buturegit-fixado', r.id);
@@ -79,44 +80,44 @@ export function FaixaFixados() {
                 {preso ? (
                   <Menu>
                     <MenuTrigger disableButtonEnhancement>
-                      <Button size="small" appearance="subtle" icon={<MoreHorizontal16Regular />} aria-label={`Organizar ${r.nome}`} />
+                      <Button size="small" appearance="subtle" icon={<MoreHorizontal16Regular />} aria-label={tx('Organizar {0}', r.nome)} />
                     </MenuTrigger>
                     <MenuPopover>
                       <MenuList>
-                        <MenuItem disabled={i === 0} onClick={() => mover(r.id, i - 1)}>Mover para a esquerda</MenuItem>
-                        <MenuItem disabled={i === mostrados.length - 1} onClick={() => mover(r.id, i + 1)}>Mover para a direita</MenuItem>
+                        <MenuItem disabled={i === 0} onClick={() => mover(r.id, i - 1)}>{tx('Mover para a esquerda')}</MenuItem>
+                        <MenuItem disabled={i === mostrados.length - 1} onClick={() => mover(r.id, i + 1)}>{tx('Mover para a direita')}</MenuItem>
                         <MenuDivider />
-                        <MenuItem onClick={() => fixar(r.id, false)}>Desafixar</MenuItem>
+                        <MenuItem onClick={() => fixar(r.id, false)}>{tx('Desafixar')}</MenuItem>
                       </MenuList>
                     </MenuPopover>
                   </Menu>
                 ) : (
-                  <Button size="small" appearance="subtle" icon={<Pin16Regular />} aria-label={`Fixar ${r.nome}`} title="Fixar" onClick={() => fixar(r.id, true)} />
+                  <Button size="small" appearance="subtle" icon={<Pin16Regular />} aria-label={tx('Fixar {0}', r.nome)} title={tx('Fixar')} onClick={() => fixar(r.id, true)} />
                 )}
               </div>
               <div className={esperando ? 'situacao-cartao esperando' : 'fraco situacao-cartao'}>
-                {!vivas.length ? 'Nenhuma sessão aberta' : esperando ? `${esperando} esperando você` : vivas.length === 1 ? '1 sessão aberta' : `${vivas.length} sessões abertas`}
+                {!vivas.length ? tx('Nenhuma sessão aberta') : esperando ? tx('{0} esperando você', esperando) : vivas.length === 1 ? tx('1 sessão aberta') : tx('{0} sessões abertas', vivas.length)}
               </div>
               <Menu positioning="below-end">
                 <MenuTrigger disableButtonEnhancement>
                   {(gatilho: MenuButtonProps) => (
                     <SplitButton
-                      size="small" menuButton={{ ...gatilho, 'aria-label': `Mais opções para ${r.nome}` }}
-                      primaryActionButton={{ 'aria-label': `Nova sessão em ${r.nome}`, onClick: () => void central.novaRapida(r.id, r.nome) }}
+                      size="small" menuButton={{ ...gatilho, 'aria-label': tx('Mais opções para {0}', r.nome) }}
+                      primaryActionButton={{ 'aria-label': tx('Nova sessão em {0}', r.nome), onClick: () => void central.novaRapida(r.id, r.nome) }}
                     >
-                      Nova sessão
+                      {tx('Nova sessão')}
                     </SplitButton>
                   )}
                 </MenuTrigger>
                 <MenuPopover>
                   <MenuList>
                     {outras.map((f) => (
-                      <MenuItem key={f.ferramenta} onClick={() => void central.novaRapida(r.id, r.nome, f.ferramenta)}>Nova com {f.nome}</MenuItem>
+                      <MenuItem key={f.ferramenta} onClick={() => void central.novaRapida(r.id, r.nome, f.ferramenta)}>{tx('Nova com {0}', f.nome)}</MenuItem>
                     ))}
                     <MenuDivider />
-                    <MenuItem disabled={!central.ferramentaDe(r.id)} onClick={() => void central.retomar(r.id, r.nome, central.ferramentaDe(r.id)!)}>Retomar a última</MenuItem>
-                    <MenuItem onClick={() => void central.abrirShell(r.id, r.nome)}>Terminal</MenuItem>
-                    <MenuItem onClick={() => central.setNova({ projeto: r.id })}>Com opções…</MenuItem>
+                    <MenuItem disabled={!central.ferramentaDe(r.id)} onClick={() => void central.retomar(r.id, r.nome, central.ferramentaDe(r.id)!)}>{tx('Retomar a última')}</MenuItem>
+                    <MenuItem onClick={() => void central.abrirShell(r.id, r.nome)}>{tx('Terminal')}</MenuItem>
+                    <MenuItem onClick={() => central.setNova({ projeto: r.id })}>{tx('Com opções…')}</MenuItem>
                   </MenuList>
                 </MenuPopover>
               </Menu>

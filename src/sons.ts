@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { api } from './api';
 import type { Config } from './tipos';
+import { tx } from './i18n';
 
 export type SomDoApp =
   | 'clique' | 'aba' | 'liga' | 'desliga' | 'pergunta' | 'ok' | 'erro' | 'commit' | 'push' | 'chegou' | 'feita' | 'nova' | 'nota'
@@ -61,7 +62,7 @@ export function musica(tocando: boolean) {
 export const experimentar = (volume: number) => mandar('nova', Math.round(volume));
 export function ouvirAmostra(volume: number, comButu: boolean) {
   mandar('feita', Math.round(volume));
-  if (comButu) window.setTimeout(() => void api.falarSom('Oi! Tá bom assim?', Math.round(volume)).catch(calado), 900);
+  if (comButu) window.setTimeout(() => void api.falarSom(tx('Oi! Tá bom assim?'), Math.round(volume)).catch(calado), 900);
 }
 
 /** Um som por gesto, num lugar só: nada ao passar o mouse, ao digitar ou no terminal. */

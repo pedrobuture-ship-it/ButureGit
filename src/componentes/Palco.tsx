@@ -10,6 +10,7 @@ import voltandoA from '../cenas/voltando-a.png';
 import voltandoB from '../cenas/voltando-b.png';
 import { ouvirCenas, type Cena } from '../cenas';
 import type { Modo } from '../mascote';
+import { tx } from '../i18n';
 
 const DURA: Record<Cena['tipo'], number> = { push: 3500, chegou: 4000, carimbo: 2200, arquivo: 3000 };
 /** Uma falha fica mais tempo, para dar para ler. */
@@ -18,15 +19,15 @@ const DURA_FALHA = 8000;
 function desenho(c: Cena): { quadros: [string, string]; frase: string; anda?: 'vai' | 'volta' } {
   switch (c.tipo) {
     case 'push':
-      if (c.estado === 'indo') return { quadros: [levandoA, levandoB], frase: `Levando o push de ${c.projeto}…`, anda: 'vai' };
-      if (c.estado === 'ok') return { quadros: [voltandoA, voltandoB], frase: `Entregue: ${c.projeto} está no remoto`, anda: 'volta' };
-      return { quadros: [levandoA, levandoB], frase: `O push de ${c.projeto} voltou. ${c.texto ?? ''}`, anda: 'volta' };
+      if (c.estado === 'indo') return { quadros: [levandoA, levandoB], frase: tx('Levando o push de {0}…', c.projeto), anda: 'vai' };
+      if (c.estado === 'ok') return { quadros: [voltandoA, voltandoB], frase: tx('Entregue: {0} está no remoto', c.projeto), anda: 'volta' };
+      return { quadros: [levandoA, levandoB], frase: tx('O push de {0} voltou. {1}', c.projeto, c.texto ?? ''), anda: 'volta' };
     case 'chegou':
-      return { quadros: [levandoA, levandoB], frase: `Chegou coisa nova em ${c.projeto}`, anda: 'volta' };
+      return { quadros: [levandoA, levandoB], frase: tx('Chegou coisa nova em {0}', c.projeto), anda: 'volta' };
     case 'carimbo':
-      return { quadros: [revisorA, revisorB], frase: 'Revisado!' };
+      return { quadros: [revisorA, revisorB], frase: tx('Revisado!') };
     case 'arquivo':
-      return { quadros: [arquivistaA, arquivistaB], frase: 'Guardando…' };
+      return { quadros: [arquivistaA, arquivistaB], frase: tx('Guardando…') };
   }
 }
 

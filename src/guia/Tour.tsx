@@ -9,6 +9,7 @@ import type { Modo } from '../mascote';
 import { falar } from '../sons';
 import type { Rota } from '../tipos';
 import type { Passo } from './passos';
+import { tx } from '../i18n';
 
 const LARGURA = 440;
 const ALTURA = 176;
@@ -127,18 +128,18 @@ export function Tour({ passos, rota, modo, fechar }: { passos: Passo[]; rota: Ro
   const estado: Estado = falando ? 'falando' : n === 0 && !alvo ? 'chamando' : POSE[lado];
 
   return (
-    <div className={alvo ? 'tour' : 'tour sem-alvo'} {...modalAttributes} role="dialog" aria-modal="true" aria-label="Tour guiado">
+    <div className={alvo ? 'tour' : 'tour sem-alvo'} {...modalAttributes} role="dialog" aria-modal="true" aria-label={tx('Tour guiado')}>
       {alvo && <div className="destaque" data-alvo={alvo.marca} style={{ left: alvo.x - 4, top: alvo.y - 4, width: alvo.w + 8, height: alvo.h + 8 }} />}
       <div ref={guia} className={invertido ? 'guia invertido' : 'guia'} style={{ left: x, top: y, width: LARGURA }}>
         <Mascote humor="deBoas" estado={estado} espelhado={!falando && lado === 'esquerda'} modo={modo} tamanho={128} />
         <div className="balao">
           <p aria-live="polite">{passo.fala}</p>
           <div className="linha-flex">
-            <span className="fraco">{n + 1} de {passos.length}</span>
+            <span className="fraco">{tx('{0} de {1}', n + 1, passos.length)}</span>
             <span style={{ flex: 1 }} />
-            <Button size="small" appearance="subtle" onClick={sair}>Pular</Button>
-            {n > 0 && <Button size="small" onClick={voltar}>Voltar</Button>}
-            <Button ref={seguir} size="small" appearance="primary" onClick={avancar}>{n + 1 < passos.length ? 'Próximo' : 'Concluir'}</Button>
+            <Button size="small" appearance="subtle" onClick={sair}>{tx('Pular')}</Button>
+            {n > 0 && <Button size="small" onClick={voltar}>{tx('Voltar')}</Button>}
+            <Button ref={seguir} size="small" appearance="primary" onClick={avancar}>{n + 1 < passos.length ? tx('Próximo') : tx('Concluir')}</Button>
           </div>
         </div>
       </div>

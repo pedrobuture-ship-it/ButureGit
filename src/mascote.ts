@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { anotarFeito, encenar } from './cenas';
 import { musica, tocar, type SomDoApp, type SomDoButu } from './sons';
 import type { Repo } from './tipos';
+import { tx } from './i18n';
 
 export type Humor =
   | 'deBoas' | 'trabalhando' | 'esperando' | 'dormindo' | 'novaTarefa' | 'feita' | 'favorito' | 'recente' | 'push' | 'erro'
@@ -11,10 +12,10 @@ export type Humor =
 export type Modo = 'animado' | 'calmo' | 'desligado';
 
 export const FRASES: Record<Humor, string> = {
-  deBoas: 'de boas', trabalhando: 'codando', esperando: 'te esperando', dormindo: 'zzz…', novaTarefa: 'bora!', feita: 'mandou bem!',
-  favorito: 'esse é dos bons', recente: 'lembro desse', push: 'decolou!', erro: 'ih, deu ruim', piscadela: 'tamo junto', surpreso: 'opa!',
-  feliz: 'boa!', bocejo: 'que sono', assobio: 'fiu fiu', tonto: 'para, fiquei tonto', commit: 'commitou!', anotou: 'anotado',
-  baixou: 'chegou coisa nova', apanhou: 'ai!', dancando: 'solta o som',
+  get deBoas() { return tx('de boas'); }, get trabalhando() { return tx('codando'); }, get esperando() { return tx('te esperando'); }, dormindo: 'zzz…', get novaTarefa() { return tx('bora!'); }, get feita() { return tx('mandou bem!'); },
+  get favorito() { return tx('esse é dos bons'); }, get recente() { return tx('lembro desse'); }, get push() { return tx('decolou!'); }, get erro() { return tx('ih, deu ruim'); }, get piscadela() { return tx('tamo junto'); }, get surpreso() { return tx('opa!'); },
+  get feliz() { return tx('boa!'); }, get bocejo() { return tx('que sono'); }, get assobio() { return tx('fiu fiu'); }, get tonto() { return tx('para, fiquei tonto'); }, get commit() { return tx('commitou!'); }, get anotou() { return tx('anotado'); },
+  get baixou() { return tx('chegou coisa nova'); }, get apanhou() { return tx('ai!'); }, get dancando() { return tx('solta o som'); },
 };
 
 const SONO_MS = 5 * 60_000;

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Dismiss16Regular, Maximize16Regular, SquareMultiple16Regular, Subtract16Regular } from '@fluentui/react-icons';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { Mascote } from './Mascote';
+import { tx } from '../i18n';
 
 export function BarraTitulo() {
   const [maximizada, setMaximizada] = useState(false);
@@ -19,11 +20,11 @@ export function BarraTitulo() {
         <Mascote humor="deBoas" modo="desligado" rosto tamanho={18} />
         <span>ButureGit</span>
       </div>
-      <button aria-label="Minimizar" onClick={() => void janela().minimize()}><Subtract16Regular /></button>
-      <button aria-label={maximizada ? 'Restaurar' : 'Maximizar'} onClick={() => void janela().toggleMaximize()}>
+      <button aria-label={tx('Minimizar')} onClick={() => void janela().minimize()}><Subtract16Regular /></button>
+      <button aria-label={maximizada ? tx('Restaurar') : tx('Maximizar')} onClick={() => void janela().toggleMaximize()}>
         {maximizada ? <SquareMultiple16Regular /> : <Maximize16Regular />}
       </button>
-      <button className="fechar" aria-label="Fechar" onClick={() => void janela().close()}><Dismiss16Regular /></button>
+      <button className="fechar" aria-label={tx('Fechar')} onClick={() => void janela().close()}><Dismiss16Regular /></button>
     </header>
   );
 }

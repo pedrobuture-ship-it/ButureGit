@@ -4,6 +4,7 @@ import { api, mensagemDe } from '../api';
 import { useCentral } from '../central';
 import type { Antiga, Repo } from '../tipos';
 import { haQuanto } from '../util';
+import { tx, local } from '../i18n';
 
 const PRIMEIRAS = 10;
 
@@ -36,8 +37,8 @@ function Conversas({ repo }: { repo: Repo }) {
   }, [repo.id, marca]);
 
   if (erro) return <div className="fraco">{erro}</div>;
-  if (!lista) return <Spinner size="tiny" label="Procurando conversas…" />;
-  if (!lista.length) return <div className="fraco">Nenhuma conversa guardada neste computador para este projeto.</div>;
+  if (!lista) return <Spinner size="tiny" label={tx('Procurando conversas…')} />;
+  if (!lista.length) return <div className="fraco">{tx('Nenhuma conversa guardada neste computador para este projeto.')}</div>;
 
   const termo = busca.trim().toLowerCase();
   const achadas = lista.filter((c) => !termo || `${c.titulo} ${c.ferramentaNome}`.toLowerCase().includes(termo));
@@ -46,7 +47,7 @@ function Conversas({ repo }: { repo: Repo }) {
 
   return (
     <div className="conversas">
-      {lista.length > PRIMEIRAS && <SearchBox aria-label="Procurar conversa" placeholder="Procurar conversa" value={busca} onChange={(_, d) => setBusca(d.value)} />}
+      {lista.length > PRIMEIRAS && <SearchBox aria-label={tx('Procurar conversa')} placeholder={tx('Procurar conversa')} value={busca} onChange={(_, d) => setBusca(d.value)} />}
       <ul>
         {visiveis.map((c) => {
           const viva = vivas.find((s) => s.sessaoId === c.id);
@@ -58,17 +59,17 @@ function Conversas({ repo }: { repo: Repo }) {
               </div>
               {viva ? (
                 viva.terminal !== null || viva.conectavel
-                  ? <Button size="small" onClick={() => void central.conectar(viva)}>Abrir</Button>
-                  : <span className="fraco">aberta em outro terminal</span>
+                  ? <Button size="small" onClick={() => void central.conectar(viva)}>{tx('Abrir')}</Button>
+                  : <span className="fraco">{tx('aberta em outro terminal')}</span>
               ) : (
-                <Button size="small" aria-label={`Retomar ${c.titulo}`} onClick={() => void central.retomarAntiga(c, repo.id)}>Retomar</Button>
+                <Button size="small" aria-label={tx('Retomar {0}', c.titulo)} onClick={() => void central.retomarAntiga(c, repo.id)}>{tx('Retomar')}</Button>
               )}
             </li>
           );
         })}
       </ul>
-      {!achadas.length && <div className="fraco">Nada com “{busca}”.</div>}
-      {visiveis.length < achadas.length && <Button size="small" appearance="subtle" onClick={() => setTodas(true)}>Mostrar todas ({achadas.length})</Button>}
+      {!achadas.length && <div className="fraco">{tx('Nada com “{0}”.', busca)}</div>}
+      {visiveis.length < achadas.length && <Button size="small" appearance="subtle" onClick={() => setTodas(true)}>{tx('Mostrar todas ({0})', achadas.length)}</Button>}
     </div>
   );
 }
@@ -85,23 +86,23 @@ export function ResumoProjeto({ repo }: { repo: Repo }) {
       }}
     >
       <AccordionItem value="info" className="painel">
-        <AccordionHeader expandIconPosition="end">Informações do repositório</AccordionHeader>
+        <AccordionHeader expandIconPosition="end">{tx('Informações do repositório')}</AccordionHeader>
         <AccordionPanel>
           <dl className="resumo">
-            {repo.erro && <><dt>Erro do git</dt><dd>{repo.erro}</dd></>}
-            <dt>Caminho</dt><dd>{repo.caminho}</dd>
-            <dt>Remoto</dt><dd>{repo.remoto ?? 'nenhum'}</dd>
-            <dt>Commits</dt><dd>{repo.commits.toLocaleString('pt-BR')}</dd>
-            <dt>Último commit</dt><dd>{haQuanto(repo.ultimoCommit)}</dd>
-            <dt>Último fetch</dt><dd>{repo.ultimoFetch ? haQuanto(repo.ultimoFetch) : 'nunca'} <span className="fraco">("sem push" é comparado com ele)</span></dd>
-            <dt>Tarefas</dt><dd>{repo.tarefasAbertas} abertas de {repo.tarefasTotal}</dd>
-            {repo.worktrees.length > 0 && <><dt>Worktrees</dt><dd>{repo.worktrees.map((w) => <div key={w}>{w}</div>)}</dd></>}
-            <dt>Tarefas e notas</dt><dd>{repo.notasNoRepo ? `${repo.caminho}/ButureGitNotes/` : `dados/${repo.id}/`}</dd>
+            {repo.erro && <><dt>{tx('Erro do git')}</dt><dd>{repo.erro}</dd></>}
+            <dt>{tx('Caminho')}</dt><dd>{repo.caminho}</dd>
+            <dt>{tx('Remoto')}</dt><dd>{repo.remoto ?? tx('nenhum')}</dd>
+            <dt>{tx('Commits')}</dt><dd>{repo.commits.toLocaleString(local())}</dd>
+            <dt>{tx('Último commit')}</dt><dd>{haQuanto(repo.ultimoCommit)}</dd>
+            <dt>{tx('Último fetch')}</dt><dd>{repo.ultimoFetch ? haQuanto(repo.ultimoFetch) : tx('nunca')} <span className="fraco">{tx('("sem push" é comparado com ele)')}</span></dd>
+            <dt>{tx('Tarefas')}</dt><dd>{tx('{0} abertas de {1}', repo.tarefasAbertas, repo.tarefasTotal)}</dd>
+            {repo.worktrees.length > 0 && <><dt>{tx('Worktrees')}</dt><dd>{repo.worktrees.map((w) => <div key={w}>{w}</div>)}</dd></>}
+            <dt>{tx('Tarefas e notas')}</dt><dd>{repo.notasNoRepo ? `${repo.caminho}/ButureGitNotes/` : `dados/${repo.id}/`}</dd>
           </dl>
         </AccordionPanel>
       </AccordionItem>
       <AccordionItem value="conversas" className="painel">
-        <AccordionHeader expandIconPosition="end">Conversas com IA</AccordionHeader>
+        <AccordionHeader expandIconPosition="end">{tx('Conversas com IA')}</AccordionHeader>
         <AccordionPanel>{abertos.includes('conversas') && <Conversas repo={repo} />}</AccordionPanel>
       </AccordionItem>
     </Accordion>

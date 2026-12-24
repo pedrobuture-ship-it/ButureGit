@@ -2,6 +2,7 @@ import { Badge } from '@fluentui/react-components';
 import { CalendarLtr12Regular, Warning12Regular } from '@fluentui/react-icons';
 import type { Item, Prioridade } from '../tipos';
 import { dataCurta, isoDe, PRIORIDADES, STATUS } from '../util';
+import { tx } from '../i18n';
 
 const CORES: Record<Prioridade, 'danger' | 'warning' | 'informative' | 'subtle'> = {
   urgente: 'danger',
@@ -32,10 +33,10 @@ export function SelosTarefa({ tarefa, branches }: { tarefa: Item; branches?: str
       {tarefa.branch && (
         <span className="fraco">
           {tarefa.branch}
-          {branches && !branches.includes(tarefa.branch) ? ' (branch removida)' : ''}
+          {branches && !branches.includes(tarefa.branch) ? tx(' (branch removida)') : ''}
         </span>
       )}
-      {tarefa.aviso && <Badge appearance="tint" color="danger" icon={<Warning12Regular />}>Arquivo com problema</Badge>}
+      {tarefa.aviso && <Badge appearance="tint" color="danger" icon={<Warning12Regular />}>{tx('Arquivo com problema')}</Badge>}
     </span>
   );
 }

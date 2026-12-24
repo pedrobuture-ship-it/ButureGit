@@ -250,7 +250,12 @@ impl Servico {
     /// Texto para o terminal da IA. Quem aperta Enter é a pessoa.
     pub fn pedido_documentos(&self, projeto: &str, nomes: &[String]) -> Resultado<String> {
         let caminhos = self.caminhos_documentos(projeto, nomes)?;
-        let abertura = if caminhos.len() == 1 { "Veja este arquivo:" } else { "Veja estes arquivos:" };
+        let um = caminhos.len() == 1;
+        let abertura = if um {
+            crate::idioma::escolher("Veja este arquivo:", "Look at this file:")
+        } else {
+            crate::idioma::escolher("Veja estes arquivos:", "Look at these files:")
+        };
         Ok(format!("{abertura}\n{}", caminhos.iter().map(|c| format!("- \"{c}\"")).collect::<Vec<_>>().join("\n")))
     }
 
@@ -277,6 +282,11 @@ impl Servico {
         if linhas.is_empty() {
             return Err(msg("Não consegui tirar quadros deste vídeo."));
         }
-        Ok(format!("Quadros do vídeo \"{nome}\", em ordem, com o tempo de cada um:\n{}", linhas.join("\n")))
+        let linhas = linhas.join("\n");
+        Ok(if crate::idioma::ingles() {
+            format!("Frames from the video \"{nome}\", in order, each with its time:\n{linhas}")
+        } else {
+            format!("Quadros do vídeo \"{nome}\", em ordem, com o tempo de cada um:\n{linhas}")
+        })
     }
 }

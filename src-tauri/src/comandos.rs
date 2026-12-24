@@ -69,6 +69,11 @@ pub async fn config_ler(estado: State<'_, Estado>) -> Resposta<Config> {
 }
 
 #[tauri::command]
+pub async fn definir_idioma(estado: State<'_, Estado>, lingua: String) -> Resposta<()> {
+    em_segundo_plano(estado, move |s| s.definir_idioma(&lingua)).await
+}
+
+#[tauri::command]
 pub async fn config_salvar(app: AppHandle, estado: State<'_, Estado>, config: Config) -> Resposta<()> {
     em_segundo_plano(estado, move |s| s.salvar_config(config)).await?;
     crate::ligar_vigia(&app);

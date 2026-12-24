@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Locator } from '@playwright/test';
+import { en } from '../src/idiomas/en';
 
 /** Troca o lado Rust por um simulado, direto no ponto por onde o Tauri conversa. */
 async function abrir(page: Page, opcoes: { convite?: boolean; semRepos?: boolean; escritorio?: boolean } = {}) {
@@ -303,7 +304,7 @@ async function abrir(page: Page, opcoes: { convite?: boolean; semRepos?: boolean
     };
   }, opcoes);
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Visão geral' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^(Visão geral|Overview)$/ })).toBeVisible();
   return erros;
 }
 
@@ -1252,7 +1253,7 @@ const menuDoMascote = async (page: Page, opcao: string) => {
 const balao = (page: Page) => page.locator('.balao-mascote');
 const tour = (page: Page) => page.getByRole('dialog', { name: 'Tour guiado' });
 /** O que o tour e o menu podem chamar: só leitura, e a visita ao trocar de projeto. */
-const SO_LEITURA = /^(plugin:.*|config_ler|panorama|lateral|mudar_lateral|painel_sessoes|itens|todas_tarefas|historico|commit|diff|revisoes|vinculos_perdidos|alteracoes|diff_alteracao|conversas|github|uso|notas_recentes|terminais_ocupados|destino_das_notas|ler_anexo|tocar_som|falar_som|dancar_som)$/;
+const SO_LEITURA = /^(plugin:.*|config_ler|panorama|lateral|mudar_lateral|painel_sessoes|itens|todas_tarefas|historico|commit|diff|revisoes|vinculos_perdidos|alteracoes|diff_alteracao|conversas|github|uso|notas_recentes|terminais_ocupados|destino_das_notas|ler_anexo|tocar_som|falar_som|dancar_som|definir_idioma)$/;
 
 async function nadaGravado(page: Page) {
   const feitas = await page.evaluate(() => (window as any).__simulado.estado.chamadas as { cmd: string; args: any }[]);
@@ -1833,4 +1834,55 @@ test('sons: a IA que passa a esperar chama uma vez, e o erro tem o seu som', asy
   await trocarComando(page, 'panorama', 0, 'Disco sumiu');
   await atualizarTudo(page);
   await expect.poll(() => sons(page)).toContain('erro');
+});
+
+test.describe('em inglês', () => {
+  test.use({ locale: 'en-US' });
+
+  // Texto ou dica na tela que ainda seja exatamente o português de uma frase do dicionário.
+  const emPortugues = async (page: Page) => {
+    const naTela = await page.evaluate(() => {
+      const achados: string[] = [];
+      const andar = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (andar.nextNode()) achados.push(andar.currentNode.textContent ?? '');
+      for (const el of document.body.querySelectorAll('[title],[aria-label],[placeholder]')) {
+        for (const a of ['title', 'aria-label', 'placeholder']) achados.push(el.getAttribute(a) ?? '');
+      }
+      return achados.map((s) => s.trim()).filter(Boolean);
+    });
+    return naTela.filter((s) => en[s] !== undefined && en[s] !== s);
+  };
+
+  test('idiomas: as telas não mostram português', async ({ page }) => {
+    const erros = await abrir(page, { escritorio: true });
+    const achados: string[] = [];
+    const ver = async (tela: string) => {
+      await page.waitForTimeout(400);
+      achados.push(...(await emPortugues(page)).map((s) => `${tela}: ${s}`));
+      if (process.env.FOTOS) await page.screenshot({ path: `${process.env.FOTOS}/en-${tela}.png` });
+    };
+    await ver('overview');
+    await page.getByRole('button', { name: 'Table', exact: true }).or(page.getByRole('radio', { name: 'Table' })).first().click();
+    await ver('table');
+    for (const [nome, rotulo] of [['tasks', /^Tasks$/], ['search', /^Search$/], ['sessions', /^Sessions/], ['help', /^Help$/], ['settings', /^Settings$/]] as const) {
+      await page.getByRole('button', { name: rotulo }).or(page.getByRole('link', { name: rotulo })).first().click();
+      await ver(nome);
+    }
+    await page.getByText('alfa', { exact: true }).first().click();
+    for (const aba of [/^Summary/, /^Changes/, /^Commits/, /^Tasks/, /^Notes/, /^Documents/, /^Branches/]) {
+      await page.getByRole('tab', { name: aba }).click();
+      await ver(`project-${aba.source.slice(1).toLowerCase()}`);
+    }
+    expect(achados).toEqual([]);
+    expect(erros).toEqual([]);
+  });
+
+  test('idiomas: trocar nas configurações muda a tela na hora e é lembrado', async ({ page }) => {
+    await abrir(page);
+    await page.getByRole('button', { name: /^Settings$/ }).first().click();
+    await page.getByRole('radio', { name: 'Português' }).click();
+    await expect(page.getByRole('heading', { name: 'Aparência' })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('button', { name: /^Configurações$/ }).first()).toBeVisible();
+  });
 });

@@ -6,6 +6,7 @@ import type { Edicao, Item, Repo } from '../tipos';
 import { AcoesDeSessao } from './AcoesDeSessao';
 import { Confirmacao } from './Confirmacao';
 import { Editor } from './Editor';
+import { tx } from '../i18n';
 
 /** O editor avisa quem o abriu, em vez de avisar o app direto. */
 export function EditorIsolado({ aoSujar, ...props }: Parameters<typeof Editor>[0] & { aoSujar: (v: boolean) => void }) {
@@ -43,7 +44,7 @@ export function JanelaTarefa({ repo, item, inicial, aoSalvar, aoFechar, aoVerCom
   const aoSujar = useRef((v: boolean) => { setSujo(v); marcarSujo(v); }).current;
 
   async function sair(depois: () => void) {
-    if (sujo && !(await perguntar({ titulo: 'Descartar alterações?', texto: 'O que você editou ainda não foi salvo.', confirmar: 'Descartar' }))) return;
+    if (sujo && !(await perguntar({ titulo: tx('Descartar alterações?'), texto: tx('O que você editou ainda não foi salvo.'), confirmar: tx('Descartar') }))) return;
     aoSujar(false);
     depois();
   }
@@ -53,8 +54,8 @@ export function JanelaTarefa({ repo, item, inicial, aoSalvar, aoFechar, aoVerCom
       <Dialog open onOpenChange={(_, d) => !d.open && void sair(aoFechar)}>
         <DialogSurface className="janela-tarefa">
           <DialogBody>
-            <DialogTitle action={<Button appearance="subtle" aria-label="Fechar a janela" icon={<Dismiss20Regular />} onClick={() => void sair(aoFechar)} />}>
-              {nova ? 'Nova tarefa' : 'Tarefa'}
+            <DialogTitle action={<Button appearance="subtle" aria-label={tx('Fechar a janela')} icon={<Dismiss20Regular />} onClick={() => void sair(aoFechar)} />}>
+              {nova ? tx('Nova tarefa') : tx('Tarefa')}
             </DialogTitle>
             <DialogContent>
               <EditorIsolado

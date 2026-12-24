@@ -9,6 +9,7 @@ import { SeloSituacao } from '../componentes/SelosSessao';
 import { useApp } from '../contexto';
 import type { Ferramenta, Sessao } from '../tipos';
 import { haQuanto, semAcento } from '../util';
+import { tx, local } from '../i18n';
 
 const POR_VEZ = 10;
 
@@ -17,7 +18,7 @@ function Alfinete({ sessao, nome, fixada }: { sessao: string; nome: string; fixa
   return (
     <Button
       size="small" appearance="subtle" icon={fixada ? <Pin16Filled /> : <Pin16Regular />} aria-pressed={fixada}
-      aria-label={`Fixar a conversa ${nome}`} title={fixada ? 'Desafixar a conversa' : 'Fixar a conversa'}
+      aria-label={tx('Fixar a conversa {0}', nome)} title={fixada ? tx('Desafixar a conversa') : tx('Fixar a conversa')}
       onClick={() => void central.mudarLateral({ acao: 'fixarConversa', sessao, fixar: !fixada })}
     />
   );
@@ -41,27 +42,27 @@ function Cartao({ s, repoCaminho }: { s: Sessao; repoCaminho?: string }) {
         <SeloSituacao situacao={s.situacao} />
         <span style={{ flex: 1 }} />
         {guardada && <Alfinete sessao={guardada.sessao} nome={nome} fixada={guardada.fixada} />}
-        {abrir && <Button size="small" appearance="primary" onClick={() => void central.conectar(s)}>Abrir</Button>}
-        {trazer && !esperandoSair && <Button size="small" onClick={() => central.setTrazendo(s)}>Trazer para cá</Button>}
+        {abrir && <Button size="small" appearance="primary" onClick={() => void central.conectar(s)}>{tx('Abrir')}</Button>}
+        {trazer && !esperandoSair && <Button size="small" onClick={() => central.setTrazendo(s)}>{tx('Trazer para cá')}</Button>}
       </div>
       <div className="fraco">
         {s.ferramentaNome}
         {s.inicio ? ` · ${haQuanto(s.inicio / 1000)}` : ''}
         {sub ? ` · ${sub}` : ''}
       </div>
-      {s.esperando && <div>Esperando: {s.esperando}</div>}
+      {s.esperando && <div>{tx('Esperando: {0}', s.esperando)}</div>}
       {s.copias > 1 && (
         <MessageBar intent="warning" layout="multiline">
-          <MessageBarBody>Aberta em {s.copias} lugares. Uma janela não vê o que a outra faz: feche uma delas.</MessageBarBody>
+          <MessageBarBody>{tx('Aberta em {0} lugares. Uma janela não vê o que a outra faz: feche uma delas.', s.copias)}</MessageBarBody>
         </MessageBar>
       )}
       {esperandoSair ? (
         <MessageBar layout="multiline">
-          <MessageBarBody><Spinner size="extra-tiny" /> Saia dela no outro terminal (/exit). Assim que sair, ela abre aqui.</MessageBarBody>
-          <MessageBarActions><Button size="small" onClick={() => central.setTrazendo(null)}>Cancelar</Button></MessageBarActions>
+          <MessageBarBody><Spinner size="extra-tiny" />{' '}{tx('Saia dela no outro terminal (/exit). Assim que sair, ela abre aqui.')}</MessageBarBody>
+          <MessageBarActions><Button size="small" onClick={() => central.setTrazendo(null)}>{tx('Cancelar')}</Button></MessageBarActions>
         </MessageBar>
       ) : (
-        !abrir && s.instrucao && s.viva && <div className="fraco">Aberta em outro terminal.</div>
+        !abrir && s.instrucao && s.viva && <div className="fraco">{tx('Aberta em outro terminal.')}</div>
       )}
     </article>
   );
@@ -101,7 +102,7 @@ export function Sessoes() {
   // Só dá para escolher o que aparece em alguma sessão ou conversa.
   const projetos = panorama.repos
     .filter((r) => r.id === filtros.projeto || sessoes.some((s) => s.projeto === r.id) || fechadas.some((c) => c.projeto === r.id))
-    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    .sort((a, b) => a.nome.localeCompare(b.nome, local()));
   const ferramentas = new Map<Ferramenta, string>(sessoes.map((s) => [s.ferramenta, s.ferramentaNome]));
   if (fechadas.length) ferramentas.set('claude', 'Claude Code');
   const filtrando = JSON.stringify(filtros) !== JSON.stringify(SEM_FILTROS);
@@ -109,34 +110,34 @@ export function Sessoes() {
   return (
     <div className="pagina" data-guia="pagina">
       <div className="cabecalho">
-        <h1>Sessões</h1>
-        <Button appearance="primary" icon={<Add20Regular />} disabled={!panorama.repos.length} onClick={() => central.setNova({})}>Nova sessão</Button>
+        <h1>{tx('Sessões')}</h1>
+        <Button appearance="primary" icon={<Add20Regular />} disabled={!panorama.repos.length} onClick={() => central.setNova({})}>{tx('Nova sessão')}</Button>
       </div>
       <FaixaFixados />
       <div className="filtros-sessoes">
-        <SearchBox aria-label="Buscar nas conversas" placeholder="Buscar conversa, projeto ou pasta" value={filtros.busca} onChange={(_, d) => mudar({ busca: d.value })} />
-        <Select aria-label="Filtrar por projeto" value={filtros.projeto} onChange={(_, d) => mudar({ projeto: d.value })}>
-          <option value="">Todos os projetos</option>
+        <SearchBox aria-label={tx('Buscar nas conversas')} placeholder={tx('Buscar conversa, projeto ou pasta')} value={filtros.busca} onChange={(_, d) => mudar({ busca: d.value })} />
+        <Select aria-label={tx('Filtrar por projeto')} value={filtros.projeto} onChange={(_, d) => mudar({ projeto: d.value })}>
+          <option value="">{tx('Todos os projetos')}</option>
           {projetos.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}
         </Select>
-        <Select aria-label="Filtrar por ferramenta" value={filtros.ferramenta} onChange={(_, d) => mudar({ ferramenta: d.value as Ferramenta | '' })}>
-          <option value="">Todas as ferramentas</option>
+        <Select aria-label={tx('Filtrar por ferramenta')} value={filtros.ferramenta} onChange={(_, d) => mudar({ ferramenta: d.value as Ferramenta | '' })}>
+          <option value="">{tx('Todas as ferramentas')}</option>
           {[...ferramentas].map(([f, nome]) => <option key={f} value={f}>{nome}</option>)}
         </Select>
-        {filtrando && <Button appearance="subtle" onClick={() => central.setFiltrosSessoes(SEM_FILTROS)}>Limpar filtros</Button>}
+        {filtrando && <Button appearance="subtle" onClick={() => central.setFiltrosSessoes(SEM_FILTROS)}>{tx('Limpar filtros')}</Button>}
       </div>
-      <TabList selectedValue={filtros.situacao} onTabSelect={(_, d) => mudar({ situacao: d.value as FiltrosSessoes['situacao'] })} aria-label="Filtrar sessões">
-        <Tab value="todas">Todas ({achadas.length})</Tab>
-        <Tab value="esperando">Esperando você ({achadas.filter((s) => s.situacao === 'esperando').length})</Tab>
-        <Tab value="trabalhando">Trabalhando ({achadas.filter((s) => s.situacao === 'trabalhando').length})</Tab>
+      <TabList selectedValue={filtros.situacao} onTabSelect={(_, d) => mudar({ situacao: d.value as FiltrosSessoes['situacao'] })} aria-label={tx('Filtrar sessões')}>
+        <Tab value="todas">{tx('Todas ({0})', achadas.length)}</Tab>
+        <Tab value="esperando">{tx('Esperando você ({0})', achadas.filter((s) => s.situacao === 'esperando').length)}</Tab>
+        <Tab value="trabalhando">{tx('Trabalhando ({0})', achadas.filter((s) => s.situacao === 'trabalhando').length)}</Tab>
       </TabList>
       {aviso && <MessageBar intent="warning"><MessageBarBody>{aviso}</MessageBarBody></MessageBar>}
-      {apps.length > 0 && <div className="fraco">Aplicativos de IA abertos (sem como saber o projeto): {apps.join(', ')}.</div>}
+      {apps.length > 0 && <div className="fraco">{tx('Aplicativos de IA abertos (sem como saber o projeto): {0}.', apps.join(', '))}</div>}
       {visiveis.some((s) => s.viva) && <SalaReuniao sessoes={visiveis.filter((s) => s.viva)} />}
       {visiveis.length === 0 && (
         <div className="painel vazio">
           <CenaVazia cena={filtrando ? 'lupa' : 'folga'}>
-            {filtros.situacao !== 'todas' ? 'Nenhuma sessão nesta situação.' : filtrando ? 'Nenhuma sessão aberta com esses filtros.' : 'Nenhuma sessão de IA aberta agora.'}
+            {filtros.situacao !== 'todas' ? tx('Nenhuma sessão nesta situação.') : filtrando ? tx('Nenhuma sessão aberta com esses filtros.') : tx('Nenhuma sessão de IA aberta agora.')}
           </CenaVazia>
         </div>
       )}
@@ -146,16 +147,16 @@ export function Sessoes() {
         return (
           <section key={id} className="grupo-sessoes">
             <div className="linha-flex titulo-grupo">
-              <h2>{repo?.nome ?? 'Outras pastas'} <span className="fraco">{lista.length}</span></h2>
+              <h2>{repo?.nome ?? tx('Outras pastas')} <span className="fraco">{lista.length}</span></h2>
               {repo && (
                 <>
                   <Button
                     size="small" appearance="subtle" icon={fixado ? <Pin16Filled /> : <Pin16Regular />} aria-pressed={fixado}
-                    aria-label={`Fixar o projeto ${repo.nome}`} title={fixado ? 'Desafixar o projeto' : 'Fixar o projeto'}
+                    aria-label={tx('Fixar o projeto {0}', repo.nome)} title={fixado ? tx('Desafixar o projeto') : tx('Fixar o projeto')}
                     onClick={() => void central.mudarLateral({ acao: 'fixar', projeto: repo.id, fixar: !fixado })}
                   />
                   <Button
-                    size="small" appearance="subtle" icon={<Add16Regular />} aria-label={`Outra sessão em ${repo.nome}`} title="Nova sessão neste projeto"
+                    size="small" appearance="subtle" icon={<Add16Regular />} aria-label={tx('Outra sessão em {0}', repo.nome)} title={tx('Nova sessão neste projeto')}
                     onClick={() => void central.novaRapida(repo.id, repo.nome)}
                   />
                 </>
@@ -166,8 +167,8 @@ export function Sessoes() {
         );
       })}
       {mostrarRecentes && (
-        <section className="grupo-sessoes" aria-label="Conversas recentes">
-          <h2>Recentes</h2>
+        <section className="grupo-sessoes" aria-label={tx('Conversas recentes')}>
+          <h2>{tx('Recentes')}</h2>
           <div className="painel">
             {encerradas.slice(0, quantas).map((c) => (
               <article key={c.sessao} className="sessao" aria-label={c.nome}>
@@ -175,13 +176,13 @@ export function Sessoes() {
                   <strong>{c.nome}</strong>
                   <span style={{ flex: 1 }} />
                   <Alfinete sessao={c.sessao} nome={c.nome} fixada={c.fixada} />
-                  <Button size="small" onClick={() => void central.retomarConversa(c.sessao, c.nome, c.projeto)}>Retomar</Button>
+                  <Button size="small" onClick={() => void central.retomarConversa(c.sessao, c.nome, c.projeto)}>{tx('Retomar')}</Button>
                 </div>
-                <div className="fraco">Claude Code · {haQuanto(c.visto / 1000)} · {repoDe(c.projeto)?.nome ?? c.pasta}</div>
+                <div className="fraco">{tx('Claude Code · {0} · {1}', haQuanto(c.visto / 1000), repoDe(c.projeto)?.nome ?? c.pasta)}</div>
               </article>
             ))}
           </div>
-          {encerradas.length > quantas && <Button appearance="subtle" onClick={() => setQuantas((q) => q + POR_VEZ)}>Mostrar mais</Button>}
+          {encerradas.length > quantas && <Button appearance="subtle" onClick={() => setQuantas((q) => q + POR_VEZ)}>{tx('Mostrar mais')}</Button>}
         </section>
       )}
     </div>

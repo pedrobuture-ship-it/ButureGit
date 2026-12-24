@@ -38,6 +38,7 @@ import { IconeProjeto } from '../icones';
 import { tocar } from '../sons';
 import type { Aba, Commit, Item, Repo, Sessao } from '../tipos';
 import { estaParado, haQuanto, ordenarTarefas } from '../util';
+import { tx, local } from '../i18n';
 
 /** Medidas de uma baia, em pontos do desenho. */
 const LARGURA = 380;
@@ -130,16 +131,16 @@ function useFeito(projeto: string, baia: React.RefObject<HTMLDivElement | null>)
 /** O que o andar tem a dizer, em etiquetas. A cor só repete o texto. */
 function avisos({ r, estado, sessao }: Projeto): [string, string][] {
   const lista: [string, string][] = [];
-  if (estado === 'acenando') lista.push(['IA espera você', 'espera']);
-  else if (estado === 'codando') lista.push(['IA codando', 'ia']);
-  else if (sessao) lista.push(['IA aberta', 'ia']);
-  if (r.erro) lista.push(['Erro', 'grave']);
-  else if (r.commits === 0) lista.push(['Nenhum commit', 'atencao']);
-  if (r.alteracoes) lista.push([`${r.alteracoes} sem commit`, 'atencao']);
-  if (r.semPush) lista.push([`${r.semPush} sem push`, 'atencao']);
-  if (!r.remoto && !r.erro) lista.push(['Sem remoto', 'grave']);
-  if (estado === 'dormindo') lista.push([`Parado ${haQuanto(r.ultimoCommit)}`, '']);
-  return lista.length ? lista : [['Em dia', 'certo']];
+  if (estado === 'acenando') lista.push([tx('IA espera você'), 'espera']);
+  else if (estado === 'codando') lista.push([tx('IA codando'), 'ia']);
+  else if (sessao) lista.push([tx('IA aberta'), 'ia']);
+  if (r.erro) lista.push([tx('Erro'), 'grave']);
+  else if (r.commits === 0) lista.push([tx('Nenhum commit'), 'atencao']);
+  if (r.alteracoes) lista.push([tx('{0} sem commit', r.alteracoes), 'atencao']);
+  if (r.semPush) lista.push([tx('{0} sem push', r.semPush), 'atencao']);
+  if (!r.remoto && !r.erro) lista.push([tx('Sem remoto'), 'grave']);
+  if (estado === 'dormindo') lista.push([tx('Parado {0}', haQuanto(r.ultimoCommit)), '']);
+  return lista.length ? lista : [[tx('Em dia'), 'certo']];
 }
 
 /** O último commit, lido só quando a baia aparece na tela: são muitos projetos. */
@@ -159,8 +160,8 @@ function UltimoCommit({ r, abrir }: { r: Repo; abrir: (commit?: string) => void 
   }, [r.id, r.commits, r.ultimoCommit]);
   return (
     <button ref={papel} className="papel" title={commit ? `${commit.titulo} · ${commit.autor}` : undefined} onClick={() => abrir(commit?.hash)}>
-      <small>Último commit</small>
-      <span className="titulo-papel">{r.commits === 0 ? 'Nenhum ainda' : commit?.titulo}</span>
+      <small>{tx('Último commit')}</small>
+      <span className="titulo-papel">{r.commits === 0 ? tx('Nenhum ainda') : commit?.titulo}</span>
       {r.commits > 0 && <small>{haQuanto(r.ultimoCommit)}</small>}
     </button>
   );
@@ -169,16 +170,16 @@ function UltimoCommit({ r, abrir }: { r: Repo; abrir: (commit?: string) => void 
 /** O quadro de cortiça: até duas tarefas abertas ou, sem nenhuma, o último commit. */
 function Quadro({ r, tarefas, abrir, verCommit }: { r: Repo; tarefas: Item[]; abrir: (aba: Aba, arquivo?: string) => void; verCommit: (commit?: string) => void }) {
   return (
-    <div className="quadro" role="group" aria-label={`Quadro de ${r.nome}`} style={{ ...em(212, 46, 155, 146), borderImageSource: `url(${mural})` }}>
+    <div className="quadro" role="group" aria-label={tx('Quadro de {0}', r.nome)} style={{ ...em(212, 46, 155, 146), borderImageSource: `url(${mural})` }}>
       {tarefas.length === 0 ? <UltimoCommit r={r} abrir={verCommit} /> : tarefas.slice(0, 2).map((t) => (
         <button key={t.arquivo} className={t.prioridade === 'urgente' || t.prioridade === 'alta' ? 'post-it urgente' : 'post-it'} title={t.titulo} onClick={() => abrir('tarefas', t.arquivo)}>
           <span>{t.titulo}</span>
         </button>
       ))}
       <div className="rodape-quadro">
-        <button className="ficha corta" title={`Branch: ${r.branch ?? 'HEAD solto'}`} onClick={() => abrir('branches')}>{r.branch ?? 'HEAD solto'}</button>
+        <button className="ficha corta" title={tx('Branch: {0}', r.branch ?? tx('HEAD solto'))} onClick={() => abrir('branches')}>{r.branch ?? tx('HEAD solto')}</button>
         {tarefas.length > 2 && (
-          <button className="ficha mais" aria-label={`Mais ${tarefas.length - 2} tarefas de ${r.nome}`} onClick={() => abrir('tarefas')}>+{tarefas.length - 2}</button>
+          <button className="ficha mais" aria-label={tx('Mais {0} tarefas de {1}', tarefas.length - 2, r.nome)} onClick={() => abrir('tarefas')}>+{tarefas.length - 2}</button>
         )}
       </div>
     </div>
@@ -197,16 +198,16 @@ function Baia({ p, parede, periodo, tarefas, apagada }: { p: Projeto; parede: nu
   const resumo = `${r.nome}: ${r.commits} commits, ${r.notas} notas, ${r.documentos} documentos, ${lista.map(([texto]) => texto).join(', ')}`;
 
   return (
-    <div ref={baia} role="group" aria-label={`Baia de ${r.nome}`} className={`baia parede-${parede}${apagada ? ' apagada' : ''}`}>
+    <div ref={baia} role="group" aria-label={tx('Baia de {0}', r.nome)} className={`baia parede-${parede}${apagada ? ' apagada' : ''}`}>
       <Fundo de="parede" />
       <span className="tinta" />
       <Peca src={JANELAS[periodo]} x={10} y={10} w={54} />
       {estado === 'dormindo' && <span className="penumbra" />}
-      <button className="alvo baia-toda" style={em(0, 0, LARGURA, ALTURA)} aria-label={`Abrir ${r.nome}`} title={resumo} onClick={() => abrir('resumo')} />
+      <button className="alvo baia-toda" style={em(0, 0, LARGURA, ALTURA)} aria-label={tx('Abrir {0}', r.nome)} title={resumo} onClick={() => abrir('resumo')} />
       <span className="placa-baia">
         <IconeProjeto nome={central.lateral.icones[r.id]} />
         <span className="corta">{r.nome}</span>
-        {r.favorito && <Star16Filled className="estrela" aria-label="Favorito" />}
+        {r.favorito && <Star16Filled className="estrela" aria-label={tx('Favorito')} />}
       </span>
       <Quadro r={r} tarefas={tarefas} abrir={abrir} verCommit={(commit) => void ir({ tela: 'projeto', id: r.id, aba: 'commits', commit })} />
       {!r.remoto && !r.erro && <Peca src={tomada} x={336} y={204} w={28} />}
@@ -214,21 +215,21 @@ function Baia({ p, parede, periodo, tarefas, apagada }: { p: Projeto; parede: nu
       {periodo === 'noite' && estado !== 'dormindo' && <span className="luz" style={em(14, 44, 100, 100)} />}
       {sessao && (
         <button
-          className="alvo" style={em(82, 44, 90, 100)} aria-label={`Abrir a sessão de IA de ${r.nome}`}
-          title={estado === 'acenando' ? 'A IA espera você' : 'Abrir a sessão'} onClick={() => void central.conectar(sessao)}
+          className="alvo" style={em(82, 44, 90, 100)} aria-label={tx('Abrir a sessão de IA de {0}', r.nome)}
+          title={estado === 'acenando' ? tx('A IA espera você') : tx('Abrir a sessão')} onClick={() => void central.conectar(sessao)}
         />
       )}
       {r.alteracoes > 0 && (
         <>
           <Peca src={pilha} x={184} y={127} w={36} />
           <Peca src={folhas} x={26} y={232} w={96} />
-          <button className="alvo" style={em(26, 230, 96, 31)} aria-label={`Alterações de ${r.nome}: ${r.alteracoes}`} title={`${r.alteracoes} sem commit`} onClick={() => abrir('alteracoes')} />
+          <button className="alvo" style={em(26, 230, 96, 31)} aria-label={tx('Alterações de {0}: {1}', r.nome, r.alteracoes)} title={tx('{0} sem commit', r.alteracoes)} onClick={() => abrir('alteracoes')} />
         </>
       )}
       {r.semPush > 0 && (
         <>
           <Peca src={caixas.src} x={232} y={254 - caixas.h} w={caixas.w} />
-          <button className="alvo" style={em(232, 254 - caixas.h, caixas.w, caixas.h)} aria-label={`Sem push em ${r.nome}: ${r.semPush}`} title={`${r.semPush} sem push`} onClick={() => abrir('commits')} />
+          <button className="alvo" style={em(232, 254 - caixas.h, caixas.w, caixas.h)} aria-label={tx('Sem push em {0}: {1}', r.nome, r.semPush)} title={tx('{0} sem push', r.semPush)} onClick={() => abrir('commits')} />
         </>
       )}
       <span className="avisos" title={resumo}>{lista.map(([texto, tipo]) => <span key={texto} className={`aviso ${tipo}`}>{texto}</span>)}</span>
@@ -271,7 +272,7 @@ export function Escritorio({ repos, combina, filtrando }: { repos: Repo[]; combi
     const estado = esperando ? 'acenando' : codando ? 'codando' : !vivas.length && estaParado(r, config.diasParado) ? 'dormindo' : 'normal';
     return { r, estado, sessao: esperando ?? codando ?? vivas[0], cor: corDoProjeto(repos, r.id) };
   });
-  projetos.sort((a, b) => peso(a) - peso(b) || (b.r.ultimoCommit ?? 0) - (a.r.ultimoCommit ?? 0) || a.r.nome.localeCompare(b.r.nome, 'pt-BR'));
+  projetos.sort((a, b) => peso(a) - peso(b) || (b.r.ultimoCommit ?? 0) - (a.r.ultimoCommit ?? 0) || a.r.nome.localeCompare(b.r.nome, local()));
   // Com filtro, quem combina sobe e o resto fica no escuro.
   if (filtrando) projetos.sort((a, b) => Number(combina(b.r)) - Number(combina(a.r)));
 
@@ -282,7 +283,7 @@ export function Escritorio({ repos, combina, filtrando }: { repos: Repo[]; combi
   const escondidos = projetos.length - visiveis.length;
 
   return (
-    <div className={config.mascote === 'desligado' ? 'escritorio quieto' : 'escritorio'} role="region" aria-label="Escritório">
+    <div className={config.mascote === 'desligado' ? 'escritorio quieto' : 'escritorio'} role="region" aria-label={tx('Escritório')}>
       {visiveis.length > 0 && (
         <div className="predio">
           {/* A parede alterna de cor, para o olho separar os vizinhos. */}
@@ -298,10 +299,10 @@ export function Escritorio({ repos, combina, filtrando }: { repos: Repo[]; combi
       )}
       {!filtrando && (escondidos > 0 || todos) && (
         <Button appearance="subtle" onClick={() => setTodos(!todos)}>
-          {todos ? 'Recolher os parados' : `Mostrar mais ${escondidos} parado${escondidos === 1 ? '' : 's'}`}
+          {todos ? tx('Recolher os parados') : tx('Mostrar mais {0} parado{1}', escondidos, escondidos === 1 ? '' : 's')}
         </Button>
       )}
-      {repos.length === 0 && <div className="painel vazio">Nenhum repositório encontrado. Confira as pastas em Configurações.</div>}
+      {repos.length === 0 && <div className="painel vazio">{tx('Nenhum repositório encontrado. Confira as pastas em Configurações.')}</div>}
     </div>
   );
 }

@@ -23,6 +23,7 @@ import { Alteracoes } from './Alteracoes';
 import { Commits } from './Commits';
 import type { Aba, EntradaGitHub, Repo } from '../tipos';
 import { haQuanto } from '../util';
+import { tx, local } from '../i18n';
 
 function GitHub({ repo }: { repo: Repo }) {
   const { tentar } = useApp();
@@ -36,15 +37,15 @@ function GitHub({ repo }: { repo: Repo }) {
   return (
     <>
       <div className="linha-flex">
-        <Button appearance="primary" disabled={carregando} onClick={() => void carregar()}>{dados ? 'Atualizar' : 'Carregar issues e PRs'}</Button>
+        <Button appearance="primary" disabled={carregando} onClick={() => void carregar()}>{dados ? tx('Atualizar') : tx('Carregar issues e PRs')}</Button>
         {carregando && <Spinner size="tiny" />}
-        <span className="fraco">Usa o GitHub CLI (gh) e o login que você já tem nele.</span>
+        <span className="fraco">{tx('Usa o GitHub CLI (gh) e o login que você já tem nele.')}</span>
       </div>
-      {dados && ([['Pull requests abertos', dados.prs], ['Issues abertas', dados.issues]] as const).map(([nome, lista]) => (
+      {dados && ([[tx('Pull requests abertos'), dados.prs], [tx('Issues abertas'), dados.issues]] as const).map(([nome, lista]) => (
         <section key={nome}>
           <h2 style={{ fontSize: 16, margin: '0 0 8px' }}>{nome} <span className="fraco">{lista.length}</span></h2>
           <div className="painel lista">
-            {lista.length === 0 && <div className="vazio"><CenaVazia cena="folga" pequena>Nada aberto.</CenaVazia></div>}
+            {lista.length === 0 && <div className="vazio"><CenaVazia cena="folga" pequena>{tx('Nada aberto.')}</CenaVazia></div>}
             {lista.map((e) => (
               <button key={e.number} className="item" onClick={() => void tentar(() => api.abrirUrl(e.url))}>
                 <span>#{e.number} {e.title}</span>
@@ -64,7 +65,7 @@ function MaisAbas({ abas, escolher }: { abas: { valor: Aba; nome: string }[]; es
   return (
     <Menu>
       <MenuTrigger disableButtonEnhancement>
-        <Button ref={ref} appearance="subtle" icon={<MoreHorizontal20Regular />} aria-label="Mais abas" />
+        <Button ref={ref} appearance="subtle" icon={<MoreHorizontal20Regular />} aria-label={tx('Mais abas')} />
       </MenuTrigger>
       <MenuPopover>
         <MenuList>{abas.map((x) => <AbaEscondida key={x.valor} {...x} escolher={escolher} />)}</MenuList>
@@ -88,7 +89,7 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
   if (!repo) {
     return (
       <div className="pagina">
-        <div className="painel vazio">Este repositório não está mais na lista. <Button onClick={() => ir({ tela: 'geral' })}>Voltar</Button></div>
+        <div className="painel vazio">{tx('Este repositório não está mais na lista.')}{' '}<Button onClick={() => ir({ tela: 'geral' })}>{tx('Voltar')}</Button></div>
       </div>
     );
   }
@@ -100,7 +101,7 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
     const push = titulo === 'Push' ? { tipo: 'push' as const, projeto: repo!.nome } : null;
     if (push) encenar({ ...push, estado: 'indo' });
     try {
-      setSaida({ titulo: `${titulo} concluído`, texto: await acao() });
+      setSaida({ titulo: tx('{0} concluído', titulo), texto: await acao() });
       // O push já é percebido quando os números mudam.
       if (push) encenar({ ...push, estado: 'ok' });
       else reagir('baixou');
@@ -115,22 +116,22 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
 
   async function pull() {
     const ok = await perguntar({
-      titulo: 'Fazer pull?',
-      texto: `Atualiza a branch ${repo!.branch} em ${repo!.nome}. Só avança se não houver commits divergentes (--ff-only).`,
-      confirmar: 'Pull',
+      titulo: tx('Fazer pull?'),
+      texto: tx('Atualiza a branch {0} em {1}. Só avança se não houver commits divergentes (--ff-only).', repo!.branch, repo!.nome),
+      confirmar: tx('Pull'),
     });
-    if (ok) await remoto('Pull', () => api.pull(repo!.id));
+    if (ok) await remoto(tx('Pull'), () => api.pull(repo!.id));
   }
 
   async function push() {
     await tentar(async () => {
       const plano = await api.planejarPush(repo!.id);
       const ok = await perguntar({
-        titulo: 'Fazer push?',
-        texto: `Enviar ${plano.commits} commit(s) da branch ${plano.branch} para ${plano.remoto}/${plano.destino}.${plano.criaUpstream ? ' A branch passará a acompanhar esse destino.' : ''}`,
-        confirmar: 'Push',
+        titulo: tx('Fazer push?'),
+        texto: tx('Enviar {0} commit(s) da branch {1} para {2}/{3}.{4}', plano.commits, plano.branch, plano.remoto, plano.destino, plano.criaUpstream ? tx(' A branch passará a acompanhar esse destino.') : ''),
+        confirmar: tx('Push'),
       });
-      if (ok) await remoto('Push', () => api.push(repo!.id, plano));
+      if (ok) await remoto(tx('Push'), () => api.push(repo!.id, plano));
     });
   }
 
@@ -139,75 +140,75 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
   const ferramenta = central.painel.ferramentas.find((f) => f.instalada)?.ferramenta;
   const anteriores = central.anteriores.filter((x) => x.projeto === repo.id);
   const abas: { valor: Aba; nome: string }[] = [
-    { valor: 'resumo', nome: 'Resumo' },
-    { valor: 'alteracoes', nome: `Alterações (${repo.alteracoes})` },
-    { valor: 'commits', nome: `Commits (${repo.commits.toLocaleString('pt-BR')})` },
-    { valor: 'tarefas', nome: `Tarefas (${repo.tarefasAbertas})` },
-    { valor: 'notas', nome: `Notas (${repo.notas})` },
-    { valor: 'documentos', nome: `Documentos (${repo.documentos})` },
-    { valor: 'branches', nome: `Branches (${repo.branches.length})` },
+    { valor: 'resumo', nome: tx('Resumo') },
+    { valor: 'alteracoes', nome: tx('Alterações ({0})', repo.alteracoes) },
+    { valor: 'commits', nome: tx('Commits ({0})', repo.commits.toLocaleString(local())) },
+    { valor: 'tarefas', nome: tx('Tarefas ({0})', repo.tarefasAbertas) },
+    { valor: 'notas', nome: tx('Notas ({0})', repo.notas) },
+    { valor: 'documentos', nome: tx('Documentos ({0})', repo.documentos) },
+    { valor: 'branches', nome: tx('Branches ({0})', repo.branches.length) },
     ...(github ? [{ valor: 'github' as Aba, nome: 'GitHub' }] : []),
   ];
 
   return (
     <div className={aba === 'commits' || aba === 'alteracoes' ? 'pagina cheia' : 'pagina'}>
       <div className="cabecalho projeto">
-        <Button appearance="subtle" icon={<ArrowLeft20Regular />} aria-label="Voltar para a Visão geral" onClick={() => ir({ tela: 'geral' })} />
+        <Button appearance="subtle" icon={<ArrowLeft20Regular />} aria-label={tx('Voltar para a Visão geral')} onClick={() => ir({ tela: 'geral' })} />
         <h1 className="corta">{repo.nome}</h1>
-        <Badge appearance="outline" color="informative">{repo.branch ?? 'HEAD solto'}</Badge>
+        <Badge appearance="outline" color="informative">{repo.branch ?? tx('HEAD solto')}</Badge>
         <span style={{ flex: 1 }} />
         {ocupado && <Spinner size="tiny" aria-label={`${ocupado}…`} />}
         {repo.remoto && (
           <>
-            <Button appearance="subtle" icon={<ArrowDownload20Regular />} aria-label="Fetch" title="Fetch" disabled={!!ocupado} onClick={() => void remoto('Fetch', () => api.fetch(repo.id))} />
-            <Button appearance="subtle" icon={<ArrowDown20Regular />} aria-label="Pull" title="Pull" disabled={!!ocupado || !repo.branch} onClick={() => void pull()} />
-            <Button appearance="subtle" icon={<ArrowUp20Regular />} aria-label="Push" title="Push" disabled={!!ocupado || !repo.branch || !repo.commits} onClick={() => void push()} />
+            <Button appearance="subtle" icon={<ArrowDownload20Regular />} aria-label={tx('Fetch')} title={tx('Fetch')} disabled={!!ocupado} onClick={() => void remoto(tx('Fetch'), () => api.fetch(repo.id))} />
+            <Button appearance="subtle" icon={<ArrowDown20Regular />} aria-label={tx('Pull')} title={tx('Pull')} disabled={!!ocupado || !repo.branch} onClick={() => void pull()} />
+            <Button appearance="subtle" icon={<ArrowUp20Regular />} aria-label={tx('Push')} title={tx('Push')} disabled={!!ocupado || !repo.branch || !repo.commits} onClick={() => void push()} />
           </>
         )}
         <span className="linha-flex" data-guia="sessoes">
         <Menu>
           <MenuTrigger disableButtonEnhancement>
-            <Button appearance="primary" icon={<Bot20Regular />} aria-label="IA" title="Sessões de IA">
-              <span className="rotulo-botao">IA</span> <ChevronDown16Regular />
+            <Button appearance="primary" icon={<Bot20Regular />} aria-label={tx('IA')} title={tx('Sessões de IA')}>
+              <span className="rotulo-botao">{tx('IA')}</span> <ChevronDown16Regular />
             </Button>
           </MenuTrigger>
           <MenuPopover>
             <MenuList>
-              <MenuItem onClick={() => central.setNova({ projeto: repo.id })}>Nova sessão…</MenuItem>
-              {ferramenta && <MenuItem onClick={() => void central.retomar(repo.id, repo.nome, ferramenta)}>Retomar a última conversa</MenuItem>}
-              <MenuItem onClick={() => void tentar(() => api.copiarParaIa(repo.id), 'Pedido copiado')}>Copiar pedido para IA</MenuItem>
+              <MenuItem onClick={() => central.setNova({ projeto: repo.id })}>{tx('Nova sessão…')}</MenuItem>
+              {ferramenta && <MenuItem onClick={() => void central.retomar(repo.id, repo.nome, ferramenta)}>{tx('Retomar a última conversa')}</MenuItem>}
+              <MenuItem onClick={() => void tentar(() => api.copiarParaIa(repo.id), tx('Pedido copiado'))}>{tx('Copiar pedido para IA')}</MenuItem>
             </MenuList>
           </MenuPopover>
         </Menu>
-        <Button icon={<WindowConsole20Regular />} aria-label="Terminal" title="Terminal dentro do app" onClick={() => void central.abrirShell(repo.id, repo.nome)}>
-          <span className="rotulo-botao">Terminal</span>
+        <Button icon={<WindowConsole20Regular />} aria-label={tx('Terminal')} title={tx('Terminal dentro do app')} onClick={() => void central.abrirShell(repo.id, repo.nome)}>
+          <span className="rotulo-botao">{tx('Terminal')}</span>
         </Button>
         </span>
         <Menu>
           <MenuTrigger disableButtonEnhancement>
-            <Button icon={<Open20Regular />} aria-label="Abrir em" title="Abrir em outro programa">
-              <span className="rotulo-botao">Abrir em</span> <ChevronDown16Regular />
+            <Button icon={<Open20Regular />} aria-label={tx('Abrir em')} title={tx('Abrir em outro programa')}>
+              <span className="rotulo-botao">{tx('Abrir em')}</span> <ChevronDown16Regular />
             </Button>
           </MenuTrigger>
           <MenuPopover>
             <MenuList>
-              <MenuItem icon={<Code20Regular />} onClick={() => abrir('editor')}>Editor</MenuItem>
-              <MenuItem icon={<Folder20Regular />} onClick={() => abrir('arquivos')}>Pasta</MenuItem>
+              <MenuItem icon={<Code20Regular />} onClick={() => abrir('editor')}>{tx('Editor')}</MenuItem>
+              <MenuItem icon={<Folder20Regular />} onClick={() => abrir('arquivos')}>{tx('Pasta')}</MenuItem>
               <MenuItem icon={<BranchFork20Regular />} onClick={() => abrir('lazygit')}>lazygit</MenuItem>
-              <MenuItem icon={<WindowConsole20Regular />} onClick={() => abrir('terminal')}>Terminal do sistema</MenuItem>
-              {repo.pagina && <MenuItem icon={<Globe20Regular />} onClick={() => abrir('remoto')}>Site do remoto</MenuItem>}
+              <MenuItem icon={<WindowConsole20Regular />} onClick={() => abrir('terminal')}>{tx('Terminal do sistema')}</MenuItem>
+              {repo.pagina && <MenuItem icon={<Globe20Regular />} onClick={() => abrir('remoto')}>{tx('Site do remoto')}</MenuItem>}
             </MenuList>
           </MenuPopover>
         </Menu>
         <Menu>
-          <MenuTrigger disableButtonEnhancement><Button appearance="subtle" icon={<MoreHorizontal20Regular />} aria-label="Mais ações" /></MenuTrigger>
+          <MenuTrigger disableButtonEnhancement><Button appearance="subtle" icon={<MoreHorizontal20Regular />} aria-label={tx('Mais ações')} /></MenuTrigger>
           <MenuPopover>
             <MenuList>
               <MenuItem onClick={() => void tentar(async () => { await api.marcar(repo.id, 'favorito', !repo.favorito); await atualizar(); })}>
-                {repo.favorito ? 'Tirar dos favoritos' : 'Favoritar'}
+                {repo.favorito ? tx('Tirar dos favoritos') : tx('Favoritar')}
               </MenuItem>
-              <MenuItem onClick={() => void tentar(async () => { await api.marcar(repo.id, 'oculto', true); ir({ tela: 'geral' }); await atualizar(); }, 'Oculto. Dá para mostrar de novo nas Configurações.')}>
-                Ocultar da lista
+              <MenuItem onClick={() => void tentar(async () => { await api.marcar(repo.id, 'oculto', true); ir({ tela: 'geral' }); await atualizar(); }, tx('Oculto. Dá para mostrar de novo nas Configurações.'))}>
+                {tx('Ocultar da lista')}
               </MenuItem>
             </MenuList>
           </MenuPopover>
@@ -215,24 +216,24 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
       </div>
 
       <div className="linha-flex selos">
-        {repo.alteracoes > 0 && <Badge appearance="tint" color="warning">{repo.alteracoes} alteração(ões) sem commit</Badge>}
-        {repo.semPush > 0 && <Badge appearance="tint" color="warning">{repo.semPush} commit(s) sem push</Badge>}
-        {repo.atras > 0 && <Badge appearance="tint" color="informative">{repo.atras} atrás do remoto</Badge>}
-        {!repo.remoto && <Badge appearance="tint" color="danger">Sem remoto</Badge>}
+        {repo.alteracoes > 0 && <Badge appearance="tint" color="warning">{tx('{0} alteração(ões) sem commit', repo.alteracoes)}</Badge>}
+        {repo.semPush > 0 && <Badge appearance="tint" color="warning">{tx('{0} commit(s) sem push', repo.semPush)}</Badge>}
+        {repo.atras > 0 && <Badge appearance="tint" color="informative">{tx('{0} atrás do remoto', repo.atras)}</Badge>}
+        {!repo.remoto && <Badge appearance="tint" color="danger">{tx('Sem remoto')}</Badge>}
         <SelosIA projeto={repo.id} />
-        {repo.notasProblema && <Badge appearance="tint" color="danger">Problema na ButureGitNotes</Badge>}
+        {repo.notasProblema && <Badge appearance="tint" color="danger">{tx('Problema na ButureGitNotes')}</Badge>}
       </div>
 
       {anteriores.length > 0 && (
         <MessageBar layout="multiline">
-          <MessageBarBody>Aberto quando o app foi fechado.</MessageBarBody>
+          <MessageBarBody>{tx('Aberto quando o app foi fechado.')}</MessageBarBody>
           <MessageBarActions>
             {anteriores.map((x, i) => (
               <Button key={i} size="small" onClick={() => void central.reabrir(x, repo.nome)}>
-                {x.sessao ? `Retomar "${x.titulo}"` : x.shell ? 'Abrir o terminal' : `Retomar ${x.titulo}`}
+                {x.sessao ? `Retomar "${x.titulo}"` : x.shell ? tx('Abrir o terminal') : tx('Retomar {0}', x.titulo)}
               </Button>
             ))}
-            <Button size="small" appearance="subtle" onClick={() => central.dispensar(repo.id)}>Dispensar</Button>
+            <Button size="small" appearance="subtle" onClick={() => central.dispensar(repo.id)}>{tx('Dispensar')}</Button>
           </MessageBarActions>
         </MessageBar>
       )}
@@ -257,27 +258,27 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
       {aba === 'documentos' && <Documentos key={repo.id} repo={repo} />}
       {aba === 'branches' && (
         <div className="painel tabela">
-          <Table aria-label="Branches">
+          <Table aria-label={tx('Branches')}>
             <TableHeader>
               <TableRow>
-                <TableHeaderCell>Branch</TableHeaderCell>
-                <TableHeaderCell>Último commit</TableHeaderCell>
-                <TableHeaderCell>Acompanha</TableHeaderCell>
-                <TableHeaderCell>Situação</TableHeaderCell>
+                <TableHeaderCell>{tx('Branch')}</TableHeaderCell>
+                <TableHeaderCell>{tx('Último commit')}</TableHeaderCell>
+                <TableHeaderCell>{tx('Acompanha')}</TableHeaderCell>
+                <TableHeaderCell>{tx('Situação')}</TableHeaderCell>
               </TableRow>
             </TableHeader>
             <TableBody>
               {repo.branches.map((b) => (
                 <TableRow key={b.nome}>
-                  <TableCell>{b.nome} {b.nome === repo.branch && <Badge appearance="tint">atual</Badge>}</TableCell>
+                  <TableCell>{b.nome} {b.nome === repo.branch && <Badge appearance="tint">{tx('atual')}</Badge>}</TableCell>
                   <TableCell>{haQuanto(b.ultimoCommit)}</TableCell>
                   <TableCell>{b.upstream ?? '—'}</TableCell>
-                  <TableCell>{!b.upstream ? 'só local' : b.situacao.replace('ahead', 'à frente').replace('behind', 'atrás').replace('gone', 'removida no remoto') || 'em dia'}</TableCell>
+                  <TableCell>{!b.upstream ? tx('só local') : b.situacao.replace('ahead', tx('à frente')).replace('behind', tx('atrás')).replace('gone', tx('removida no remoto')) || tx('em dia')}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
-          {repo.branches.length === 0 && <div className="vazio">Nenhum commit ainda, então não há branches.</div>}
+          {repo.branches.length === 0 && <div className="vazio">{tx('Nenhum commit ainda, então não há branches.')}</div>}
         </div>
       )}
       {aba === 'github' && github && <GitHub repo={repo} />}
@@ -287,7 +288,7 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
           <DialogBody>
             <DialogTitle>{saida?.titulo}</DialogTitle>
             <DialogContent><pre className="saida">{saida?.texto}</pre></DialogContent>
-            <DialogActions><Button appearance="primary" onClick={() => setSaida(null)}>Fechar</Button></DialogActions>
+            <DialogActions><Button appearance="primary" onClick={() => setSaida(null)}>{tx('Fechar')}</Button></DialogActions>
           </DialogBody>
         </DialogSurface>
       </Dialog>

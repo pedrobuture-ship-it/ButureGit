@@ -8,13 +8,14 @@ import type { Excluido, Item, Repo, Tipo } from '../tipos';
 import { haQuanto } from '../util';
 import { Markdown } from './Markdown';
 import { SelosTarefa } from './Selos';
+import { tx } from '../i18n';
 
 export function BotaoLixeira({ repo, tipo, aoRestaurar, pequeno }: { repo: Repo; tipo: Tipo; aoRestaurar: (i: Item) => void; pequeno?: boolean }) {
   const [aberta, setAberta] = useState(false);
   return (
     <>
-      <Button appearance="subtle" size={pequeno ? 'small' : 'medium'} icon={<Delete20Regular />} aria-label="Lixeira" title="Ver o que foi excluído" onClick={() => setAberta(true)}>
-        {pequeno ? undefined : 'Lixeira'}
+      <Button appearance="subtle" size={pequeno ? 'small' : 'medium'} icon={<Delete20Regular />} aria-label={tx('Lixeira')} title={tx('Ver o que foi excluído')} onClick={() => setAberta(true)}>
+        {pequeno ? undefined : tx('Lixeira')}
       </Button>
       {aberta && <Lixeira repo={repo} tipo={tipo} aoRestaurar={aoRestaurar} aoFechar={() => setAberta(false)} />}
     </>
@@ -50,28 +51,28 @@ function Lixeira({ repo, tipo, aoRestaurar, aoFechar }: { repo: Repo; tipo: Tipo
     <Dialog open onOpenChange={(_, d) => !d.open && aoFechar()}>
       <DialogSurface className="janela-lixeira">
         <DialogBody>
-          <DialogTitle action={<Button appearance="subtle" aria-label="Fechar a lixeira" icon={<Dismiss20Regular />} onClick={aoFechar} />}>Lixeira</DialogTitle>
+          <DialogTitle action={<Button appearance="subtle" aria-label={tx('Fechar a lixeira')} icon={<Dismiss20Regular />} onClick={aoFechar} />}>{tx('Lixeira')}</DialogTitle>
           <DialogContent>
-            <p className="fraco">As {nomes} excluídas de {repo.nome} ficam na lixeira do sistema. Se você a esvaziar, elas somem daqui também.</p>
-            {!itens ? <Spinner size="tiny" label="Abrindo a lixeira" /> : !atual ? (
-              <div className="vazio"><CenaVazia cena="cesto">Nada na lixeira.</CenaVazia></div>
+            <p className="fraco">{tx('As {0} excluídas de {1} ficam na lixeira do sistema. Se você a esvaziar, elas somem daqui também.', nomes, repo.nome)}</p>
+            {!itens ? <Spinner size="tiny" label={tx('Abrindo a lixeira')} /> : !atual ? (
+              <div className="vazio"><CenaVazia cena="cesto">{tx('Nada na lixeira.')}</CenaVazia></div>
             ) : (
               <div className="lixeira">
-                <div className="painel lista" role="group" aria-label="Itens na lixeira">
+                <div className="painel lista" role="group" aria-label={tx('Itens na lixeira')}>
                   {itens.map((i) => (
                     <button key={i.chave} className="item" aria-current={i === atual} onClick={() => setVendo(i.chave)}>
                       <span className="nome-item">{i.item.titulo}</span>
-                      <span className="fraco">Excluída {haQuanto(i.quando)}</span>
+                      <span className="fraco">{tx('Excluída {0}', haQuanto(i.quando))}</span>
                     </button>
                   ))}
                 </div>
-                <section className="painel previa" aria-label="Conteúdo do item">
+                <section className="painel previa" aria-label={tx('Conteúdo do item')}>
                   <h2>{atual.item.titulo}</h2>
                   {tipo === 'tarefa' && <SelosTarefa tarefa={atual.item} branches={repo.branches.map((b) => b.nome)} />}
                   <div className="texto-previa">
-                    {atual.item.corpo.trim() ? <Markdown projeto={repo.id} texto={atual.item.corpo} /> : <span className="fraco">Sem descrição.</span>}
+                    {atual.item.corpo.trim() ? <Markdown projeto={repo.id} texto={atual.item.corpo} /> : <span className="fraco">{tx('Sem descrição.')}</span>}
                   </div>
-                  <Button appearance="primary" icon={<ArrowUndo20Regular />} disabled={ocupado} onClick={() => void restaurar(atual)}>Restaurar</Button>
+                  <Button appearance="primary" icon={<ArrowUndo20Regular />} disabled={ocupado} onClick={() => void restaurar(atual)}>{tx('Restaurar')}</Button>
                 </section>
               </div>
             )}

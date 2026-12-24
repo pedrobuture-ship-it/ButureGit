@@ -5,6 +5,7 @@ import { ler } from '../central';
 import { LADO, ROSTO, ROSTO_LADO, olharPara, quadro, separar, type Estado } from '../lemure/animacao';
 import poses from '../lemure/poses.png';
 import type { Humor, Modo } from '../mascote';
+import { tx } from '../i18n';
 
 const ESTADOS: Record<Humor, Estado> = {
   deBoas: 'parado', trabalhando: 'codando', esperando: 'chamando', dormindo: 'sonolento', novaTarefa: 'feliz', feita: 'feliz',
@@ -161,7 +162,7 @@ export function QuadroMascote({ solto, fala, onFechar, children }: { solto: bool
 
   return (
     <div
-      className={solto ? 'quadro-mascote solto' : 'quadro-mascote'} role="group" aria-label="Quadro do mascote"
+      className={solto ? 'quadro-mascote solto' : 'quadro-mascote'} role="group" aria-label={tx('Quadro do mascote')}
       style={solto ? { left: x, top: y } : undefined}
       onPointerDown={pegar}
       // O clique que termina um arrasto não bate nele.
@@ -174,13 +175,13 @@ export function QuadroMascote({ solto, fala, onFechar, children }: { solto: bool
     >
       <Button
         className="fechar-quadro" size="small" appearance="subtle" icon={<Dismiss12Regular />}
-        aria-label="Fechar o quadro do mascote" title="Fechar (fica só o rosto)" onClick={onFechar}
+        aria-label={tx('Fechar o quadro do mascote')} title={tx('Fechar (fica só o rosto)')} onClick={onFechar}
       />
       <div className="retrato">{children}</div>
       <div
         className="fala"
         {...(solto && {
-          tabIndex: 0, title: 'Arraste para mover (ou use as setas)',
+          tabIndex: 0, title: tx('Arraste para mover (ou use as setas)'),
           onKeyDown: (e) => {
             const passo = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] }[e.key];
             if (!passo) return;

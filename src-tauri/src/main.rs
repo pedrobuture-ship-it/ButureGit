@@ -60,6 +60,7 @@ fn main() {
             comandos::panorama,
             comandos::config_ler,
             comandos::config_salvar,
+            comandos::definir_idioma,
             comandos::itens,
             comandos::todas_tarefas,
             comandos::criar_item,

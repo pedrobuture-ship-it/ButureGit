@@ -11,6 +11,7 @@ import { AcoesDeSessao, useEntrega } from './AcoesDeSessao';
 import { EditorIsolado } from './JanelaItem';
 import { BotaoLixeira } from './Lixeira';
 import { SelosTarefa } from './Selos';
+import { tx } from '../i18n';
 
 /** Lista de tarefas ou notas de um projeto, com o editor ao lado. */
 export function Itens({ repo, tipo, abrir }: { repo: Repo; tipo: Tipo; abrir?: string }) {
@@ -48,7 +49,7 @@ export function Itens({ repo, tipo, abrir }: { repo: Repo; tipo: Tipo; abrir?: s
 
   async function escolher(arquivo: string) {
     if (arquivo === aberto) return;
-    if (sujo && !(await perguntar({ titulo: 'Descartar alterações?', texto: 'O que você editou ainda não foi salvo.', confirmar: 'Descartar' }))) return;
+    if (sujo && !(await perguntar({ titulo: tx('Descartar alterações?'), texto: tx('O que você editou ainda não foi salvo.'), confirmar: tx('Descartar') }))) return;
     aoSujar(false);
     setUltimo(null);
     setAberto(arquivo);
@@ -63,18 +64,18 @@ export function Itens({ repo, tipo, abrir }: { repo: Repo; tipo: Tipo; abrir?: s
     <>
       <div className="linha-flex">
         <Button appearance="primary" icon={<Add20Regular />} onClick={() => void escolher('')}>
-          {tipo === 'tarefa' ? 'Nova tarefa' : 'Nova nota'}
+          {tipo === 'tarefa' ? tx('Nova tarefa') : tx('Nova nota')}
         </Button>
         {tipo === 'tarefa' && item && <AcoesDeSessao repo={repo} tarefa={item} sujo={sujo} />}
         <span style={{ flex: 1 }} />
         <BotaoLixeira repo={repo} tipo={tipo} aoRestaurar={() => void carregar()} />
       </div>
       {itens.length === 0 && aberto === null ? (
-        <div className="painel vazio"><CenaVazia cena="folga">Nenhuma {nome} ainda.</CenaVazia></div>
+        <div className="painel vazio"><CenaVazia cena="folga">{tx('Nenhuma {0} ainda.', nome)}</CenaVazia></div>
       ) : (
         <div className="dividido">
           <div className="painel lista">
-            {itens.length === 0 && <div className="vazio">Nenhuma {nome} ainda.</div>}
+            {itens.length === 0 && <div className="vazio">{tx('Nenhuma {0} ainda.', nome)}</div>}
             {itens.map((i) => (
               <button
                 key={i.arquivo} className={i.status === 'feita' && tipo === 'tarefa' ? 'item feita' : 'item'} aria-current={i.arquivo === aberto} onClick={() => void escolher(i.arquivo)}
@@ -90,7 +91,7 @@ export function Itens({ repo, tipo, abrir }: { repo: Repo; tipo: Tipo; abrir?: s
                 {tipo === 'tarefa' ? (
                   <SelosTarefa tarefa={i} branches={repo.branches.map((b) => b.nome)} />
                 ) : (
-                  <span className="fraco corta">{i.corpo.replace(/[#*`>!\[\]]/g, '').slice(0, 80) || 'Vazia'}</span>
+                  <span className="fraco corta">{i.corpo.replace(/[#*`>!\[\]]/g, '').slice(0, 80) || tx('Vazia')}</span>
                 )}
               </button>
             ))}

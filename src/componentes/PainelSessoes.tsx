@@ -8,6 +8,7 @@ import { api } from '../api';
 import { useCentral } from '../central';
 import { useApp } from '../contexto';
 import type { Tela } from '../terminais';
+import { tx } from '../i18n';
 
 function TelaTerminal({ t }: { t: Tela }) {
   const hospede = useRef<HTMLDivElement>(null);
@@ -48,9 +49,9 @@ export function PainelSessoes() {
   const fixo = central.fixado === atual.ref;
 
   return (
-    <section className="painel-sessoes" aria-label="Sessões abertas">
+    <section className="painel-sessoes" aria-label={tx('Sessões abertas')}>
       <div className="barra-sessoes">
-        <div ref={abas} role="tablist" aria-label="Terminais" className="abas-terminal" onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY; }}>
+        <div ref={abas} role="tablist" aria-label={tx('Terminais')} className="abas-terminal" onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY; }}>
           {central.grupo.map((t) => {
             // A aba mostra a conversa que está rodando nela, se houver.
             const sessao = t.saiu ? undefined : central.painel.sessoes.find((s) => s.viva && s.terminal !== null && s.terminal === t.id);
@@ -58,34 +59,34 @@ export function PainelSessoes() {
             return (
               <div key={t.ref} className={t === atual ? 'aba ativa' : 'aba'}>
                 <button role="tab" aria-selected={t === atual} title={nome} onClick={() => central.escolherTela(t)}>
-                  {sessao?.situacao === 'esperando' && <span className="ponto" title="Esperando você" />}
-                  {central.fixado === t.ref && <Pin16Filled aria-label="Fixado" />}
+                  {sessao?.situacao === 'esperando' && <span className="ponto" title={tx('Esperando você')} />}
+                  {central.fixado === t.ref && <Pin16Filled aria-label={tx('Fixado')} />}
                   <span className="corta">{nome}{t.saiu ? ' (encerrada)' : ''}</span>
                 </button>
-                <button aria-label={`Fechar ${nome}`} title="Fechar" onClick={() => void central.fecharTerminal(t)}><Dismiss16Regular /></button>
+                <button aria-label={tx('Fechar {0}', nome)} title={tx('Fechar')} onClick={() => void central.fecharTerminal(t)}><Dismiss16Regular /></button>
               </div>
             );
           })}
         </div>
         <span style={{ flex: 1 }} />
-        {repo && <Button size="small" appearance="subtle" icon={<WindowConsole20Regular />} aria-label="Novo terminal neste projeto" title="Novo terminal" onClick={() => void central.abrirShell(repo.id, repo.nome)} />}
-        {repo && <Button size="small" appearance="subtle" icon={<Add20Regular />} aria-label="Nova sessão neste projeto" title="Nova sessão" onClick={() => central.setNova({ projeto: repo.id })} />}
+        {repo && <Button size="small" appearance="subtle" icon={<WindowConsole20Regular />} aria-label={tx('Novo terminal neste projeto')} title={tx('Novo terminal')} onClick={() => void central.abrirShell(repo.id, repo.nome)} />}
+        {repo && <Button size="small" appearance="subtle" icon={<Add20Regular />} aria-label={tx('Nova sessão neste projeto')} title={tx('Nova sessão')} onClick={() => central.setNova({ projeto: repo.id })} />}
         <Button
           size="small" appearance="subtle" icon={fixo ? <PinOff20Regular /> : <Pin20Regular />} aria-pressed={fixo}
-          aria-label={fixo ? 'Soltar o terminal' : 'Fixar este terminal em todas as telas'} title={fixo ? 'Soltar' : 'Fixar em todas as telas'}
+          aria-label={fixo ? tx('Soltar o terminal') : tx('Fixar este terminal em todas as telas')} title={fixo ? tx('Soltar') : tx('Fixar em todas as telas')}
           onClick={central.fixar}
         />
         <Button
           size="small" appearance="subtle" icon={central.posicao === 'direita' ? <PanelBottom20Regular /> : <PanelRight20Regular />}
-          aria-label={central.posicao === 'direita' ? 'Terminal embaixo' : 'Terminal à direita'} title={central.posicao === 'direita' ? 'Mover para baixo' : 'Mover para a direita'}
+          aria-label={central.posicao === 'direita' ? tx('Terminal embaixo') : tx('Terminal à direita')} title={central.posicao === 'direita' ? tx('Mover para baixo') : tx('Mover para a direita')}
           onClick={central.trocarPosicao}
         />
         <Button
           size="small" appearance="subtle" icon={cheio ? <ArrowMinimize20Regular /> : <ArrowMaximize20Regular />}
-          aria-label={cheio ? 'Voltar à divisão' : 'Ampliar o terminal'} title={cheio ? 'Voltar à divisão' : 'Ampliar'}
+          aria-label={cheio ? tx('Voltar à divisão') : tx('Ampliar o terminal')} title={cheio ? tx('Voltar à divisão') : tx('Ampliar')}
           onClick={() => central.setCheio(cheio ? 'nada' : 'terminal')}
         />
-        <Button size="small" appearance="subtle" icon={<Dismiss20Regular />} aria-label="Esconder o painel" title="Esconder (Ctrl+')" onClick={() => central.setCheio('app')} />
+        <Button size="small" appearance="subtle" icon={<Dismiss20Regular />} aria-label={tx('Esconder o painel')} title={tx('Esconder (Ctrl+\')')} onClick={() => central.setCheio('app')} />
       </div>
       <div
         className="area-terminal"
@@ -107,7 +108,7 @@ export function PainelSessoes() {
       >
         <TelaTerminal key={atual.ref} t={atual} />
         {central.arrasto && (
-          <div className={sobre ? 'solte sobre' : 'solte'}>Solte para escrever {central.arrasto.documentos ? 'o caminho' : 'o pedido'} de "{central.arrasto.titulo}". Nada é enviado sozinho.</div>
+          <div className={sobre ? 'solte sobre' : 'solte'}>{tx('Solte para escrever {0} de "{1}". Nada é enviado sozinho.', central.arrasto.documentos ? tx('o caminho') : tx('o pedido'), central.arrasto.titulo)}</div>
         )}
       </div>
     </section>

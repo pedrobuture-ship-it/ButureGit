@@ -4,6 +4,7 @@ import { api } from '../api';
 import { useApp } from '../contexto';
 import { experimentar, ouvirAmostra } from '../sons';
 import type { Config } from '../tipos';
+import { escolhaDeIdioma, mudarIdioma, tx , type Idioma } from '../i18n';
 
 export function Configuracoes() {
   const { config, tentar, recarregarConfig, atualizar, marcarSujo } = useApp();
@@ -18,7 +19,7 @@ export function Configuracoes() {
       await api.salvarConfig(nova);
       await recarregarConfig();
       await atualizar();
-    }, 'Configurações salvas');
+    }, tx('Configurações salvas'));
     if (ok) marcarSujo(false);
   }
 
@@ -42,67 +43,74 @@ export function Configuracoes() {
   return (
     <div className="pagina" data-guia="pagina">
       <div className="cabecalho">
-        <h1>Configurações</h1>
+        <h1>{tx('Configurações')}</h1>
         <Button appearance="primary" onClick={() => void salvar({
           ...rascunho,
           favoritos: config.favoritos,
           ocultos: config.ocultos,
           pastas: pastas.split('\n').map((p) => p.trim()).filter(Boolean),
-        })}>Salvar</Button>
+        })}>{tx('Salvar')}</Button>
       </div>
 
       <section className="painel formulario">
-        <h2>Aparência</h2>
+        <h2>{tx('Aparência')}</h2>
         <RadioGroup layout="horizontal" value={rascunho.tema} onChange={(_, d) => mudar({ tema: d.value as Config['tema'] })}>
-          <Radio value="sistema" label="Do sistema" />
-          <Radio value="claro" label="Claro" />
-          <Radio value="escuro" label="Escuro" />
+          <Radio value="sistema" label={tx('Do sistema')} />
+          <Radio value="claro" label={tx('Claro')} />
+          <Radio value="escuro" label={tx('Escuro')} />
         </RadioGroup>
-        <Field label="Mascote" hint="Calmo: só reage a tarefa feita, push, erro e sessões de IA. Desligado: fica parado, inclusive no Escritório da Visão geral.">
-          <RadioGroup layout="horizontal" value={rascunho.mascote ?? 'animado'} onChange={(_, d) => mudar({ mascote: d.value as Config['mascote'] })}>
-            <Radio value="animado" label="Animado" />
-            <Radio value="calmo" label="Calmo" />
-            <Radio value="desligado" label="Desligado" />
+        <Field label={tx('Idioma')} hint={tx('Muda na hora. Suas tarefas e notas não são traduzidas.')}>
+          <RadioGroup layout="horizontal" value={escolhaDeIdioma()} onChange={(_, d) => mudarIdioma(d.value as Idioma)}>
+            <Radio value="sistema" label={tx('Do sistema')} />
+            <Radio value="pt" label="Português" />
+            <Radio value="en" label="English" />
           </RadioGroup>
         </Field>
-        <Field label="Contagem de uso" hint="Para o mascote dizer quais repositórios você mais usa. Fica só neste computador e guarda 90 dias.">
-          <div><Button onClick={() => void tentar(() => api.apagarUso(), 'Contagem apagada')}>Apagar contagem</Button></div>
+        <Field label={tx('Mascote')} hint={tx('Calmo: só reage a tarefa feita, push, erro e sessões de IA. Desligado: fica parado, inclusive no Escritório da Visão geral.')}>
+          <RadioGroup layout="horizontal" value={rascunho.mascote ?? 'animado'} onChange={(_, d) => mudar({ mascote: d.value as Config['mascote'] })}>
+            <Radio value="animado" label={tx('Animado')} />
+            <Radio value="calmo" label={tx('Calmo')} />
+            <Radio value="desligado" label={tx('Desligado')} />
+          </RadioGroup>
+        </Field>
+        <Field label={tx('Contagem de uso')} hint={tx('Para o mascote dizer quais repositórios você mais usa. Fica só neste computador e guarda 90 dias.')}>
+          <div><Button onClick={() => void tentar(() => api.apagarUso(), tx('Contagem apagada'))}>{tx('Apagar contagem')}</Button></div>
         </Field>
       </section>
 
       <section className="painel formulario">
-        <h2>Sons</h2>
-        <Switch label="Sons do app" checked={comSom} onChange={(_, d) => mudar({ sons: d.checked })} />
+        <h2>{tx('Sons')}</h2>
+        <Switch label={tx('Sons do app')} checked={comSom} onChange={(_, d) => mudar({ sons: d.checked })} />
         <Field label={`Volume: ${volume}%`}>
-          <Slider className="volume" aria-label="Volume dos sons" min={0} max={100} value={volume} disabled={!comSom} onChange={(_, d) => mudarVolume(d.value)} />
+          <Slider className="volume" aria-label={tx('Volume dos sons')} min={0} max={100} value={volume} disabled={!comSom} onChange={(_, d) => mudarVolume(d.value)} />
         </Field>
-        <Field hint="A voz, os passos e a música quando ele dança. Com o mascote desligado, ele fica mudo.">
-          <Switch label="Sons do Buture" checked={rascunho.sonsMascote ?? true} disabled={!comSom || rascunho.mascote === 'desligado'} onChange={(_, d) => mudar({ sonsMascote: d.checked })} />
+        <Field hint={tx('A voz, os passos e a música quando ele dança. Com o mascote desligado, ele fica mudo.')}>
+          <Switch label={tx('Sons do Buture')} checked={rascunho.sonsMascote ?? true} disabled={!comSom || rascunho.mascote === 'desligado'} onChange={(_, d) => mudar({ sonsMascote: d.checked })} />
         </Field>
-        <div><Button disabled={!comSom || !volume} onClick={() => ouvirAmostra(volume, comButu)}>Ouvir</Button></div>
+        <div><Button disabled={!comSom || !volume} onClick={() => ouvirAmostra(volume, comButu)}>{tx('Ouvir')}</Button></div>
       </section>
 
       <section className="painel formulario">
-        <h2>Repositórios</h2>
-        <Field label="Pastas pesquisadas" hint="Um caminho completo por linha.">
+        <h2>{tx('Repositórios')}</h2>
+        <Field label={tx('Pastas pesquisadas')} hint={tx('Um caminho completo por linha.')}>
           <Textarea rows={3} value={pastas} onChange={(_, d) => { setPastas(d.value); marcarSujo(true); }} />
         </Field>
-        <Switch label="Procurar também em pastas ocultas" checked={rascunho.incluirOcultas} onChange={(_, d) => mudar({ incluirOcultas: d.checked })} />
+        <Switch label={tx('Procurar também em pastas ocultas')} checked={rascunho.incluirOcultas} onChange={(_, d) => mudar({ incluirOcultas: d.checked })} />
         <div className="campos">
-          <Field label="Níveis de subpastas">
+          <Field label={tx('Níveis de subpastas')}>
             <SpinButton min={1} max={12} value={rascunho.profundidade} onChange={(_, d) => d.value && mudar({ profundidade: d.value })} />
           </Field>
-          <Field label="Parado depois de (dias)">
+          <Field label={tx('Parado depois de (dias)')}>
             <SpinButton min={1} max={3650} value={rascunho.diasParado} onChange={(_, d) => d.value && mudar({ diasParado: d.value })} />
           </Field>
         </div>
         {config.ocultos.length > 0 && (
-          <Field label="Repositórios ocultos">
+          <Field label={tx('Repositórios ocultos')}>
             <div>
               {config.ocultos.map((c) => (
                 <div key={c} className="linha-flex">
                   <span className="corta">{c}</span>
-                  <Button size="small" appearance="subtle" onClick={() => void salvar({ ...config, ocultos: config.ocultos.filter((o) => o !== c) })}>Mostrar</Button>
+                  <Button size="small" appearance="subtle" onClick={() => void salvar({ ...config, ocultos: config.ocultos.filter((o) => o !== c) })}>{tx('Mostrar')}</Button>
                 </div>
               ))}
             </div>
@@ -111,39 +119,39 @@ export function Configuracoes() {
       </section>
 
       <section className="painel formulario">
-        <h2>Programas</h2>
-        <span className="fraco">{'{caminho}'} é trocado pela pasta ou arquivo.</span>
-        {programa('editor', 'Editor')}
-        {programa('terminal', 'Terminal do sistema')}
-        {programa('arquivos', 'Gerenciador de arquivos')}
+        <h2>{tx('Programas')}</h2>
+        <span className="fraco">{tx('{0} é trocado pela pasta ou arquivo.', '{caminho}')}</span>
+        {programa('editor', tx('Editor'))}
+        {programa('terminal', tx('Terminal do sistema'))}
+        {programa('arquivos', tx('Gerenciador de arquivos'))}
         {programa('lazygit', 'lazygit')}
       </section>
 
       <section className="painel formulario">
-        <h2>Seus dados</h2>
-        <Switch checked={rascunho.avisarSessoes} label="Avisar quando uma sessão de IA esperar por mim" onChange={(_, d) => mudar({ avisarSessoes: d.checked })} />
-        {programa('shell', 'Shell do terminal no app (vazio usa o do sistema)')}
-        {programa('claude', 'Claude Code (comando)')}
-        {programa('agy', 'Antigravity CLI (comando)')}
-        <Field label="Nome para os commits das notas" hint="Só é usado quando o repositório não tem nome e e-mail do git.">
+        <h2>{tx('Seus dados')}</h2>
+        <Switch checked={rascunho.avisarSessoes} label={tx('Avisar quando uma sessão de IA esperar por mim')} onChange={(_, d) => mudar({ avisarSessoes: d.checked })} />
+        {programa('shell', tx('Shell do terminal no app (vazio usa o do sistema)'))}
+        {programa('claude', tx('Claude Code (comando)'))}
+        {programa('agy', tx('Antigravity CLI (comando)'))}
+        <Field label={tx('Nome para os commits das notas')} hint={tx('Só é usado quando o repositório não tem nome e e-mail do git.')}>
           <Input value={rascunho.gitNome} onChange={(_, d) => mudar({ gitNome: d.value })} />
         </Field>
-        <Field label="E-mail para os commits das notas">
+        <Field label={tx('E-mail para os commits das notas')}>
           <Input type="email" value={rascunho.gitEmail} onChange={(_, d) => mudar({ gitEmail: d.value })} />
         </Field>
-        <Field label="Pasta de dados" hint="Mudar a pasta não move o que já existe.">
+        <Field label={tx('Pasta de dados')} hint={tx('Mudar a pasta não move o que já existe.')}>
           <Input value={rascunho.pastaDados} onChange={(_, d) => mudar({ pastaDados: d.value })} />
         </Field>
-        <span className="fraco">Tarefas, notas e documentos existem só neste computador. Faça um backup de vez em quando: ele inclui os documentos e pode ficar grande.</span>
+        <span className="fraco">{tx('Tarefas, notas e documentos existem só neste computador. Faça um backup de vez em quando: ele inclui os documentos e pode ficar grande.')}</span>
         <div className="linha-flex">
-          <Button onClick={() => void tentar(() => api.abrirPastaDados())}>Abrir pasta</Button>
+          <Button onClick={() => void tentar(() => api.abrirPastaDados())}>{tx('Abrir pasta')}</Button>
           <Button onClick={() => void tentar(async () => {
             const onde = await api.exportar();
             // Mostrado na própria tela, para dar tempo de ler o caminho.
             setBackup(onde);
-          })}>Exportar .zip</Button>
+          })}>{tx('Exportar .zip')}</Button>
         </div>
-        {backup && <span style={{ userSelect: 'text' }}>Backup salvo em {backup}</span>}
+        {backup && <span style={{ userSelect: 'text' }}>{tx('Backup salvo em {0}', backup)}</span>}
       </section>
     </div>
   );

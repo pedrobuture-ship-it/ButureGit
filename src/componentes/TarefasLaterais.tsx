@@ -10,6 +10,7 @@ import { dataCurta, isoDe, ordenarTarefas } from '../util';
 import { useEntrega } from './AcoesDeSessao';
 import { BotaoLixeira } from './Lixeira';
 import { SeloPrioridade } from './Selos';
+import { tx } from '../i18n';
 
 interface Props {
   repo: Repo;
@@ -40,15 +41,15 @@ export function TarefasLaterais(props: Props) {
   const lista = tarefas.filter((t) => feitas || t.status !== 'feita').sort(ordenarTarefas);
 
   return (
-    <aside className={recebendo ? 'painel laterais recebendo' : 'painel laterais'} aria-label="Tarefas do projeto">
+    <aside className={recebendo ? 'painel laterais recebendo' : 'painel laterais'} aria-label={tx('Tarefas do projeto')}>
       <div className="laterais-topo">
-        <h2>Tarefas</h2>
+        <h2>{tx('Tarefas')}</h2>
         <span>
-          <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={aoCriar}>Nova</Button>
+          <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={aoCriar}>{tx('Nova')}</Button>
           <BotaoLixeira repo={repo} tipo="tarefa" aoRestaurar={props.aoRestaurar} pequeno />
         </span>
       </div>
-      <p className="fraco dica">{recebendo ? 'Solte na tarefa que estes commits resolveram.' : 'Arraste uma tarefa até o commit que a resolveu, ou um commit até a tarefa.'}</p>
+      <p className="fraco dica">{recebendo ? tx('Solte na tarefa que estes commits resolveram.') : tx('Arraste uma tarefa até o commit que a resolveu, ou um commit até a tarefa.')}</p>
       <div className="laterais-lista">
         {lista.map((t) => (
           <Menu key={t.arquivo} openOnContext>
@@ -63,17 +64,17 @@ export function TarefasLaterais(props: Props) {
                 onDrop={(e) => { e.preventDefault(); setAlvo(null); aoSoltar(t); }}
               >
                 <ReOrderDotsVertical16Regular className="alca" aria-hidden="true" />
-                <button className="cartao-abrir" title={t.aviso ?? 'Abrir a tarefa'} onClick={() => aoAbrir(t)}>
+                <button className="cartao-abrir" title={t.aviso ?? tx('Abrir a tarefa')} onClick={() => aoAbrir(t)}>
                   <span className="nome-item">{t.titulo}</span>
                   <span className="linha-flex">
                     <SeloPrioridade prioridade={t.prioridade} />
-                    {t.status === 'fazendo' && <Badge appearance="outline" color="informative">Fazendo</Badge>}
+                    {t.status === 'fazendo' && <Badge appearance="outline" color="informative">{tx('Fazendo')}</Badge>}
                     {t.prazo && t.status !== 'feita' && (
-                      <Badge appearance="tint" color={t.prazo < hoje ? 'danger' : 'informative'} icon={t.prazo < hoje ? <Warning12Regular /> : <CalendarLtr12Regular />} title={t.prazo < hoje ? 'Atrasada' : 'Prazo'}>
+                      <Badge appearance="tint" color={t.prazo < hoje ? 'danger' : 'informative'} icon={t.prazo < hoje ? <Warning12Regular /> : <CalendarLtr12Regular />} title={t.prazo < hoje ? tx('Atrasada') : tx('Prazo')}>
                         {dataCurta(t.prazo)}
                       </Badge>
                     )}
-                    {t.aviso && <Badge appearance="tint" color="danger" icon={<Warning12Regular />}>Arquivo com problema</Badge>}
+                    {t.aviso && <Badge appearance="tint" color="danger" icon={<Warning12Regular />}>{tx('Arquivo com problema')}</Badge>}
                     {t.commits.length > 0 && <Badge appearance="tint" color="informative" icon={<BranchCompare16Regular />}>{t.commits.length}</Badge>}
                   </span>
                 </button>
@@ -81,26 +82,26 @@ export function TarefasLaterais(props: Props) {
             </MenuTrigger>
             <MenuPopover>
               <MenuList hasIcons>
-                <MenuItem icon={<Edit20Regular />} onClick={() => aoAbrir(t)}>Abrir</MenuItem>
+                <MenuItem icon={<Edit20Regular />} onClick={() => aoAbrir(t)}>{tx('Abrir')}</MenuItem>
                 {!t.aviso && (
                   <>
-                    <MenuItem icon={<CheckmarkCircle20Regular />} onClick={() => props.aoMudarStatus(t, t.status === 'feita' ? 'a-fazer' : 'feita')}>{t.status === 'feita' ? 'Reabrir' : 'Marcar como feita'}</MenuItem>
-                    {t.status !== 'fazendo' && <MenuItem onClick={() => props.aoMudarStatus(t, 'fazendo')}>Marcar como fazendo</MenuItem>}
+                    <MenuItem icon={<CheckmarkCircle20Regular />} onClick={() => props.aoMudarStatus(t, t.status === 'feita' ? 'a-fazer' : 'feita')}>{t.status === 'feita' ? tx('Reabrir') : tx('Marcar como feita')}</MenuItem>
+                    {t.status !== 'fazendo' && <MenuItem onClick={() => props.aoMudarStatus(t, 'fazendo')}>{tx('Marcar como fazendo')}</MenuItem>}
                     <MenuItem icon={<Send20Regular />} onClick={() => entregar(t)}>{rotulo}</MenuItem>
                   </>
                 )}
                 <MenuDivider />
-                <MenuItem icon={<Bot20Regular />} onClick={() => props.aoCopiar(t)}>Copiar para IA</MenuItem>
-                <MenuItem icon={<DocumentText20Regular />} onClick={() => props.aoAbrirArquivo(t)}>Abrir arquivo</MenuItem>
+                <MenuItem icon={<Bot20Regular />} onClick={() => props.aoCopiar(t)}>{tx('Copiar para IA')}</MenuItem>
+                <MenuItem icon={<DocumentText20Regular />} onClick={() => props.aoAbrirArquivo(t)}>{tx('Abrir arquivo')}</MenuItem>
                 <MenuDivider />
-                <MenuItem icon={<Delete20Regular />} onClick={() => props.aoExcluir(t)}>Excluir</MenuItem>
+                <MenuItem icon={<Delete20Regular />} onClick={() => props.aoExcluir(t)}>{tx('Excluir')}</MenuItem>
               </MenuList>
             </MenuPopover>
           </Menu>
         ))}
-        {lista.length === 0 && <div className="vazio"><CenaVazia cena="folga" pequena>{tarefas.length ? 'Nenhuma tarefa aberta.' : 'Nenhuma tarefa ainda.'}</CenaVazia></div>}
+        {lista.length === 0 && <div className="vazio"><CenaVazia cena="folga" pequena>{tarefas.length ? tx('Nenhuma tarefa aberta.') : tx('Nenhuma tarefa ainda.')}</CenaVazia></div>}
       </div>
-      <Switch label="Mostrar feitas" checked={feitas} onChange={(_, d) => setFeitas(d.checked)} />
+      <Switch label={tx('Mostrar feitas')} checked={feitas} onChange={(_, d) => setFeitas(d.checked)} />
     </aside>
   );
 }
