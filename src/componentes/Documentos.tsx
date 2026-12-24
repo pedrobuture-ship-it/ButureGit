@@ -1,4 +1,6 @@
 /** Arquivos que a pessoa costuma mostrar para a IA. Ficam na pasta de dados, fora do Git. */
+import { CenaVazia } from './CenaVazia';
+import { encenar } from '../cenas';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import {
   Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Input, Menu, MenuDivider,
@@ -115,6 +117,12 @@ export function Documentos({ repo }: { repo: Repo }) {
   const [janela, setJanela] = useState<{ qual: 'ver' | 'renomear'; nome: string } | null>(null);
   const [soltando, setSoltando] = useState(false);
   const envios = useEnvios(repo.id);
+  // Um arquivo novo a caminho: o arquivista guarda.
+  const enviando = useRef(envios.length);
+  useEffect(() => {
+    if (envios.length > enviando.current) encenar({ tipo: 'arquivo' });
+    enviando.current = envios.length;
+  }, [envios.length]);
 
   // Só a resposta do pedido mais recente vale.
   const pedido = useRef(0);
@@ -277,7 +285,9 @@ export function Documentos({ repo }: { repo: Repo }) {
       )}
       {visiveis.length === 0 ? (
         <div className="painel vazio">
-          {lista.length ? 'Nenhum arquivo com esses filtros.' : 'Guarde aqui o que você sempre mostra para a IA: fotos, vídeos, PDFs, qualquer arquivo. Clique em Adicionar ou arraste para cá.'}
+          <CenaVazia cena={lista.length ? 'lupa' : 'arquivista'}>
+            {lista.length ? 'Nenhum arquivo com esses filtros.' : 'Guarde aqui o que você sempre mostra para a IA: fotos, vídeos, PDFs, qualquer arquivo. Clique em Adicionar ou arraste para cá.'}
+          </CenaVazia>
         </div>
       ) : (
         <div className="grade-documentos">

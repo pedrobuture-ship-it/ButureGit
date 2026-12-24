@@ -1,0 +1,6 @@
+Pixel art game asset in exactly the same style, pixel density and palette as the attached images (detailed 16-bit office game). Solid flat pure magenta background (#FF00FF), no floor, no wall, no shadows, flat front view. No text, no letters, no numbers, no logos. The character is the ring-tailed lemur of the attached images: slim, grey fur, white face with dark eye patches, round amber eyes with black pupils, exactly ONE long black and white ringed tail, very dark navy short-sleeved polo shirt with a small red block letter B, khaki pants, black digital watch.
+Make a sprite sheet: a grid of 2 rows and 2 columns, square image, with LOTS of empty magenta space between the figures. In the first three, the lemur sits on an office chair seen from the front, ONLY from the waist up (cut straight at the waist, no legs, no table), same size and same position in all three.
+Top left: calm, both hands resting together in front of him.
+Top right: raising one hand high, mouth open, asking to speak.
+Bottom left: typing on a small open black laptop seen from behind.
+Bottom right: a single long wooden meeting table with dark metal legs, straight front view, very wide and low, no objects on it, no character.

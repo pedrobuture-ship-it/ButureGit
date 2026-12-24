@@ -1,5 +1,6 @@
 /** O humor do mascote: o que o app está fazendo vira uma cara. */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { anotarFeito, encenar } from './cenas';
 import type { Repo } from './tipos';
 
 export type Humor =
@@ -164,7 +165,7 @@ export function useHumor(base: 'deBoas' | 'trabalhando' | 'esperando', modo: Mod
   return { humor, vez: reacao?.vez ?? 0, virar: reacao?.virar ?? false, cutucar, dancar, dancando };
 }
 
-type Contagem = Pick<Repo, 'id' | 'commits' | 'semPush' | 'tarefasAbertas' | 'tarefasTotal' | 'notas' | 'favorito'>;
+type Contagem = Pick<Repo, 'id' | 'commits' | 'semPush' | 'alteracoes' | 'tarefasAbertas' | 'tarefasTotal' | 'notas' | 'favorito' | 'atras' | 'nome'>;
 
 /**
  * Reage ao que mudou nos projetos. Comparar o antes e o depois pega também o que foi feito fora dos botões:
@@ -180,10 +181,16 @@ export function useReacoesDosProjetos(repos: Contagem[]) {
       const a = de.get(r.id);
       if (!a) continue;
       // Excluir uma tarefa baixa os dois números: não é motivo de festa.
-      if (r.tarefasAbertas < a.tarefasAbertas && r.tarefasTotal >= a.tarefasTotal) reagir('feita');
-      else if (r.tarefasTotal > a.tarefasTotal) reagir('novaTarefa');
-      if (r.commits > a.commits) reagir('commit');
-      else if (r.semPush < a.semPush && r.commits === a.commits) reagir('push');
+      if (r.tarefasAbertas < a.tarefasAbertas && r.tarefasTotal >= a.tarefasTotal) {
+        reagir('feita');
+        anotarFeito(r.id, 'arrancou');
+      } else if (r.tarefasTotal > a.tarefasTotal) reagir('novaTarefa');
+      // Pull também traz commits: aí não houve nada para guardar.
+      if (r.commits > a.commits) {
+        reagir('commit');
+        if (r.alteracoes < a.alteracoes) anotarFeito(r.id, 'guardando');
+      } else if (r.semPush < a.semPush && r.commits === a.commits) reagir('push');
+      if (r.atras > a.atras) encenar({ tipo: 'chegou', projeto: r.nome });
       if (r.notas > a.notas) reagir('anotou');
       if (r.favorito && !a.favorito) reagir('favorito');
     }

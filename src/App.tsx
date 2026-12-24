@@ -14,6 +14,7 @@ import { PainelSessoes } from './componentes/PainelSessoes';
 import { Paleta } from './componentes/Paleta';
 import { Confirmacao } from './componentes/Confirmacao';
 import { ContextoApp, type Contexto, type Pergunta } from './contexto';
+import { Palco } from './componentes/Palco';
 import { reagir } from './mascote';
 import { Tour } from './guia/Tour';
 import type { Passo } from './guia/passos';
@@ -273,6 +274,7 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
               </div>
             </div>
             <NovaSessao />
+            <Palco modo={config.mascote ?? 'animado'} />
             {tour && <Tour passos={tour} rota={rota} modo={config.mascote ?? 'animado'} fechar={() => setTour(null)} />}
             {paleta && <Paleta fechar={() => setPaleta(false)} />}
             {central.atual && central.cheio === 'app' && (

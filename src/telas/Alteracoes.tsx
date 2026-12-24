@@ -1,3 +1,4 @@
+import { CenaVazia } from '../componentes/CenaVazia';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Checkbox, MessageBar, MessageBarBody, Select, Spinner, Tab, TabList, Textarea, Tooltip } from '@fluentui/react-components';
 import { ArrowClockwise16Regular, ArrowUp16Regular } from '@fluentui/react-icons';
@@ -119,7 +120,7 @@ export function Alteracoes({ repo, aoPush }: { repo: Repo; aoPush: () => void })
           </Tooltip>
         </div>
         <div className="mudados-lista">
-          {arquivos.length === 0 && <div className="vazio">Nada para commitar: tudo está igual ao último commit.</div>}
+          {arquivos.length === 0 && <div className="vazio"><CenaVazia cena="varrendo" pequena>Nada para commitar: tudo está igual ao último commit.</CenaVazia></div>}
           {arquivos.slice(0, MAXIMO).map((a) => {
             const corte = a.caminho.lastIndexOf('/', a.caminho.length - 2) + 1;
             return (

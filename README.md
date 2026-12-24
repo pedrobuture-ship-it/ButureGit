@@ -20,6 +20,11 @@ cd empacotamento && makepkg -si
   o quadro traz até duas tarefas abertas (ou o último commit) e a branch; tomada solta, sem remoto; dormindo, projeto parado.
   Cada coisa leva ao seu lugar. O botão
   **Tabela** volta à lista, que ordena e compara melhor. Os desenhos saem de `ferramentas/escritorio/pecas.py`.
+- **Cenas com os lêmures:** no push ele sai com as caixas e volta (se falhar, com o motivo); o que chega num fetch ele
+  traz; nas baias, a janela segue o relógio e ele comemora um commit ou uma tarefa feita; em Sessões, as IAs abertas
+  sentam numa sala de reunião; telas vazias, arquivos guardados e commits revisados têm o seu desenho. No mascote
+  **Calmo** ficam paradas e só o essencial aparece; **Desligado** tira as cenas. Os desenhos saem de
+  `ferramentas/cenas/pecas.py`.
 - Tarefas (prioridade, status, prazo, branch) e notas em Markdown, com imagens (Ctrl+V, arrastar ou escolher).
 - **Documentos** (por projeto): fotos, vídeos, PDFs e qualquer arquivo que você costuma mostrar para a IA, sem limite de
   tamanho além do disco. **Adicionar**, arrastar ou colar faz uma cópia; o original não é tocado. Marque e clique em

@@ -1,3 +1,4 @@
+import { CenaVazia } from '../componentes/CenaVazia';
 import { useMemo, useState } from 'react';
 import {
   Badge, Button, Dropdown, MessageBar, MessageBarActions, MessageBarBody, Option, SearchBox, Spinner, Table, TableBody,
@@ -217,7 +218,7 @@ export function VisaoGeral() {
             ))}
           </TableBody>
         </Table>
-        {lista.length === 0 && <div className="vazio">{repos.length ? 'Nenhum repositório com esse filtro.' : 'Nenhum repositório encontrado. Confira as pastas em Configurações.'}</div>}
+        {lista.length === 0 && <div className="vazio"><CenaVazia cena="lupa">{repos.length ? 'Nenhum repositório com esse filtro.' : 'Nenhum repositório encontrado. Confira as pastas em Configurações.'}</CenaVazia></div>}
       </div>
       )}
     </div>

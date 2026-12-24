@@ -1,3 +1,4 @@
+import { CenaVazia } from '../componentes/CenaVazia';
 import { useEffect, useState } from 'react';
 import { Dropdown, Option } from '@fluentui/react-components';
 import { api } from '../api';
@@ -63,7 +64,9 @@ export function Tarefas() {
       </div>
 
       {filtradas.length === 0 && (
-        <div className="painel vazio">{tudo.tarefas.length ? 'Nada com esses filtros.' : 'Nenhuma tarefa ainda. Abra um repositório e crie a primeira.'}</div>
+        <div className="painel vazio">
+          <CenaVazia cena={tudo.tarefas.length ? 'lupa' : 'folga'}>{tudo.tarefas.length ? 'Nada com esses filtros.' : 'Nenhuma tarefa ainda. Abra um repositório e crie a primeira.'}</CenaVazia>
+        </div>
       )}
       {grupos.map(([nome, teste]) => {
         const doGrupo = filtradas.filter(teste);

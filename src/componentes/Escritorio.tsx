@@ -3,6 +3,14 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Button } from '@fluentui/react-components';
 import { Star16Filled } from '@fluentui/react-icons';
 import { api } from '../api';
+import arrancou from '../cenas/arrancou.png';
+import arrancouRoupa from '../cenas/arrancou-roupa.png';
+import guardando from '../cenas/guardando.png';
+import guardandoRoupa from '../cenas/guardando-roupa.png';
+import janelaManha from '../cenas/janela-manha.png';
+import janelaNoite from '../cenas/janela-noite.png';
+import janelaTarde from '../cenas/janela-tarde.png';
+import { ouvirFeitos, pegarFeito, usePeriodo, type Feito, type Periodo } from '../cenas';
 import { useCentral } from '../central';
 import { useApp } from '../contexto';
 import acenandoA from '../escritorio/acenando-a.png';
@@ -25,7 +33,7 @@ import normalRoupa from '../escritorio/normal-roupa.png';
 import pilha from '../escritorio/pilha.png';
 import sala from '../escritorio/sala.png';
 import tomada from '../escritorio/tomada.png';
-import { CORES, pintar } from '../escritorio/pintar';
+import { corDoProjeto, usePintado } from '../escritorio/pintar';
 import { IconeProjeto } from '../icones';
 import type { Aba, Commit, Item, Repo, Sessao } from '../tipos';
 import { estaParado, haQuanto, ordenarTarefas } from '../util';
@@ -34,17 +42,20 @@ import { estaParado, haQuanto, ordenarTarefas } from '../util';
 const LARGURA = 380;
 const ALTURA = 272;
 const BAIAS = 3;
-/** Trechos do desenho da sala (1136×338) que servem de fundo: parede lisa, janela com plantas e café. */
+const JANELAS = { manha: janelaManha, tarde: janelaTarde, noite: janelaNoite };
+/** Trechos do desenho da sala (1136×338) que servem de fundo: parede lisa e café. */
 const SALA = { largura: 1136, altura: 338, topo: 64 };
-const FUNDOS = { parede: 500, janela: 0, cafe: 756 };
+const FUNDOS = { parede: 500, cafe: 756 };
 
-type Estado = 'acenando' | 'codando' | 'normal' | 'dormindo';
+type Estado = 'acenando' | 'codando' | 'normal' | 'dormindo' | Feito;
 /** Os desenhos de cada estado, com a máscara da roupa. Dois quadros quando se mexe. */
 const DESENHOS: Record<Estado, [string, string][]> = {
   acenando: [[acenandoA, acenandoARoupa], [acenandoB, acenandoBRoupa]],
   codando: [[codandoA, codandoARoupa], [codandoB, codandoBRoupa]],
   normal: [[normal, normalRoupa]],
   dormindo: [[dormindo, dormindoRoupa]],
+  guardando: [[guardando, guardandoRoupa]],
+  arrancou: [[arrancou, arrancouRoupa]],
 };
 
 interface Projeto {
@@ -73,20 +84,45 @@ const Fundo = ({ de }: { de: keyof typeof FUNDOS }) => (
 );
 
 function Lemure({ estado, cor }: { estado: Estado; cor: string }) {
-  const [quadros, setQuadros] = useState<string[] | null>(null);
-  useEffect(() => {
-    let vale = true;
-    // Sem pintura (canvas negado, por exemplo), fica a roupa original.
-    void Promise.all(DESENHOS[estado].map(([base, roupa]) => pintar(base, roupa, cor).catch(() => base)))
-      .then((q) => vale && setQuadros(q));
-    return () => { vale = false; };
-  }, [estado, cor]);
-  const mostrados = quadros ?? DESENHOS[estado].map(([base]) => base);
+  const mostrados = usePintado(DESENHOS[estado], cor);
   return (
     <span className={`lemure-mesa ${estado}`} style={em(6, 40, 220, 212)} data-estado={estado}>
       {mostrados.map((src, i) => <img key={i} className={`quadro-${i}`} src={src} alt="" draggable={false} />)}
     </span>
   );
+}
+
+/** Depois de um commit ou de uma tarefa feita, o lêmure comemora por uns segundos quando a baia aparece. */
+function useFeito(projeto: string, baia: React.RefObject<HTMLDivElement | null>) {
+  const { config } = useApp();
+  const modo = config.mascote ?? 'animado';
+  const [feito, setFeito] = useState<Feito | null>(null);
+  useEffect(() => {
+    if (modo === 'desligado') return;
+    let relogio = 0;
+    let visivel = false;
+    const olhar = () => {
+      if (!visivel) return;
+      const f = pegarFeito(projeto);
+      // No calmo, só a tarefa concluída.
+      if (!f || (modo === 'calmo' && f !== 'arrancou')) return;
+      setFeito(f);
+      window.clearTimeout(relogio);
+      relogio = window.setTimeout(() => setFeito(null), 4000);
+    };
+    const olho = new IntersectionObserver(([e]) => {
+      visivel = e.isIntersecting;
+      olhar();
+    });
+    olho.observe(baia.current!);
+    const parar = ouvirFeitos(olhar);
+    return () => {
+      window.clearTimeout(relogio);
+      olho.disconnect();
+      parar();
+    };
+  }, [projeto, modo, baia]);
+  return feito;
 }
 
 /** O que o andar tem a dizer, em etiquetas. A cor só repete o texto. */
@@ -147,19 +183,22 @@ function Quadro({ r, tarefas, abrir, verCommit }: { r: Repo; tarefas: Item[]; ab
   );
 }
 
-function Baia({ p, parede, tarefas, apagada }: { p: Projeto; parede: number; tarefas: Item[]; apagada: boolean }) {
+function Baia({ p, parede, periodo, tarefas, apagada }: { p: Projeto; parede: number; periodo: Periodo; tarefas: Item[]; apagada: boolean }) {
   const { ir } = useApp();
   const central = useCentral();
   const { r, estado, sessao } = p;
+  const baia = useRef<HTMLDivElement>(null);
+  const feito = useFeito(r.id, baia);
   const abrir = (aba: Aba, arquivo?: string) => void ir({ tela: 'projeto', id: r.id, aba, arquivo });
   const caixas = r.semPush >= 5 ? { src: caixa3, w: 74, h: 57 } : r.semPush > 1 ? { src: caixa2, w: 40, h: 55 } : { src: caixa1, w: 40, h: 36 };
   const lista = avisos(p);
   const resumo = `${r.nome}: ${r.commits} commits, ${r.notas} notas, ${r.documentos} documentos, ${lista.map(([texto]) => texto).join(', ')}`;
 
   return (
-    <div role="group" aria-label={`Baia de ${r.nome}`} className={`baia parede-${parede}${apagada ? ' apagada' : ''}`}>
+    <div ref={baia} role="group" aria-label={`Baia de ${r.nome}`} className={`baia parede-${parede}${apagada ? ' apagada' : ''}`}>
       <Fundo de="parede" />
       <span className="tinta" />
+      <Peca src={JANELAS[periodo]} x={10} y={10} w={54} />
       {estado === 'dormindo' && <span className="penumbra" />}
       <button className="alvo baia-toda" style={em(0, 0, LARGURA, ALTURA)} aria-label={`Abrir ${r.nome}`} title={resumo} onClick={() => abrir('resumo')} />
       <span className="placa-baia">
@@ -169,7 +208,8 @@ function Baia({ p, parede, tarefas, apagada }: { p: Projeto; parede: number; tar
       </span>
       <Quadro r={r} tarefas={tarefas} abrir={abrir} verCommit={(commit) => void ir({ tela: 'projeto', id: r.id, aba: 'commits', commit })} />
       {!r.remoto && !r.erro && <Peca src={tomada} x={336} y={204} w={28} />}
-      <Lemure estado={estado} cor={p.cor} />
+      <Lemure estado={feito ?? estado} cor={p.cor} />
+      {periodo === 'noite' && estado !== 'dormindo' && <span className="luz" style={em(14, 44, 100, 100)} />}
       {sessao && (
         <button
           className="alvo" style={em(82, 44, 90, 100)} aria-label={`Abrir a sessão de IA de ${r.nome}`}
@@ -204,6 +244,7 @@ function peso({ r, estado, sessao }: Projeto) {
 }
 
 export function Escritorio({ repos, combina, filtrando }: { repos: Repo[]; combina: (r: Repo) => boolean; filtrando: boolean }) {
+  const periodo = usePeriodo();
   const { config, revisao, tentar } = useApp();
   const { painel } = useCentral();
   const [todos, setTodos] = useState(false);
@@ -221,14 +262,12 @@ export function Escritorio({ repos, combina, filtrando }: { repos: Repo[]; combi
     return () => { vale = false; };
   }, [revisao, tentar]);
 
-  // A cor segue a posição do projeto na lista por pasta: vizinhos não repetem e ela não muda com o estado.
-  const porPasta = [...repos].sort((a, b) => a.caminho.localeCompare(b.caminho)).map((r) => r.id);
   const projetos = repos.map((r): Projeto => {
     const vivas = painel.sessoes.filter((s) => s.viva && s.projeto === r.id);
     const esperando = vivas.find((s) => s.situacao === 'esperando');
     const codando = vivas.find((s) => s.situacao === 'trabalhando');
     const estado = esperando ? 'acenando' : codando ? 'codando' : !vivas.length && estaParado(r, config.diasParado) ? 'dormindo' : 'normal';
-    return { r, estado, sessao: esperando ?? codando ?? vivas[0], cor: CORES[porPasta.indexOf(r.id) % CORES.length] };
+    return { r, estado, sessao: esperando ?? codando ?? vivas[0], cor: corDoProjeto(repos, r.id) };
   });
   projetos.sort((a, b) => peso(a) - peso(b) || (b.r.ultimoCommit ?? 0) - (a.r.ultimoCommit ?? 0) || a.r.nome.localeCompare(b.r.nome, 'pt-BR'));
   // Com filtro, quem combina sobe e o resto fica no escuro.
@@ -245,10 +284,13 @@ export function Escritorio({ repos, combina, filtrando }: { repos: Repo[]; combi
       {visiveis.length > 0 && (
         <div className="predio">
           {/* A parede alterna de cor, para o olho separar os vizinhos. */}
-          {visiveis.map((p, i) => <Baia key={p.r.id} p={p} parede={(i + Math.floor(i / BAIAS)) % 3} tarefas={abertas[p.r.id] ?? []} apagada={filtrando && !combina(p.r)} />)}
+          {visiveis.map((p, i) => <Baia key={p.r.id} p={p} periodo={periodo} parede={(i + Math.floor(i / BAIAS)) % 3} tarefas={abertas[p.r.id] ?? []} apagada={filtrando && !combina(p.r)} />)}
           {/* Lugar que sobra na última fileira vira janela ou canto do café. */}
           {Array.from({ length: (BAIAS - (visiveis.length % BAIAS)) % BAIAS }, (_, i) => (
-            <div className="baia vaga" key={`vaga-${i}`} aria-hidden="true"><Fundo de={i === 0 ? 'cafe' : 'janela'} /></div>
+            <div className="baia vaga" key={`vaga-${i}`} aria-hidden="true">
+              <Fundo de={i === 0 ? 'cafe' : 'parede'} />
+              {i > 0 && <Peca src={JANELAS[periodo]} x={98} y={26} w={184} />}
+            </div>
           ))}
         </div>
       )}

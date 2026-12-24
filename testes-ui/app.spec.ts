@@ -1656,3 +1656,98 @@ test('escritório: o lêmure segue a IA, parado dorme, e a tabela continua a um 
   await expect(page.getByRole('cell', { name: /repos\/alfa/ })).toBeVisible();
   expect(erros).toEqual([]);
 });
+
+/** Faz um comando do lado Rust demorar ou falhar. */
+const trocarComando = (page: Page, cmd: string, ms: number, erro: string | null) =>
+  page.evaluate(([cmd, ms, erro]) => {
+    const tauri = (window as any).__TAURI_INTERNALS__;
+    const antes = tauri.invoke;
+    tauri.invoke = async (c: string, a: unknown) => {
+      if (c !== cmd) return antes(c, a);
+      await new Promise((ok) => setTimeout(ok, ms as number));
+      if (erro) throw { mensagem: erro };
+      return antes(c, a);
+    };
+  }, [cmd, ms, erro] as const);
+
+const atualizarTudo = (page: Page) => page.getByRole('button', { name: 'Atualizar', exact: true }).first().click();
+
+test('cenas: o push leva as caixas, e a falha volta com o motivo', async ({ page }) => {
+  await abrir(page);
+  await page.getByRole('row', { name: /alfa/ }).first().click();
+  const palco = page.locator('.palco');
+  const push = async () => {
+    await page.getByRole('button', { name: 'Push', exact: true }).click();
+    await page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: 'Push' }).click();
+  };
+  await trocarComando(page, 'push', 800, null);
+  await push();
+  await expect(palco).toContainText('Levando o push de alfa');
+  await expect(palco).toContainText('Entregue: alfa está no remoto');
+  // A janela com a saída do git continua aberta até a pessoa fechar.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await trocarComando(page, 'push', 0, 'rejeitado pelo remoto');
+  await push();
+  await expect(palco).toContainText('O push de alfa voltou. rejeitado pelo remoto');
+});
+
+test('cenas: tela vazia ganha um lêmure, e desligado fica só o aviso', async ({ page }) => {
+  await abrir(page);
+  await page.getByRole('button', { name: 'Busca' }).click();
+  await page.getByPlaceholder('Repositórios, tarefas e notas').fill('nada disso existe');
+  const vazio = page.locator('.cena-vazia');
+  await expect(vazio).toHaveText('Nada encontrado.');
+  await expect(vazio.locator('img')).toBeVisible();
+  await page.getByRole('button', { name: 'Configurações' }).click();
+  await page.getByRole('radio', { name: 'Desligado' }).check();
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await page.getByRole('button', { name: 'Busca' }).click();
+  await page.getByPlaceholder('Repositórios, tarefas e notas').fill('nada disso existe');
+  await expect(vazio).toHaveText('Nada encontrado.');
+  await expect(vazio.locator('img')).toHaveCount(0);
+});
+
+test('escritório: a baia comemora o commit e a tarefa feita', async ({ page }) => {
+  await abrir(page, { escritorio: true });
+  const lemure = (nome: string) => page.getByRole('group', { name: `Baia de ${nome}` }).locator('.lemure-mesa');
+  await page.evaluate(() => Object.assign((window as any).__simulado.estado.repos[1], { commits: 11, alteracoes: 0 }));
+  await atualizarTudo(page);
+  await lemure('beta').scrollIntoViewIfNeeded();
+  await expect(lemure('beta')).toHaveAttribute('data-estado', 'guardando');
+  await page.evaluate(() => Object.assign((window as any).__simulado.estado.repos[0], { tarefasAbertas: 2, tarefasTotal: 2 }));
+  await atualizarTudo(page);
+  await expect(page.getByRole('group', { name: 'Baia de alfa' })).toBeVisible();
+  await page.evaluate(() => Object.assign((window as any).__simulado.estado.repos[0], { tarefasAbertas: 1 }));
+  await atualizarTudo(page);
+  await lemure('alfa').scrollIntoViewIfNeeded();
+  await expect(lemure('alfa')).toHaveAttribute('data-estado', 'arrancou');
+});
+
+test('escritório: a janela segue o relógio e à noite o abajur acende', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-24T22:00:00'));
+  await abrir(page, { escritorio: true });
+  const baia = page.getByRole('group', { name: 'Baia de alfa' });
+  await expect(baia.locator('.luz')).toHaveCount(1);
+  await page.clock.setFixedTime(new Date('2026-12-24T09:00:00'));
+  await page.reload();
+  await expect(baia).toBeVisible();
+  await expect(baia.locator('.luz')).toHaveCount(0);
+});
+
+test('sessões: a sala de reunião senta quem está aberto e abre a conversa', async ({ page }) => {
+  await abrir(page);
+  await page.evaluate(() => Object.assign((window as any).__simulado.estado.painel.sessoes[0], { viva: true, situacao: 'esperando', conectavel: true }));
+  await page.getByRole('button', { name: 'Sessões' }).first().click();
+  const sala = page.getByRole('region', { name: 'Sala de reunião' });
+  await sala.getByRole('button', { name: /esperando você/ }).first().click();
+  await expect(page.locator('.area-terminal').first()).toBeVisible();
+});
+
+test('cenas: marcar um commit como revisado chama o carimbo', async ({ page }) => {
+  await abrir(page);
+  await page.getByRole('row', { name: /alfa/ }).first().click();
+  await page.getByRole('tab', { name: /Commits/ }).click();
+  await page.getByRole('button', { name: /^Marcar como revisado/ }).first().click();
+  await expect(page.locator('.palco')).toContainText('Revisado!');
+});

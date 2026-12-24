@@ -513,7 +513,7 @@ html:not(:has(.escuro)) .area-terminal { background: #fafafa; }
 .baia .alvo.baia-toda { border-radius: 0; }
 .baia .alvo.baia-toda:hover { background: #ffffff12; }
 .baia button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
-.placa-baia { position: absolute; top: 2.4cqw; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 1.4cqw; max-width: 80%; padding: 0.7cqw 4cqw; border: 2px solid #8a6a3f; border-radius: 4px; background: #232838; color: #f0ead8; font-size: clamp(11px, 4cqw, 16px); font-weight: 600; white-space: nowrap; pointer-events: none; }
+.placa-baia { position: absolute; top: 2.4cqw; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 1.4cqw; max-width: 60%; padding: 0.7cqw 3cqw; border: 2px solid #8a6a3f; border-radius: 4px; background: #232838; color: #f0ead8; font-size: clamp(11px, 4cqw, 16px); font-weight: 600; white-space: nowrap; pointer-events: none; }
 .placa-baia svg { flex: none; }
 .placa-baia .estrela { color: #ffd335; }
 /* A moldura e a cortiça vêm do desenho do quadro. */
@@ -546,3 +546,54 @@ html:not(:has(.escuro)) .area-terminal { background: #fafafa; }
   .baia:nth-child(2n)::after { display: none; }
   .baia.vaga { display: none; }
 }
+
+/* O abajur à noite. */
+.baia .luz { position: absolute; pointer-events: none; border-radius: 50%; background: radial-gradient(closest-side, #ffcf7a66, #ffcf7a22 55%, transparent); mix-blend-mode: screen; }
+
+/* Telas vazias: o desenho em cima do aviso. */
+.cena-vazia { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.cena-vazia img { width: min(220px, 60%); height: auto; }
+.cena-vazia.pequena img { width: min(130px, 60%); }
+
+/* O canto das cenas curtas, sem receber cliques. */
+/* No meio, para não disputar o canto com os avisos. É um popover: anula o visual padrão dele. */
+.palco { position: fixed; inset: auto 0 16px; width: auto; margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: inherit; display: flex; justify-content: center; pointer-events: none; }
+.passagem { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.balao-cena { max-width: 320px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--colorNeutralStroke1); background: var(--colorNeutralBackground1); box-shadow: var(--shadow8); font-size: 13px; overflow-wrap: anywhere; }
+.passagem.falhou .balao-cena { border-color: var(--colorPaletteRedBorderActive); }
+.ator { position: relative; display: block; }
+.ator img { display: block; width: 100%; height: auto; }
+.ator .quadro-1 { position: absolute; left: 0; bottom: 0; visibility: hidden; }
+.passagem .ator { width: 130px; }
+.passagem-push .ator, .passagem-chegou .ator { width: 110px; }
+/* Quem volta anda para a esquerda. */
+.passagem.volta .ator { transform: scaleX(-1); }
+.passagem.vai { animation: cena-vai 2.4s ease-out both; }
+.passagem.volta { animation: cena-volta 2.4s ease-out both; }
+@keyframes cena-vai { from { transform: translateX(-220px); } to { transform: translateX(0); } }
+@keyframes cena-volta { from { transform: translateX(60px); opacity: 0; } to { transform: translateX(-160px); opacity: 1; } }
+.passagem .ator img, .lugar.esperando .ator img { animation: var(--ritmo, 0.5s) steps(1) infinite; }
+.passagem .ator .quadro-0, .lugar.esperando .ator .quadro-0 { animation-name: quadro-0; }
+.passagem .ator .quadro-1, .lugar.esperando .ator .quadro-1 { animation-name: quadro-1; }
+/* Carimbo e arquivo mudam de pose uma vez. */
+.passagem-carimbo .ator img { --ritmo: 1.4s; animation-iteration-count: 1; animation-fill-mode: forwards; }
+.passagem-carimbo .ator .quadro-0 { animation-name: some; }
+.passagem-carimbo .ator .quadro-1 { animation-name: aparece; }
+@keyframes some { 50%, 100% { visibility: hidden; } }
+@keyframes aparece { 50%, 100% { visibility: visible; } }
+.passagem.quieta, .passagem.quieta .ator img { animation: none; }
+
+/* Sala de reunião, em Sessões: sempre noite, como o escritório. */
+.reuniao { position: relative; flex: none; display: flex; justify-content: center; align-items: flex-end; gap: 8px; min-height: 200px; padding: 12px 96px 8px; border-radius: 10px; background: linear-gradient(#2c4560 0 78%, #c9c4b8 78% 79%, #5a3a26 79%); overflow: hidden; }
+.janela-reuniao { position: absolute; left: 16px; top: 16px; width: 72px; }
+.cadeiras { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 4px; min-width: min(420px, 100%); padding: 0 24px 58px; }
+.lugar { position: relative; width: 112px; min-width: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.lugar:disabled { cursor: default; }
+.lugar:not(:disabled):hover { filter: brightness(1.15); }
+.lugar:focus-visible, .mais-lugares:focus-visible { outline: 2px solid #fff; }
+.cracha { position: absolute; z-index: 2; left: 4px; right: 4px; bottom: -20px; padding: 0 6px; border-radius: 4px; border: 1px solid #8a6a3f; background: #232838; color: #f0ead8; font-size: 11px; line-height: 1.7; }
+.lugar.esperando .cracha { border-color: #ffd335; background: #ffd335; color: #222; font-weight: 600; }
+.tampo-reuniao { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 72px; border-style: solid; border-color: transparent; border-width: 0 28px; border-image: var(--mesa) 0 40 fill / 0 28px; pointer-events: none; }
+.mais-lugares { align-self: center; border: 1px solid #8a6a3f; border-radius: 12px; background: #232838; color: #f0ead8; padding: 2px 10px; cursor: pointer; }
+.reuniao.quieta .lugar .ator img { animation: none; }
+@media (prefers-reduced-motion: reduce) { .passagem, .passagem .ator img, .lugar .ator img { animation: none !important; } }

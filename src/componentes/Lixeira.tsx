@@ -1,3 +1,4 @@
+import { CenaVazia } from './CenaVazia';
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Dialog, DialogBody, DialogContent, DialogSurface, DialogTitle, Spinner } from '@fluentui/react-components';
 import { ArrowUndo20Regular, Delete20Regular, Dismiss20Regular } from '@fluentui/react-icons';
@@ -53,7 +54,7 @@ function Lixeira({ repo, tipo, aoRestaurar, aoFechar }: { repo: Repo; tipo: Tipo
           <DialogContent>
             <p className="fraco">As {nomes} excluídas de {repo.nome} ficam na lixeira do sistema. Se você a esvaziar, elas somem daqui também.</p>
             {!itens ? <Spinner size="tiny" label="Abrindo a lixeira" /> : !atual ? (
-              <div className="vazio">Nada na lixeira.</div>
+              <div className="vazio"><CenaVazia cena="cesto">Nada na lixeira.</CenaVazia></div>
             ) : (
               <div className="lixeira">
                 <div className="painel lista" role="group" aria-label="Itens na lixeira">

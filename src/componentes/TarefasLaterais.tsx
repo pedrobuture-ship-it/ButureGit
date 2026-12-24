@@ -1,3 +1,4 @@
+import { CenaVazia } from './CenaVazia';
 import { useState, type DragEvent } from 'react';
 import { Badge, Button, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger, Switch } from '@fluentui/react-components';
 import {
@@ -97,7 +98,7 @@ export function TarefasLaterais(props: Props) {
             </MenuPopover>
           </Menu>
         ))}
-        {lista.length === 0 && <div className="vazio">{tarefas.length ? 'Nenhuma tarefa aberta.' : 'Nenhuma tarefa ainda.'}</div>}
+        {lista.length === 0 && <div className="vazio"><CenaVazia cena="folga" pequena>{tarefas.length ? 'Nenhuma tarefa aberta.' : 'Nenhuma tarefa ainda.'}</CenaVazia></div>}
       </div>
       <Switch label="Mostrar feitas" checked={feitas} onChange={(_, d) => setFeitas(d.checked)} />
     </aside>

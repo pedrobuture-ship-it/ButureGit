@@ -1,3 +1,4 @@
+import { CenaVazia } from './CenaVazia';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@fluentui/react-components';
 import { Add20Regular } from '@fluentui/react-icons';
@@ -69,7 +70,7 @@ export function Itens({ repo, tipo, abrir }: { repo: Repo; tipo: Tipo; abrir?: s
         <BotaoLixeira repo={repo} tipo={tipo} aoRestaurar={() => void carregar()} />
       </div>
       {itens.length === 0 && aberto === null ? (
-        <div className="painel vazio">Nenhuma {nome} ainda.</div>
+        <div className="painel vazio"><CenaVazia cena="folga">Nenhuma {nome} ainda.</CenaVazia></div>
       ) : (
         <div className="dividido">
           <div className="painel lista">

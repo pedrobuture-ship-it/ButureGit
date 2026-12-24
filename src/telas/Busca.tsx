@@ -1,3 +1,4 @@
+import { CenaVazia } from '../componentes/CenaVazia';
 import { useEffect, useState } from 'react';
 import { SearchBox } from '@fluentui/react-components';
 import { api } from '../api';
@@ -28,7 +29,7 @@ export function Busca() {
     <div className="pagina" data-guia="pagina">
       <div className="cabecalho"><h1>Busca</h1></div>
       <SearchBox autoFocus size="large" placeholder="Repositórios, tarefas e notas" value={consulta} onChange={(_, d) => setConsulta(d.value)} style={{ maxWidth: 560 }} />
-      {texto && !repos.length && !itens.length && <div className="painel vazio">Nada encontrado.</div>}
+      {texto && !repos.length && !itens.length && <div className="painel vazio"><CenaVazia cena="lupa">Nada encontrado.</CenaVazia></div>}
       {repos.length > 0 && (
         <div className="painel lista">
           {repos.map((r) => (

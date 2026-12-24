@@ -1,3 +1,5 @@
+import { CenaVazia } from '../componentes/CenaVazia';
+import { SalaReuniao } from '../componentes/SalaReuniao';
 import { useState } from 'react';
 import { Button, MessageBar, MessageBarActions, MessageBarBody, SearchBox, Select, Spinner, Tab, TabList } from '@fluentui/react-components';
 import { Add16Regular, Add20Regular, Pin16Filled, Pin16Regular } from '@fluentui/react-icons';
@@ -130,9 +132,12 @@ export function Sessoes() {
       </TabList>
       {aviso && <MessageBar intent="warning"><MessageBarBody>{aviso}</MessageBarBody></MessageBar>}
       {apps.length > 0 && <div className="fraco">Aplicativos de IA abertos (sem como saber o projeto): {apps.join(', ')}.</div>}
+      {visiveis.some((s) => s.viva) && <SalaReuniao sessoes={visiveis.filter((s) => s.viva)} />}
       {visiveis.length === 0 && (
         <div className="painel vazio">
-          {filtros.situacao !== 'todas' ? 'Nenhuma sessão nesta situação.' : filtrando ? 'Nenhuma sessão aberta com esses filtros.' : 'Nenhuma sessão de IA aberta agora.'}
+          <CenaVazia cena={filtrando ? 'lupa' : 'folga'}>
+            {filtros.situacao !== 'todas' ? 'Nenhuma sessão nesta situação.' : filtrando ? 'Nenhuma sessão aberta com esses filtros.' : 'Nenhuma sessão de IA aberta agora.'}
+          </CenaVazia>
         </div>
       )}
       {[...grupos].map(([id, lista]) => {

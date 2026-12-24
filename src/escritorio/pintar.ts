@@ -1,4 +1,5 @@
 /** Troca a cor da roupa de uma estação: só os pontos da máscara mudam, mantendo luz e sombra. */
+import { useEffect, useState } from 'react';
 
 /** Sem vermelho: o B da polo sumiria. */
 export const CORES = [
@@ -54,4 +55,24 @@ export function pintar(base: string, roupa: string, cor: string) {
     prontas.set(chave, pronta);
   }
   return pronta;
+}
+
+/** A cor do projeto: pela posição na lista por caminho, que não muda com os filtros. */
+export function corDoProjeto(repos: { id: string; caminho: string }[], id: string) {
+  const i = [...repos].sort((a, b) => a.caminho.localeCompare(b.caminho)).findIndex((r) => r.id === id);
+  return CORES[Math.max(i, 0) % CORES.length];
+}
+
+/** Os quadros de um desenho com a roupa pintada; sem cor (ou sem canvas), a original. */
+export function usePintado(quadros: [base: string, roupa: string][], cor: string | null) {
+  const [pintados, setPintados] = useState<{ de: unknown; urls: string[] } | null>(null);
+  useEffect(() => {
+    if (!cor) return setPintados(null);
+    let vale = true;
+    void Promise.all(quadros.map(([base, roupa]) => pintar(base, roupa, cor).catch(() => base)))
+      .then((urls) => vale && setPintados({ de: quadros, urls }));
+    return () => { vale = false; };
+  }, [quadros, cor]);
+  // Ao mudar de pose, não mostra a pintura da anterior.
+  return pintados && pintados.de === quadros ? pintados.urls : quadros.map(([base]) => base);
 }

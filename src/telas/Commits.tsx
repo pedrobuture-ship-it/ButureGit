@@ -1,3 +1,5 @@
+import { CenaVazia } from '../componentes/CenaVazia';
+import { encenar } from '../cenas';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import {
   Badge, Button, Dropdown, Link, MessageBar, MessageBarActions, MessageBarBody, Option, ProgressBar, SearchBox, Spinner, Toast, ToastBody, ToastFooter, ToastTitle, ToggleButton, Tooltip,
@@ -219,6 +221,7 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
       await carregarRevisoes();
       void atualizar();
     });
+    if (ok && revisado && comentario === undefined) encenar({ tipo: 'carimbo' });
     if (ok && vizinho && comentario === undefined) {
       setAtivo(vizinho.hash);
       setSelecionados(new Set([vizinho.hash]));
@@ -563,7 +566,7 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
                 </div>
               )}
             </div>
-            {historico && lista.length === 0 && <div className="vazio sobre">{historico.total ? 'Nenhum commit com esse filtro.' : 'Este repositório ainda não tem commits.'}</div>}
+            {historico && lista.length === 0 && <div className="vazio sobre"><CenaVazia cena="lupa" pequena>{historico.total ? 'Nenhum commit com esse filtro.' : 'Este repositório ainda não tem commits.'}</CenaVazia></div>}
           </div>
 
           <div

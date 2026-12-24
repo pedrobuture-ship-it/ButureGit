@@ -1,3 +1,4 @@
+import { CenaVazia } from '../componentes/CenaVazia';
 import { useState } from 'react';
 import {
   Badge, Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Menu, MenuItem, MenuList,
@@ -8,6 +9,7 @@ import {
   ArrowDownload20Regular, ArrowUp20Regular, ArrowDown20Regular, Bot20Regular, BranchFork20Regular, Code20Regular,
   Folder20Regular, Globe20Regular, MoreHorizontal20Regular, WindowConsole20Regular, ArrowLeft20Regular, ChevronDown16Regular, Open20Regular,
 } from '@fluentui/react-icons';
+import { encenar } from '../cenas';
 import { reagir } from '../mascote';
 import { api, mensagemDe } from '../api';
 import { Documentos } from '../componentes/Documentos';
@@ -42,7 +44,7 @@ function GitHub({ repo }: { repo: Repo }) {
         <section key={nome}>
           <h2 style={{ fontSize: 16, margin: '0 0 8px' }}>{nome} <span className="fraco">{lista.length}</span></h2>
           <div className="painel lista">
-            {lista.length === 0 && <div className="vazio">Nada aberto.</div>}
+            {lista.length === 0 && <div className="vazio"><CenaVazia cena="folga" pequena>Nada aberto.</CenaVazia></div>}
             {lista.map((e) => (
               <button key={e.number} className="item" onClick={() => void tentar(() => api.abrirUrl(e.url))}>
                 <span>#{e.number} {e.title}</span>
@@ -95,11 +97,15 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
 
   async function remoto(titulo: string, acao: () => Promise<string>) {
     setOcupado(titulo);
+    const push = titulo === 'Push' ? { tipo: 'push' as const, projeto: repo!.nome } : null;
+    if (push) encenar({ ...push, estado: 'indo' });
     try {
       setSaida({ titulo: `${titulo} concluído`, texto: await acao() });
       // O push já é percebido quando os números mudam.
-      if (titulo !== 'Push') reagir('baixou');
+      if (push) encenar({ ...push, estado: 'ok' });
+      else reagir('baixou');
     } catch (e) {
+      if (push) encenar({ ...push, estado: 'falha', texto: mensagemDe(e).split('\n')[0].slice(0, 120) });
       reagir('erro');
       setSaida({ titulo: `${titulo} falhou`, texto: mensagemDe(e) });
     }
