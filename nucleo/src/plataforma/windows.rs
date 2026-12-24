@@ -76,6 +76,11 @@ pub fn conteudo_na_lixeira(id: &Path) -> PathBuf {
     id.to_path_buf()
 }
 
+/// No Windows não há um jeito simples de saber: a situação fica como "aberta".
+pub fn arquivos_abertos(_pid: u32) -> Vec<PathBuf> {
+    Vec::new()
+}
+
 pub fn preparar_comando(comando: &mut Command) {
     comando.creation_flags(CREATE_NO_WINDOW);
 }

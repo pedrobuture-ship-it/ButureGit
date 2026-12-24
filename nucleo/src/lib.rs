@@ -1,5 +1,6 @@
 //! Núcleo do ButureGit: tudo que não depende da interface.
 pub mod alteracoes;
+pub mod antigravity;
 pub mod area;
 pub mod busca;
 pub mod cofre;

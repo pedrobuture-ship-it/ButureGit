@@ -15,7 +15,7 @@ use crate::erro::msg;
 use crate::modelos::{Edicao, Excluido, Item, Panorama, RepoInfo, Tipo, Vinculo};
 use crate::sessoes::{self, Ferramenta, Painel, Sessao, Situacao};
 use crate::terminal::{self, Comando, Evento, Terminais};
-use crate::{alteracoes, conversas, lateral, uso, busca, cofre, envio, git, github, historico, plataforma, remoto, Resultado};
+use crate::{alteracoes, antigravity, conversas, lateral, uso, busca, cofre, envio, git, github, historico, plataforma, remoto, Resultado};
 
 mod documentos;
 pub use documentos::Progresso;
@@ -496,6 +496,7 @@ impl Servico {
         let repos: Vec<(String, String)> =
             trancar(&self.repos).iter().map(|r| (r.id.clone(), r.caminho.clone())).collect();
         let mut painel = sessoes::detectar(&self.config().programas, &repos);
+        ler_antigravity(&mut painel, &conversas::Origens::de(&plataforma::pasta_pessoal()).antigravity);
         let abertos = self.terminais.lista();
         let mexendo = self.terminais.trabalhando();
         for s in &mut painel.sessoes {
@@ -1373,5 +1374,27 @@ impl Servico {
         let pagina = git::remoto_principal(&caminho).and_then(|(_, u)| git::pagina_web(&u)).unwrap_or_default();
         let repo = github::repositorio(&pagina).ok_or_else(|| msg("O remoto deste projeto não é do GitHub."))?;
         github::listar("gh", repo)
+    }
+}
+
+/// O Antigravity não conta o que está fazendo: olha as conversas que cada processo dele tem abertas.
+fn ler_antigravity(painel: &mut Painel, origem: &Path) {
+    let filhos: Vec<u32> = painel.pais.keys().copied().collect();
+    for s in painel.sessoes.iter_mut().filter(|s| s.ferramenta == Ferramenta::Antigravity) {
+        let Some(pid) = s.pid else { continue };
+        // O programa pode ser só um lançador: vale também o que os filhos dele abriram.
+        let arquivos: Vec<PathBuf> = filhos
+            .iter()
+            .copied()
+            .chain([pid])
+            .filter(|p| sessoes::descende(*p, pid, &painel.pais))
+            .flat_map(plataforma::arquivos_abertos)
+            .collect();
+        let lidas: Vec<_> = antigravity::abertas(origem, &arquivos).iter().filter_map(|id| antigravity::ler(origem, id)).collect();
+        // Com mais de uma, vale a que mais precisa da pessoa.
+        if let Some((situacao, nome)) = lidas.into_iter().min_by_key(|l| l.0) {
+            s.situacao = situacao;
+            s.nome = nome;
+        }
     }
 }

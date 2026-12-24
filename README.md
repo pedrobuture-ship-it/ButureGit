@@ -110,7 +110,8 @@ A tela **Sessões** mostra o que está aberto em cada projeto e quem está esper
 | Ferramenta | O que aparece | Abrir dentro do app |
 |---|---|---|
 | Claude Code | nome e situação (trabalhando, esperando você, terminou…) | as abertas no app e as em segundo plano |
-| Antigravity CLI, Codex, Gemini CLI, OpenCode | "aberta" | só as abertas no app |
+| Antigravity CLI | no Linux: trabalhando, esperando você ou parada | só as abertas no app |
+| Codex, Gemini CLI, OpenCode | "aberta" | só as abertas no app |
 | Claude Desktop, Zed, Antigravity (apps) | o nome do app aberto, sem o projeto | não |
 
 - **Terminal** abre, dentro do app, o seu shell na pasta do projeto (o do sistema fica em **Abrir em**). Digite
@@ -133,6 +134,8 @@ A tela **Sessões** mostra o que está aberto em cada projeto e quem está esper
 - Fechar o app encerra o que está rodando nos terminais dele, e ele pergunta antes. As conversas ficam salvas. Para o
   Claude continuar trabalhando com o app fechado, marque **Continuar em segundo plano** ao criar a sessão: isso
   acrescenta contexto e resumos, então gasta mais (pouco em conversas longas, mais nas curtas).
+- A situação do Antigravity vem dos arquivos dele (só os números e o título, sem gravar nada). O formato não é
+  documentado: se uma atualização mudar, ele volta a aparecer como "aberta".
 - Codex, Gemini CLI e OpenCode seguem a documentação deles, mas ainda não foram testados com as ferramentas reais.
 
 ## Segurança

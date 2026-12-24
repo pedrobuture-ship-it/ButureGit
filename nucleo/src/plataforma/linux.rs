@@ -64,3 +64,9 @@ pub fn conteudo_na_lixeira(id: &Path) -> PathBuf {
 }
 
 pub fn preparar_comando(_comando: &mut Command) {}
+
+/// Arquivos que um processo mantém abertos.
+pub fn arquivos_abertos(pid: u32) -> Vec<PathBuf> {
+    let Ok(lista) = std::fs::read_dir(format!("/proc/{pid}/fd")) else { return vec![] };
+    lista.filter_map(|d| std::fs::read_link(d.ok()?.path()).ok()).collect()
+}

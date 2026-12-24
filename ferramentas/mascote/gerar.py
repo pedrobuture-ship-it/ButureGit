@@ -54,9 +54,12 @@ async def pedir(pedido, saida, refs):
                 await pg.wait_for_timeout(4000)
                 if await pg.evaluate(f"() => {GRANDES}.length"):
                     break
-                limite = re.search(r"Limite atingido[^\n]*", await pg.evaluate("document.body.innerText"))
+                texto = await pg.evaluate("document.body.innerText")
+                limite = re.search(r"Limite atingido[^\n]*", texto)
                 if limite:
                     sys.exit(limite.group(0))
+                if re.search(r"hard time fulfilling|não consigo atender|can't generate", texto):
+                    raise RuntimeError("o Gemini recusou o pedido")
             else:
                 raise RuntimeError("a imagem não apareceu em 4 minutos")
             await pg.wait_for_timeout(5000)
@@ -68,6 +71,8 @@ async def pedir(pedido, saida, refs):
             }}""")
         except Exception:
             await pg.screenshot(path=f"{saida}.falha.png")
+            if nova:
+                await pg.close()
             raise
         pathlib.Path(saida).write_bytes(base64.b64decode(dados))
         if nova:
