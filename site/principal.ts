@@ -276,7 +276,8 @@ $('#trocar').addEventListener('click', (e) => {
 
 // ---- download ----
 const agente = navigator.userAgent;
-const meu = /Windows/.test(agente) ? 'windows' : /Linux/.test(agente) && !/Android/.test(agente) ? 'deb' : null;
+// O navegador não diz qual Linux é: só marca o .deb quando a distribuição aparece no nome.
+const meu = /Windows/.test(agente) ? 'windows' : /Ubuntu|Debian|Mint/.test(agente) ? 'deb' : null;
 const ARQUIVOS: Record<string, string> = {
   windows: `ButureGit_${config.versao}_x64-setup.exe`,
   deb: `ButureGit_${config.versao}_amd64.deb`,
