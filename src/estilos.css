@@ -301,6 +301,7 @@ pre.saida { white-space: pre-wrap; max-height: 300px; overflow: auto; font-size:
 .mesa { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .divisao { flex: 1; display: flex; min-height: 0; }
 .conteudo[hidden] { display: none; }
+.mesa > .atualizacao { flex: none; margin: 0 8px 8px; }
 .lado-terminal { min-width: 0; display: flex; }
 .divisoria { flex: none; width: 6px; cursor: col-resize; background: var(--colorNeutralBackground3); }
 .divisoria:hover, .divisoria:focus-visible { background: var(--colorCompoundBrandStroke); }

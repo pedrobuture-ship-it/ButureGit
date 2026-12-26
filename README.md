@@ -2,7 +2,10 @@
 
 Painel dos repositórios Git da máquina, com tarefas e anotações por projeto, no estilo do Windows 11.
 
-## Instalar (CachyOS / Arch)
+## Instalar
+
+Os instaladores prontos (`.deb`, Arch e Windows) estão em
+[Releases](https://github.com/pedrobuture-ship-it/ButureGit/releases/latest). No CachyOS / Arch também dá para compilar:
 
 ```sh
 ./scripts/instalar.sh          # só para o seu usuário, sem sudo
@@ -11,6 +14,9 @@ cd empacotamento && makepkg -si
 ```
 
 `./scripts/desinstalar.sh` remove o app instalado pelo primeiro método. Seus dados ficam.
+
+Quem já instalou é avisado quando sai uma versão nova: o app pergunta ao GitHub ao abrir e a cada 6 horas, mostra uma
+faixa com o botão de baixar e não instala nada sozinho. Dá para desligar em Configurações.
 
 ## O que faz
 
@@ -170,6 +176,14 @@ PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1 npx playwright test --browser=webki
 
 No Arch, o WebKit do Playwright precisa de `libicu*.so.74` e `libxml2.so.2` (do Ubuntu 24.04) copiadas para
 `~/.cache/ms-playwright/webkit-*/minibrowser-wpe/sys/lib/`.
+
+## Lançar uma versão
+
+1. Suba o número em `package.json`, `src-tauri/tauri.conf.json`, nos dois `Cargo.toml`, no `PKGBUILD` e em
+   `site/config.json`.
+2. `git tag v0.12.0 && git push origin v0.12.0`: o GitHub gera os instaladores e deixa um lançamento em rascunho.
+3. Publique o rascunho. A partir daí quem usa uma versão anterior é avisado.
+4. `./scripts/publicar-site.sh ../ButureGit-site`, para o site apontar para os arquivos novos.
 
 ## Site
 

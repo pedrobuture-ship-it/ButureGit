@@ -986,4 +986,10 @@ export const en: Record<string, string> = {
   'Falha interna: {0}': 'Internal failure: {0}',
   'Não consegui mostrar o aviso: {0}': 'Couldn\'t show the notification: {0}',
   'Adicionar aos documentos': 'Add to documents',
+  'ButureGit {0} está disponível': 'ButureGit {0} is available',
+  'Você usa a {0}. Baixe o instalador e instale por cima: suas tarefas e notas continuam.': 'You have {0}. Download the installer and install over it: your tasks and notes stay.',
+  'Baixar atualização': 'Download update',
+  'Depois': 'Later',
+  'O app pergunta ao GitHub ao abrir e a cada 6 horas. Nada seu é enviado.': 'The app asks GitHub when it opens and every 6 hours. Nothing of yours is sent.',
+  'Avisar quando sair uma versão nova': 'Tell me when a new version is out',
 };

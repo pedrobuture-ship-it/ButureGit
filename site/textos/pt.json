@@ -88,7 +88,7 @@
   "perguntas.custo.p": "Gasta mais tokens?",
   "perguntas.custo.r": "Não. É o mesmo programa que você abriria no terminal. A exceção é marcar “continuar em segundo plano” no Claude, que acrescenta contexto e gasta um pouco mais; vem desmarcado.",
   "perguntas.dados.p": "Para onde vão os meus dados?",
-  "perguntas.dados.r": "Tarefas, notas e documentos ficam no seu computador. O app não guarda as suas conversas. O que ele envia para fora é o que você mandar: fetch, pull, push e, no GitHub, as consultas de issues e PRs.",
+  "perguntas.dados.r": "Tarefas, notas e documentos ficam no seu computador. O app não guarda as suas conversas. O que ele envia para fora é o que você mandar: fetch, pull, push e, no GitHub, as consultas de issues e PRs. Ele também pergunta ao GitHub se saiu uma versão nova, e isso dá para desligar em Configurações.",
   "perguntas.git.p": "Ele mexe nos meus repositórios?",
   "perguntas.git.r": "Só quando você clica. Não faz amend, reset nem descarta mudanças, e o push nunca é forçado.",
   "perguntas.requisitos.p": "Do que preciso?",

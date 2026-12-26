@@ -2,7 +2,7 @@ import { expect, test, type Page, type Locator } from '@playwright/test';
 import { en } from '../src/idiomas/en';
 
 /** Troca o lado Rust por um simulado, direto no ponto por onde o Tauri conversa. */
-async function abrir(page: Page, opcoes: { convite?: boolean; semRepos?: boolean; escritorio?: boolean } = {}) {
+async function abrir(page: Page, opcoes: { convite?: boolean; semRepos?: boolean; escritorio?: boolean; versao?: string } = {}) {
   const erros: string[] = [];
   page.on('pageerror', (e) => erros.push(e.message));
   page.on('console', (m) => m.type() === 'error' && erros.push(m.text()));
@@ -297,6 +297,8 @@ async function abrir(page: Page, opcoes: { convite?: boolean; semRepos?: boolean
           estado.ouvintes[args.event] = args.handler;
           return args.handler;
         }
+        // Sem a opção, o app não sabe a própria versão e não pergunta nada ao GitHub.
+        if (cmd === 'plugin:app|version') return opcoes.versao ?? false;
         if (cmd.startsWith('plugin:')) return false;
         estado.chamadas.push({ cmd, args });
         return structuredClone(comandos[cmd]?.(args));
@@ -1905,5 +1907,25 @@ test('terminais: ver sessões lado a lado e voltar a uma de cada vez', async ({ 
   await painel.locator('.celula').first().getByRole('button', { name: /^Ver só / }).click();
   await expect(painel.locator('.celula')).toHaveCount(0);
   await expect(painel.locator('.xterm')).toHaveCount(1);
+  expect(erros).toEqual([]);
+});
+
+test('atualização: avisa só quando há versão mais nova, abre os downloads e dá para adiar', async ({ page }) => {
+  let publicada = 'v0.12.0';
+  await page.route('https://api.github.com/**', (rota) => rota.fulfill({ json: { tag_name: publicada } }));
+  const erros = await abrir(page, { versao: '0.12.0' });
+  await expect(page.locator('.menu')).toBeVisible();
+  await expect(page.locator('.atualizacao')).toHaveCount(0);
+
+  publicada = 'v0.13.0';
+  await page.reload();
+  const aviso = page.locator('.atualizacao');
+  await expect(aviso).toContainText('ButureGit 0.13.0 está disponível');
+  if (process.env.FOTOS) await page.screenshot({ path: `${process.env.FOTOS}/atualizacao.png` });
+  await aviso.getByRole('button', { name: 'Baixar atualização' }).click();
+  const chamadas = await page.evaluate(() => (window as any).__simulado.estado.chamadas.filter((c: any) => c.cmd === 'abrir_url'));
+  expect(chamadas.map((c: any) => c.args.url)).toEqual(['https://github.com/pedrobuture-ship-it/ButureGit/releases/latest']);
+  await aviso.getByRole('button', { name: 'Depois' }).click();
+  await expect(aviso).toHaveCount(0);
   expect(erros).toEqual([]);
 });

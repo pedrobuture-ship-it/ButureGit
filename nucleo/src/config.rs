@@ -51,6 +51,8 @@ pub struct Config {
     pub volume: u32,
     /// A voz, os passos e a música do mascote.
     pub sons_mascote: bool,
+    /// Perguntar ao GitHub se saiu versão nova.
+    pub avisar_atualizacao: bool,
 }
 
 impl Default for Config {
@@ -72,6 +74,7 @@ impl Default for Config {
             sons: true,
             volume: 50,
             sons_mascote: true,
+            avisar_atualizacao: true,
         }
     }
 }

@@ -130,6 +130,9 @@ export function Configuracoes() {
       <section className="painel formulario">
         <h2>{tx('Seus dados')}</h2>
         <Switch checked={rascunho.avisarSessoes} label={tx('Avisar quando uma sessão de IA esperar por mim')} onChange={(_, d) => mudar({ avisarSessoes: d.checked })} />
+        <Field hint={tx('O app pergunta ao GitHub ao abrir e a cada 6 horas. Nada seu é enviado.')}>
+          <Switch checked={rascunho.avisarAtualizacao ?? true} label={tx('Avisar quando sair uma versão nova')} onChange={(_, d) => mudar({ avisarAtualizacao: d.checked })} />
+        </Field>
         {programa('shell', tx('Shell do terminal no app (vazio usa o do sistema)'))}
         {programa('claude', tx('Claude Code (comando)'))}
         {programa('agy', tx('Antigravity CLI (comando)'))}

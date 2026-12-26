@@ -7,6 +7,7 @@ import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { api, mensagemDe } from './api';
 import { ContextoCentral, ler, useCriarCentral } from './central';
+import { AvisoAtualizacao } from './componentes/AvisoAtualizacao';
 import { BarraTitulo } from './componentes/BarraTitulo';
 import { NovaSessao } from './componentes/NovaSessao';
 import { Lateral } from './componentes/Lateral';
@@ -254,6 +255,7 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
             <div className="corpo">
               <Lateral rota={rota} />
               <div className="mesa">
+                <AvisoAtualizacao />
                 <div className={embaixo ? 'divisao baixo' : 'divisao'} ref={divisao}>
                   <main className="conteudo" hidden={temPainel && central.cheio === 'terminal'} style={{ flex: temPainel ? central.proporcao : 1 }}>
                     {rota.tela === 'geral' && <VisaoGeral />}

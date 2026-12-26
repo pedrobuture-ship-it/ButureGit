@@ -88,7 +88,7 @@
   "perguntas.custo.p": "Does it spend more tokens?",
   "perguntas.custo.r": "No. It is the same program you would open in a terminal. The exception is ticking “keep running in the background” for Claude, which adds context and costs a bit more; it is off by default.",
   "perguntas.dados.p": "Where does my data go?",
-  "perguntas.dados.r": "Tasks, notes and documents stay on your computer. The app doesn't store your conversations. What it sends out is what you ask it to: fetch, pull, push and, on GitHub, issue and PR lookups.",
+  "perguntas.dados.r": "Tasks, notes and documents stay on your computer. The app doesn't store your conversations. What it sends out is what you ask it to: fetch, pull, push and, on GitHub, issue and PR lookups. It also asks GitHub whether a new version is out, which you can turn off in Settings.",
   "perguntas.git.p": "Does it change my repositories?",
   "perguntas.git.r": "Only when you click. It never amends, resets or discards changes, and it never force-pushes.",
   "perguntas.requisitos.p": "What do I need?",
