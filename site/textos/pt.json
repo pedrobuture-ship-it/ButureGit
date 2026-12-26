@@ -95,5 +95,11 @@
   "perguntas.requisitos.r": "Git, um Windows ou Linux recente e, para as sessões de IA, a CLI que você quiser usar.",
   "rodape.independente": "ButureGit é um projeto independente. Não é afiliado à Anthropic, ao Google nem à Microsoft. Claude, Antigravity e Windows são marcas de seus donos.",
   "rodape.privacidade": "Esta página não usa cookies nem rastreadores.",
-  "rodape.fonte": "Fonte Selawik, sob a SIL Open Font License."
+  "rodape.fonte": "Fonte Selawik, sob a SIL Open Font License.",
+  "menu.codigo": "Código",
+  "hero.codigo": "Código no GitHub",
+  "perguntas.codigo.p": "O código é aberto?",
+  "perguntas.codigo.r": "O código inteiro está no GitHub, sob a licença PolyForm Noncommercial 1.0.0: você pode ler, usar, modificar e compartilhar para fins não comerciais. Uso comercial não é permitido.",
+  "rodape.codigo": "Código no GitHub",
+  "rodape.licenca": "Licença PolyForm Noncommercial 1.0.0."
 }

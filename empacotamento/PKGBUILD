@@ -5,7 +5,7 @@ pkgver=0.11.0
 pkgrel=1
 pkgdesc="Repositórios Git, tarefas e anotações"
 arch=('x86_64')
-license=('custom')
+license=('PolyForm-Noncommercial-1.0.0')
 depends=('webkit2gtk-4.1' 'gtk3' 'git' 'glib2' 'alsa-lib')
 makedepends=('cargo' 'npm')
 optdepends=('kate: editor padrão' 'konsole: terminal padrão' 'dolphin: abrir pastas' 'lazygit' 'github-cli: issues e PRs')
@@ -24,4 +24,5 @@ package() {
   install -Dm644 src-tauri/icons/128x128.png "$pkgdir/usr/share/icons/hicolor/128x128/apps/buturegit.png"
   install -Dm644 src-tauri/icons/icone.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/buturegit.svg"
   install -Dm644 src/fontes/LICENSE-Selawik.txt "$pkgdir/usr/share/licenses/buturegit/Selawik.txt"
+  install -Dm644 LICENSE.md "$pkgdir/usr/share/licenses/buturegit/LICENSE.md"
 }

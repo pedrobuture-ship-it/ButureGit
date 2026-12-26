@@ -185,12 +185,21 @@ Os textos ficam em `site/textos/`. Enquanto `disponivel` for `false` em `site/co
 "Em breve"; no lançamento, troque para `true` depois de publicar o rascunho no GitHub. Os vídeos do trailer vão em
 `site/estatico/video/` (fora do Git por enquanto); sem eles a página avisa que o trailer vem em breve.
 
+A Cloudflare publica a partir do repositório
+[ButureGit-site](https://github.com/pedrobuture-ship-it/ButureGit-site), que só tem o site já montado.
+Para atualizar: `./scripts/publicar-site.sh ../ButureGit-site` (com `--com-trailer` para incluir os vídeos).
+
 ## Windows
 
 O código específico está em `nucleo/src/plataforma/windows.rs`. O workflow `.github/workflows/instaladores.yml`
 roda os testes do núcleo e gera o instalador (manualmente, na aba Actions, ou ao criar uma tag `v*`).
 O instalador da 0.8.0 já foi instalado e aberto em um Windows de verdade; só a tela de resumo de um projeto foi
 conferida lá.
+
+## Licença
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md): livre para ler, usar, modificar e compartilhar para fins não comerciais.
+Uso comercial não é permitido. A fonte Selawik (`src/fontes/`) e as bibliotecas de terceiros seguem as licenças delas.
 
 ## Fonte
 

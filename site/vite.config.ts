@@ -21,10 +21,10 @@ function paginas(): Plugin {
         const raiz = lingua === 'pt' ? './' : '../';
         const video = `video/trailer-${lingua}.mp4`;
         // O vídeo só entra depois de aprovado; sem ele, a seção avisa que vem em breve.
-        const trailer = existsSync(aqui(`estatico/${video}`))
+        const trailer = !process.env.SEM_TRAILER && existsSync(aqui(`estatico/${video}`))
           ? `<video controls preload="none" playsinline poster="/capa-${lingua}.jpg" aria-label="${escapar(textos['trailer.rotulo'])}"><source src="/${video}" type="video/mp4"></video>`
           : `<p class="cartao">${escapar(textos['trailer.breve'])}</p>`;
-        const proprios: Record<string, string> = { lingua, 'outra.pagina': lingua === 'pt' ? 'en/index.html' : '../index.html' };
+        const proprios: Record<string, string> = { lingua, repositorio: json('config.json').repositorio, 'outra.pagina': lingua === 'pt' ? 'en/index.html' : '../index.html' };
         const pagina = readFileSync(aqui('pagina.html'), 'utf8').replaceAll('./imagens/', `${raiz}imagens/`);
         const pronta = html.replace('<!--pagina-->', () => pagina).replace(/\{\{([\w.]+)\}\}/g, (_, chave: string) => {
           if (chave === 'trailer.video') return trailer;

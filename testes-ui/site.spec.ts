@@ -73,9 +73,11 @@ for (const [lingua, caminho] of [['pt', 'index.html'], ['en', 'en/index.html']] 
     await page.getByRole('button', { name: t['limite.botao'] }).click();
     await expect(page.locator('#palco-limite')).toHaveClass(/trocado/);
 
-    // Antes do lançamento ninguém é mandado para um repositório que não abre.
+    // O código aparece desde já; o download só depois do lançamento.
     await expect(page.getByRole('button', { name: t['download.breve'] })).toHaveCount(3);
-    await expect(page.locator('a[href*="github.com"]')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: t['hero.codigo'], exact: true }).first())
+      .toHaveAttribute('href', 'https://github.com/pedrobuture-ship-it/ButureGit');
+    await expect(page.locator('a[href*="/releases/"]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: t['som.ligar'] })).toHaveAttribute('aria-pressed', 'false');
 
     expect(await imagensQuebradas(page)).toEqual([]);
