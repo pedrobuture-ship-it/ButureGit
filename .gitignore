@@ -13,5 +13,3 @@ node_modules/
 .claude/worktrees/
 __pycache__/
 /site/publico/
-# Os vídeos do trailer entram depois de aprovados.
-/site/estatico/video/

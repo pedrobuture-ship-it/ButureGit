@@ -1,12 +1,12 @@
 #!/bin/sh
 # Monta o site e manda para o repositório que a Cloudflare publica.
-# Uso: ./scripts/publicar-site.sh <clone do ButureGit-site> [--com-trailer]
+# Uso: ./scripts/publicar-site.sh <clone do ButureGit-site>
 set -e
-[ -d "$1/.git" ] || { echo "Uso: $0 <clone do ButureGit-site> [--com-trailer]" >&2; exit 1; }
+[ -d "$1/.git" ] || { echo "Uso: $0 <clone do ButureGit-site>" >&2; exit 1; }
 destino=$(cd "$1" && pwd)
 cd "$(dirname "$0")/.."
 case "$destino" in "$PWD"|"$PWD"/*) echo "O clone precisa ficar fora deste repositório." >&2; exit 1;; esac
-if [ "$2" = "--com-trailer" ]; then npm run --silent site:gerar; else SEM_TRAILER=1 npm run --silent site:gerar; rm -rf site/publico/video; fi
+npm run --silent site:gerar
 rm -rf "$destino/publico"
 cp -r site/publico "$destino/publico"
 cp LICENSE.md src/fontes/LICENSE-Selawik.txt "$destino/"

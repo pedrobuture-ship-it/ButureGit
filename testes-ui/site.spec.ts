@@ -73,6 +73,8 @@ for (const [lingua, caminho] of [['pt', 'index.html'], ['en', 'en/index.html']] 
     await page.getByRole('button', { name: t['limite.botao'] }).click();
     await expect(page.locator('#palco-limite')).toHaveClass(/trocado/);
 
+    await expect(page.locator('#trailer video source')).toHaveAttribute('src', new RegExp(`video/trailer-${lingua}\\.mp4$`));
+
     // O código aparece desde já; o download só depois do lançamento.
     await expect(page.getByRole('button', { name: t['download.breve'] })).toHaveCount(3);
     await expect(page.getByRole('link', { name: t['hero.codigo'], exact: true }).first())

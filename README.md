@@ -182,12 +182,12 @@ npm run site:gerar   # monta em site/publico/
 ```
 
 Os textos ficam em `site/textos/`. Enquanto `disponivel` for `false` em `site/config.json`, os botões de download dizem
-"Em breve"; no lançamento, troque para `true` depois de publicar o rascunho no GitHub. Os vídeos do trailer vão em
-`site/estatico/video/` (fora do Git por enquanto); sem eles a página avisa que o trailer vem em breve.
+"Em breve"; no lançamento, troque para `true` depois de publicar o rascunho no GitHub. Os vídeos do trailer ficam em
+`site/estatico/video/`.
 
 A Cloudflare publica a partir do repositório
 [ButureGit-site](https://github.com/pedrobuture-ship-it/ButureGit-site), que só tem o site já montado.
-Para atualizar: `./scripts/publicar-site.sh ../ButureGit-site` (com `--com-trailer` para incluir os vídeos).
+Para atualizar: `./scripts/publicar-site.sh ../ButureGit-site`.
 
 ## Windows
 

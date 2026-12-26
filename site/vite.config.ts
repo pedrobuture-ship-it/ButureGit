@@ -20,8 +20,8 @@ function paginas(): Plugin {
         const textos: Record<string, string> = json(`textos/${lingua}.json`);
         const raiz = lingua === 'pt' ? './' : '../';
         const video = `video/trailer-${lingua}.mp4`;
-        // O vídeo só entra depois de aprovado; sem ele, a seção avisa que vem em breve.
-        const trailer = !process.env.SEM_TRAILER && existsSync(aqui(`estatico/${video}`))
+        // Sem o vídeo de um idioma, a seção avisa que ele vem em breve.
+        const trailer = existsSync(aqui(`estatico/${video}`))
           ? `<video controls preload="none" playsinline poster="/capa-${lingua}.jpg" aria-label="${escapar(textos['trailer.rotulo'])}"><source src="/${video}" type="video/mp4"></video>`
           : `<p class="cartao">${escapar(textos['trailer.breve'])}</p>`;
         const proprios: Record<string, string> = { lingua, repositorio: json('config.json').repositorio, 'outra.pagina': lingua === 'pt' ? 'en/index.html' : '../index.html' };
