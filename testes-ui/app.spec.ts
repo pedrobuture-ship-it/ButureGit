@@ -234,6 +234,25 @@ async function abrir(page: Page, opcoes: { convite?: boolean; semRepos?: boolean
         return e.item;
       },
       copiar_para_ia: () => null,
+      ramos: (a) => {
+        const r = estado.repos.find((x: any) => x.id === a.projeto) as any;
+        const ramo = (nome: string, extra: object) => ({ nome, ultimoCommit: agora - 3600, upstream: null, situacao: '', aFrente: 0, atras: 0, juntada: false, outraPasta: null, ...extra });
+        return {
+          atual: r.branch, principal: 'main',
+          locais: [ramo('main', { upstream: 'origin/main', juntada: true }), ramo('login', { aFrente: 2, atras: 1 })],
+          remotas: [{ nome: 'origin/pagamento', ultimoCommit: agora - 7200 }],
+          guardados: [{ hash: 'f'.repeat(40), quando: agora - 60, titulo: 'On main: meio caminho' }],
+          etiquetas: [{ nome: 'v1', hash: '1111111' }],
+          operacao: (estado as any).operacao ?? null, desfazer: (estado as any).desfazer ?? null,
+        };
+      },
+      previa_merge: () => ({ commits: [{ hash: '2'.repeat(40), titulo: 'Corrige o login', autor: 'Beto', enviado: false, juncao: false }], arquivos: ['src/login.ts'], conflitos: ['src/login.ts'] }),
+      previa_rebase: (a) => ({
+        commits: [['4', 'quatro'], ['3', 'três']].map(([h, titulo]) => ({ hash: h.repeat(40), titulo, autor: 'Ana', enviado: a.base === 'origin/pagamento', juncao: false })),
+        arquivos: [], conflitos: null,
+      }),
+      operar_ramos: () => 'Pronto.',
+      pedido_conflitos: () => 'Resolva os conflitos',
       alteracoes: () => ({ branch: 'main', impedimento: (estado as any).impedimento ?? null, arquivos: (estado as any).mudancas }),
       diff_alteracao: (a) => ({
         binario: false, totalLinhas: 1, cortado: false,
@@ -1255,7 +1274,7 @@ const menuDoMascote = async (page: Page, opcao: string) => {
 const balao = (page: Page) => page.locator('.balao-mascote');
 const tour = (page: Page) => page.getByRole('dialog', { name: 'Tour guiado' });
 /** O que o tour e o menu podem chamar: só leitura, e a visita ao trocar de projeto. */
-const SO_LEITURA = /^(plugin:.*|config_ler|panorama|lateral|mudar_lateral|painel_sessoes|itens|todas_tarefas|historico|commit|diff|revisoes|vinculos_perdidos|alteracoes|diff_alteracao|conversas|github|uso|notas_recentes|terminais_ocupados|destino_das_notas|ler_anexo|tocar_som|falar_som|dancar_som|definir_idioma)$/;
+const SO_LEITURA = /^(plugin:.*|config_ler|panorama|lateral|mudar_lateral|painel_sessoes|itens|todas_tarefas|historico|commit|diff|revisoes|vinculos_perdidos|alteracoes|diff_alteracao|ramos|previa_merge|previa_rebase|pedido_conflitos|conversas|github|uso|notas_recentes|terminais_ocupados|destino_das_notas|ler_anexo|tocar_som|falar_som|dancar_som|definir_idioma)$/;
 
 async function nadaGravado(page: Page) {
   const feitas = await page.evaluate(() => (window as any).__simulado.estado.chamadas as { cmd: string; args: any }[]);
@@ -1927,5 +1946,88 @@ test('atualização: avisa só quando há versão mais nova, abre os downloads e
   expect(chamadas.map((c: any) => c.args.url)).toEqual(['https://github.com/pedrobuture-ship-it/ButureGit/releases/latest']);
   await aviso.getByRole('button', { name: 'Depois' }).click();
   await expect(aviso).toHaveCount(0);
+  expect(erros).toEqual([]);
+});
+
+const acoesGit = async (page: Page) => (await chamadas(page, 'operar_ramos')).map((c: any) => c.args.acao);
+const abrirBranches = async (page: Page, projeto: string) => {
+  await page.getByText(projeto, { exact: true }).first().click();
+  await page.getByRole('tab', { name: /^Branches/ }).click();
+};
+
+test('branches: trocar com alterações pergunta, criar e juntar mostram o que vai acontecer', async ({ page }) => {
+  const erros = await abrir(page);
+  await abrirBranches(page, 'beta');
+  const tabela = page.getByRole('table', { name: 'Branches' });
+  await expect(tabela.getByRole('row')).toHaveCount(3);
+  // beta tem alterações sem commit: perguntar antes de trocar.
+  await tabela.getByRole('button', { name: 'Trocar', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Guardar e trocar' }).click();
+  await expect.poll(() => acoesGit(page)).toEqual([{ tipo: 'trocar', branch: 'login', guardar: true }]);
+  await page.getByRole('button', { name: 'Nova branch', exact: true }).click();
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Nome' }).fill('ajuste');
+  await page.getByRole('dialog').getByRole('button', { name: 'Salvar' }).click();
+  await expect.poll(async () => (await acoesGit(page)).at(-1)).toEqual({ tipo: 'criar', nome: 'ajuste', de: null, trocar: true });
+  await page.getByRole('button', { name: 'Ações de login' }).click();
+  await page.getByRole('menuitem', { name: 'Juntar em main…' }).click();
+  const janela = page.getByRole('dialog');
+  await expect(janela).toContainText('Conflitos previstos em:');
+  // Com alterações sem commit o merge não começa.
+  await expect(janela.getByRole('button', { name: 'Juntar', exact: true })).toBeDisabled();
+  expect(erros).toEqual([]);
+});
+
+test('branches: rebase bloqueia o que já foi enviado, organizar manda os passos e excluir confirma', async ({ page }) => {
+  const erros = await abrir(page);
+  await abrirBranches(page, 'alfa');
+  await page.getByRole('button', { name: 'Ações de login' }).click();
+  await page.getByRole('menuitem', { name: 'Rebase de main para cima dela…' }).click();
+  const janela = page.getByRole('dialog');
+  await expect(janela).toContainText('2 commit(s) mudam de lugar.');
+  await janela.getByRole('combobox', { name: 'Para cima de' }).selectOption('origin/pagamento');
+  await expect(janela).toContainText('push forçado');
+  await expect(janela.getByRole('button', { name: 'Fazer rebase' })).toBeDisabled();
+  await janela.getByRole('button', { name: 'Cancelar' }).click();
+
+  await page.getByRole('button', { name: 'Organizar commits' }).click();
+  await expect(janela.getByRole('button', { name: 'Aplicar' })).toBeDisabled();
+  await janela.getByRole('combobox', { name: 'O que fazer com quatro' }).selectOption('juntar');
+  await janela.getByRole('textbox', { name: 'Mensagem de três' }).fill('três e quatro');
+  await janela.getByRole('button', { name: 'Aplicar' }).click();
+  // alfa tem uma IA trabalhando: o app pergunta antes de mexer nos arquivos.
+  await expect(janela).toContainText('Há uma IA trabalhando aqui');
+  await janela.getByRole('button', { name: 'Fazer mesmo assim' }).click();
+  await expect.poll(() => acoesGit(page)).toEqual([{ tipo: 'organizar', passos: [
+    { hash: '3'.repeat(40), acao: 'manter', mensagem: 'três e quatro' }, { hash: '4'.repeat(40), acao: 'juntar', mensagem: null },
+  ] }]);
+
+  await page.getByRole('button', { name: 'Ações de login' }).click();
+  await page.getByRole('menuitem', { name: 'Excluir…' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Excluir', exact: true }).click();
+  await expect.poll(async () => (await acoesGit(page)).at(-1)).toEqual({ tipo: 'excluir', branch: 'login' });
+  expect(erros).toEqual([]);
+});
+
+test('branches: operação pela metade mostra os conflitos, e o commit oferece cherry-pick e revert', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.evaluate(() => { (window as any).__simulado.estado.operacao = { tipo: 'merge', conflitos: ['src/login.ts'], nossa: 'main', deles: 'login' }; });
+  await abrirBranches(page, 'alfa');
+  const faixa = page.getByRole('region', { name: 'Operação em andamento' });
+  await expect(faixa).toContainText('Merge de login em main pela metade');
+  await expect(faixa.getByRole('button', { name: 'Continuar' })).toBeDisabled();
+  await faixa.getByRole('button', { name: 'Ficar com login' }).click();
+  await expect.poll(() => acoesGit(page)).toEqual([{ tipo: 'resolver', caminho: 'src/login.ts', lado: 'deles' }]);
+  await faixa.getByRole('button', { name: 'Cancelar a operação' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancelar a operação' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Fazer mesmo assim' }).click();
+  await expect.poll(async () => (await acoesGit(page)).at(-1)).toEqual({ tipo: 'cancelar' });
+
+  await page.getByRole('tab', { name: /^Commits/ }).click();
+  await page.getByRole('option', { name: /Corrige o login/ }).click();
+  await page.getByRole('button', { name: 'Git', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Reverter este commit' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Reverter', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Fazer mesmo assim' }).click();
+  await expect.poll(async () => (await acoesGit(page)).at(-1)).toEqual({ tipo: 'reverter', hash: '2'.repeat(40) });
   expect(erros).toEqual([]);
 });

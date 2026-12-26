@@ -9,6 +9,7 @@ import { CheckmarkCircle16Filled, CheckmarkCircle16Regular, Circle16Regular, Com
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { api, mensagemDe, type Falha } from '../api';
 import { DetalheCommit } from '../componentes/DetalheCommit';
+import type { Git } from '../componentes/Git';
 import { ALTURA_LINHA, Grafo, larguraGrafo } from '../componentes/Grafo';
 import { JanelaTarefa } from '../componentes/JanelaItem';
 import { TarefasLaterais } from '../componentes/TarefasLaterais';
@@ -52,7 +53,7 @@ function imagemDoArrasto(e: DragEvent, texto: string) {
 
 const guardada = () => Number(localStorage.getItem('altura-lista')) || 220;
 
-export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: string; revisar?: boolean }) {
+export function Commits({ repo, git, inicial, revisar }: { repo: Repo; git: Git; inicial?: string; revisar?: boolean }) {
   const { panorama, revisao, avisar, tentar, perguntar, atualizar } = useApp();
   const central = useCentral();
   const { dispatchToast, dismissToast } = useToastController('avisos');
@@ -586,6 +587,12 @@ export function Commits({ repo, inicial, revisar }: { repo: Repo; inicial?: stri
               <DetalheCommit
                 projeto={repo.id} hash={ativo} tarefas={tarefas} ligadas={tarefas.filter((t) => t.commits.some((v) => mesmoCommit(v.hash, ativo)))}
                 revisao={revisaoDe.get(ativo)} quantos={escolhidos(ativo).length} irParaCommit={mostrar}
+                aoGit={(oque, titulo) => {
+                  if (oque === 'branch') git.abrir({ tipo: 'criar', de: ativo, deNome: titulo });
+                  if (oque === 'tag') git.abrir({ tipo: 'etiquetar', hash: ativo });
+                  if (oque === 'copiar') git.copiar(escolhidos(ativo));
+                  if (oque === 'reverter') git.reverter(ativo, titulo);
+                }}
                 aoLigar={(t) => void ligar(t, escolhidos(ativo))}
                 aoDesligar={(t) => void desligar(t, ativo)}
                 aoRevisar={(v) => void marcarRevisado(escolhidos(ativo), v)}

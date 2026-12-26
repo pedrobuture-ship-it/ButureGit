@@ -2,8 +2,7 @@ import { CenaVazia } from '../componentes/CenaVazia';
 import { useState } from 'react';
 import {
   Badge, Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Menu, MenuItem, MenuList,
-  MenuPopover, MenuTrigger, MessageBar, MessageBarActions, MessageBarBody, Overflow, OverflowItem, Spinner, Tab, TabList, Table, TableBody,
-  TableCell, TableHeader, TableHeaderCell, TableRow, useIsOverflowItemVisible, useOverflowMenu,
+  MenuPopover, MenuTrigger, MessageBar, MessageBarActions, MessageBarBody, Overflow, OverflowItem, Spinner, Tab, TabList, useIsOverflowItemVisible, useOverflowMenu, MenuDivider,
 } from '@fluentui/react-components';
 import {
   ArrowDownload20Regular, ArrowUp20Regular, ArrowDown20Regular, Bot20Regular, BranchFork20Regular, Code20Regular,
@@ -21,8 +20,10 @@ import { useApp } from '../contexto';
 import { ResumoProjeto } from '../componentes/ResumoProjeto';
 import { Alteracoes } from './Alteracoes';
 import { Commits } from './Commits';
+import { Ramos } from './Ramos';
+import { useGit } from '../componentes/Git';
+import { FaixaOperacao } from '../componentes/FaixaOperacao';
 import type { Aba, EntradaGitHub, Repo } from '../tipos';
-import { haQuanto } from '../util';
 import { tx, local } from '../i18n';
 
 function GitHub({ repo }: { repo: Repo }) {
@@ -85,6 +86,7 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
   const central = useCentral();
   const [saida, setSaida] = useState<{ titulo: string; texto: string } | null>(null);
   const repo = panorama.repos.find((r) => r.id === id);
+  const git = useGit(repo);
 
   if (!repo) {
     return (
@@ -155,7 +157,23 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
       <div className="cabecalho projeto">
         <Button appearance="subtle" icon={<ArrowLeft20Regular />} aria-label={tx('Voltar para a Visão geral')} onClick={() => ir({ tela: 'geral' })} />
         <h1 className="corta">{repo.nome}</h1>
-        <Badge appearance="outline" color="informative">{repo.branch ?? tx('HEAD solto')}</Badge>
+        <Menu>
+          <MenuTrigger disableButtonEnhancement>
+            <button className="selo-branch" aria-label={tx('Branch: {0}', repo.branch ?? tx('HEAD solto'))} title={tx('Trocar de branch')}>
+              <Badge appearance="outline" color="informative" icon={<ChevronDown16Regular />} iconPosition="after">{repo.branch ?? tx('HEAD solto')}</Badge>
+            </button>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              {git.ramos?.locais.filter((r) => r.nome !== repo.branch).slice(0, 12).map((r) => (
+                <MenuItem key={r.nome} disabled={git.ocupado || !!git.ramos?.operacao || !!r.outraPasta} onClick={() => git.trocar(r.nome)}>{r.nome}</MenuItem>
+              ))}
+              <MenuDivider />
+              <MenuItem disabled={!repo.commits || !!git.ramos?.operacao} onClick={() => git.abrir({ tipo: 'criar' })}>{tx('Nova branch…')}</MenuItem>
+              <MenuItem onClick={() => void ir({ tela: 'projeto', id, aba: 'branches' })}>{tx('Ver todas as branches')}</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>
         <span style={{ flex: 1 }} />
         {ocupado && <Spinner size="tiny" aria-label={`${ocupado}…`} />}
         {repo.remoto && (
@@ -230,13 +248,15 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
           <MessageBarActions>
             {anteriores.map((x, i) => (
               <Button key={i} size="small" onClick={() => void central.reabrir(x, repo.nome)}>
-                {x.sessao ? `Retomar "${x.titulo}"` : x.shell ? tx('Abrir o terminal') : tx('Retomar {0}', x.titulo)}
+                {x.sessao ? tx('Retomar "{0}"', x.titulo) : x.shell ? tx('Abrir o terminal') : tx('Retomar {0}', x.titulo)}
               </Button>
             ))}
             <Button size="small" appearance="subtle" onClick={() => central.dispensar(repo.id)}>{tx('Dispensar')}</Button>
           </MessageBarActions>
         </MessageBar>
       )}
+
+      <FaixaOperacao repo={repo} git={git} />
 
       <Overflow minimumVisible={2}>
         <TabList data-guia="abas" className="abas-projeto" selectedValue={aba} onTabSelect={(_, d) => ir({ tela: 'projeto', id, aba: d.value as Aba })}>
@@ -252,36 +272,14 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
       {aba === 'resumo' && <Notas repo={repo} />}
       {aba === 'resumo' && <ResumoProjeto key={repo.id} repo={repo} />}
       {aba === 'alteracoes' && <Alteracoes key={repo.id} repo={repo} aoPush={() => void push()} />}
-      {aba === 'commits' && <Commits repo={repo} inicial={commit} revisar={revisar} />}
+      {aba === 'commits' && <Commits repo={repo} git={git} inicial={commit} revisar={revisar} />}
       {aba === 'tarefas' && <Itens key="tarefa" repo={repo} tipo="tarefa" abrir={arquivo} />}
       {aba === 'notas' && <Itens key="nota" repo={repo} tipo="nota" abrir={arquivo} />}
       {aba === 'documentos' && <Documentos key={repo.id} repo={repo} />}
-      {aba === 'branches' && (
-        <div className="painel tabela">
-          <Table aria-label={tx('Branches')}>
-            <TableHeader>
-              <TableRow>
-                <TableHeaderCell>{tx('Branch')}</TableHeaderCell>
-                <TableHeaderCell>{tx('Último commit')}</TableHeaderCell>
-                <TableHeaderCell>{tx('Acompanha')}</TableHeaderCell>
-                <TableHeaderCell>{tx('Situação')}</TableHeaderCell>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {repo.branches.map((b) => (
-                <TableRow key={b.nome}>
-                  <TableCell>{b.nome} {b.nome === repo.branch && <Badge appearance="tint">{tx('atual')}</Badge>}</TableCell>
-                  <TableCell>{haQuanto(b.ultimoCommit)}</TableCell>
-                  <TableCell>{b.upstream ?? '—'}</TableCell>
-                  <TableCell>{!b.upstream ? tx('só local') : b.situacao.replace('ahead', tx('à frente')).replace('behind', tx('atrás')).replace('gone', tx('removida no remoto')) || tx('em dia')}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {repo.branches.length === 0 && <div className="vazio">{tx('Nenhum commit ainda, então não há branches.')}</div>}
-        </div>
-      )}
+      {aba === 'branches' && <Ramos repo={repo} git={git} />}
       {aba === 'github' && github && <GitHub repo={repo} />}
+
+      {git.janelas}
 
       <Dialog open={!!saida} onOpenChange={(_, d) => !d.open && setSaida(null)}>
         <DialogSurface>

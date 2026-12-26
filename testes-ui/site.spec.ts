@@ -79,10 +79,10 @@ for (const [lingua, caminho] of [['pt', 'index.html'], ['en', 'en/index.html']] 
       .toHaveAttribute('href', 'https://github.com/pedrobuture-ship-it/ButureGit');
     // Os três instaladores, com os nomes que o GitHub gera.
     const links = page.locator('#download').getByRole('link', { name: t['download.baixar'], exact: true });
-    const base = 'https://github.com/pedrobuture-ship-it/ButureGit/releases/download/v0.12.0/';
+    const base = 'https://github.com/pedrobuture-ship-it/ButureGit/releases/download/v0.13.0/';
     await expect(links).toHaveCount(3);
     expect(await links.evaluateAll((l) => l.map((a) => a.getAttribute('href')))).toEqual(
-      ['ButureGit_0.12.0_x64-setup.exe', 'ButureGit_0.12.0_amd64.deb', 'buturegit-0.12.0-1-x86_64.pkg.tar.zst'].map((n) => base + n));
+      ['ButureGit_0.13.0_x64-setup.exe', 'ButureGit_0.13.0_amd64.deb', 'buturegit-0.13.0-1-x86_64.pkg.tar.zst'].map((n) => base + n));
     await expect(page.getByRole('button', { name: t['som.ligar'] })).toHaveAttribute('aria-pressed', 'false');
 
     expect(await imagensQuebradas(page)).toEqual([]);

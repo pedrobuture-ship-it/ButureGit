@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Button, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Popover, PopoverSurface, PopoverTrigger, Spinner, Tab, TabList, Textarea, ToggleButton, Tooltip,
 } from '@fluentui/react-components';
-import {
+import { BranchFork16Regular,
   ArrowMaximize16Regular, ArrowMinimize16Regular, CheckmarkCircle16Filled, CheckmarkCircle16Regular, ChevronDown16Regular, Comment16Regular, ChevronUp16Regular, Circle16Regular, Copy16Regular, LinkAdd16Regular, LinkDismiss16Regular, NoteAdd16Regular,
 } from '@fluentui/react-icons';
 import { api, mensagemDe } from '../api';
@@ -90,6 +90,7 @@ interface Props {
   /** Quantos commits os botões vão afetar. */
   quantos: number;
   irParaCommit: (hash: string) => void;
+  aoGit: (oque: 'branch' | 'tag' | 'copiar' | 'reverter', titulo: string) => void;
   aoLigar: (tarefa: Item) => void;
   aoDesligar: (tarefa: Item) => void;
   aoCriarTarefa: (detalhe: Detalhe) => void;
@@ -99,7 +100,7 @@ interface Props {
   aoTelaCheia: () => void;
 }
 
-export function DetalheCommit({ projeto, hash, tarefas, ligadas, revisao, quantos, irParaCommit, aoLigar, aoDesligar, aoCriarTarefa, aoRevisar, aoComentar, telaCheia, aoTelaCheia }: Props) {
+export function DetalheCommit({ projeto, hash, tarefas, ligadas, revisao, quantos, irParaCommit, aoGit, aoLigar, aoDesligar, aoCriarTarefa, aoRevisar, aoComentar, telaCheia, aoTelaCheia }: Props) {
   const { avisar, marcarSujo } = useApp();
   const [detalhe, setDetalhe] = useState<Detalhe | null>(null);
   const [erro, setErro] = useState('');
@@ -160,6 +161,19 @@ export function DetalheCommit({ projeto, hash, tarefas, ligadas, revisao, quanto
               </MenuPopover>
             </Menu>
             <Button size="small" icon={<NoteAdd16Regular />} onClick={() => aoCriarTarefa(detalhe)}>{tx('Criar tarefa')}</Button>
+            <Menu>
+              <MenuTrigger disableButtonEnhancement>
+                <Button size="small" icon={<BranchFork16Regular />}>Git</Button>
+              </MenuTrigger>
+              <MenuPopover>
+                <MenuList>
+                  <MenuItem onClick={() => aoGit('branch', detalhe.titulo)}>{tx('Nova branch daqui…')}</MenuItem>
+                  <MenuItem onClick={() => aoGit('tag', detalhe.titulo)}>{tx('Criar tag…')}</MenuItem>
+                  <MenuItem onClick={() => aoGit('copiar', detalhe.titulo)}>{quantos > 1 ? tx('Copiar {0} commits para a branch atual', quantos) : tx('Copiar para a branch atual')}</MenuItem>
+                  <MenuItem onClick={() => aoGit('reverter', detalhe.titulo)}>{tx('Reverter este commit')}</MenuItem>
+                </MenuList>
+              </MenuPopover>
+            </Menu>
           </div>
         </div>
         <div className="linha-flex fraco">

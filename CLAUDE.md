@@ -16,8 +16,11 @@ App desktop (Tauri 2 + Rust + React 19 + Fluent UI 9). Planos em `PLANO.md`, `PL
 - A interface se refere a projetos por `id`, nunca por caminho.
 - Arquivos de dados: gravação atômica, campos desconhecidos preservados, arquivo inválido nunca sobrescrito.
 - O app nunca grava nos repositórios por conta própria. Com um clique da pessoa ele faz commit (`alteracoes.rs`: só
-  os arquivos marcados; nunca amend, reset, checkout ou qualquer descarte) e fetch, pull e push (`remoto.rs`, sem
-  `--force`). A outra exceção é a ButureGitNotes, ativada pela pessoa:
+  os arquivos marcados), fetch, pull e push (`remoto.rs`) e as operações de branch (`ramos.rs`: trocar, criar,
+  renomear, excluir já juntada, merge, rebase e organizar só de commits sem push, cherry-pick, revert, stash e tags).
+  Nunca `push --force`, `reset --hard`, `checkout --force`, `branch -D` ou `clean`, e nenhum descarte: `reset` só com
+  `--keep` (desfazer) ou `--merge` (cancelar), e `checkout --ours/--theirs` só em arquivo em conflito. Nada disso
+  toca na branch `buturegit-notes`. A outra exceção é a ButureGitNotes, ativada pela pessoa:
   `cofre.rs` mexe só na pasta, na branch `buturegit-notes` e em `.git/info/exclude`, nunca na branch atual, no
   índice ou nos arquivos do projeto. Testes comparam `HEAD`, preparados e alterações antes e depois. `historico.rs` só lê, sempre com as opções que impedem o
   repositório de executar programas (`--no-ext-diff`, `--no-textconv`, `--no-show-signature`).

@@ -1,6 +1,6 @@
 import { invoke as chamar, type Channel } from '@tauri-apps/api/core';
 import { tr } from './i18n';
-import type { Config, Detalhe, DiffArquivo, Edicao, Historico, Ligacao, EntradaGitHub, Item, Panorama, Perdido, PlanoPush, Revisoes, Tipo, Tudo, Destino, Escolha, PlanoEnvio, Recebimento, Ferramenta, InfoTerminal, Mensagem, Painel, Lateral, AcaoLateral, Excluido, Alteracoes, Antiga, Uso, NotaRecente, Documento, ProgressoCopia } from './tipos';
+import type { Config, Detalhe, DiffArquivo, Edicao, Historico, Ligacao, EntradaGitHub, Item, Panorama, Perdido, PlanoPush, Revisoes, Tipo, Tudo, Destino, Escolha, PlanoEnvio, Recebimento, Ferramenta, InfoTerminal, Mensagem, Painel, Lateral, AcaoLateral, Excluido, Alteracoes, Antiga, Uso, NotaRecente, Documento, ProgressoCopia, Ramos, Previa, AcaoGit } from './tipos';
 
 // Campos de texto escritos pelo Rust; o resto é da pessoa e não é traduzido.
 const DO_APP = new Set(['aviso', 'erro', 'instrucao']);
@@ -13,7 +13,7 @@ function traduzir<T>(v: T, campo = ''): T {
 }
 
 // As respostas que são uma mensagem para a pessoa.
-const MENSAGENS = new Set(['fetch', 'pull', 'push', 'fetch_todos']);
+const MENSAGENS = new Set(['fetch', 'pull', 'push', 'fetch_todos', 'operar_ramos']);
 
 function invoke<T>(comando: string, args?: Record<string, unknown>): Promise<T> {
   return chamar<T>(comando, args).then(
@@ -115,6 +115,11 @@ export const api = {
   desfazer: (numero: number) => invoke<Item>('desfazer', { numero }),
   alteracoes: (projeto: string) => invoke<Alteracoes>('alteracoes', { projeto }),
   diffAlteracao: (projeto: string, caminho: string, completo: boolean) => invoke<DiffArquivo>('diff_alteracao', { projeto, caminho, completo }),
+  ramos: (projeto: string) => invoke<Ramos>('ramos', { projeto }),
+  previaMerge: (projeto: string, branch: string) => invoke<Previa>('previa_merge', { projeto, branch }),
+  previaRebase: (projeto: string, base: string | null) => invoke<Previa>('previa_rebase', { projeto, base }),
+  operarRamos: (projeto: string, acao: AcaoGit) => invoke<string>('operar_ramos', { projeto, acao }),
+  pedidoConflitos: (projeto: string) => invoke<string>('pedido_conflitos', { projeto }),
   commitar: (projeto: string, caminhos: string[], mensagem: string) => invoke<string>('commitar', { projeto, caminhos, mensagem }),
   conversas: (projeto: string) => invoke<Antiga[]>('conversas', { projeto }),
   retomarAntiga: (projeto: string, ferramenta: Ferramenta, id: string, colunas: number, linhas: number, canal: Channel<Mensagem>) =>

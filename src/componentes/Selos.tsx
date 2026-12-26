@@ -27,7 +27,7 @@ export function SelosTarefa({ tarefa, branches }: { tarefa: Item; branches?: str
       <Badge appearance="outline" color="informative">{STATUS.find((s) => s.valor === tarefa.status)?.nome}</Badge>
       {tarefa.prazo && (
         <Badge appearance="tint" color={atrasada ? 'danger' : 'informative'} icon={atrasada ? <Warning12Regular /> : <CalendarLtr12Regular />}>
-          {atrasada ? 'Atrasada · ' : ''}{dataCurta(tarefa.prazo)}
+          {atrasada ? `${tx('Atrasada')} · ` : ''}{dataCurta(tarefa.prazo)}
         </Badge>
       )}
       {tarefa.branch && (

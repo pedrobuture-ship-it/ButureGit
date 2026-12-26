@@ -2,6 +2,70 @@ export type Tipo = 'tarefa' | 'nota';
 export type Prioridade = 'urgente' | 'alta' | 'media' | 'baixa';
 export type Status = 'a-fazer' | 'fazendo' | 'feita';
 
+export interface Ramo {
+  nome: string;
+  ultimoCommit: number;
+  upstream: string | null;
+  situacao: string;
+  aFrente: number;
+  atras: number;
+  juntada: boolean;
+  outraPasta: string | null;
+}
+export interface Operacao {
+  tipo: 'merge' | 'rebase' | 'cherry-pick' | 'revert' | 'stash';
+  conflitos: string[];
+  nossa: string;
+  deles: string;
+}
+export interface Ramos {
+  atual: string | null;
+  principal: string | null;
+  locais: Ramo[];
+  remotas: { nome: string; ultimoCommit: number }[];
+  guardados: { hash: string; quando: number; titulo: string }[];
+  etiquetas: { nome: string; hash: string }[];
+  operacao: Operacao | null;
+  desfazer: string | null;
+}
+export interface Passavel {
+  hash: string;
+  titulo: string;
+  autor: string;
+  enviado: boolean;
+  juncao: boolean;
+}
+export interface Previa {
+  commits: Passavel[];
+  arquivos: string[];
+  conflitos: string[] | null;
+}
+export interface Passo {
+  hash: string;
+  acao: 'manter' | 'juntar' | 'tirar';
+  mensagem: string | null;
+}
+export type AcaoGit =
+  | { tipo: 'trocar'; branch: string; guardar: boolean }
+  | { tipo: 'criar'; nome: string; de: string | null; trocar: boolean }
+  | { tipo: 'trazer'; remota: string }
+  | { tipo: 'renomear'; branch: string; nome: string }
+  | { tipo: 'excluir'; branch: string }
+  | { tipo: 'juntar'; branch: string; unico: boolean }
+  | { tipo: 'rebase'; base: string; aPartir: string | null }
+  | { tipo: 'organizar'; passos: Passo[] }
+  | { tipo: 'copiar'; hashes: string[] }
+  | { tipo: 'reverter'; hash: string }
+  | { tipo: 'continuar' }
+  | { tipo: 'cancelar' }
+  | { tipo: 'resolver'; caminho: string; lado: 'nossa' | 'deles' | 'marcar' }
+  | { tipo: 'desfazer' }
+  | { tipo: 'guardar'; mensagem: string }
+  | { tipo: 'restaurar'; hash: string }
+  | { tipo: 'etiquetar'; hash: string; nome: string }
+  | { tipo: 'excluirEtiqueta'; nome: string }
+  | { tipo: 'enviarEtiqueta'; nome: string };
+
 export interface Branch {
   nome: string;
   ultimoCommit: number;

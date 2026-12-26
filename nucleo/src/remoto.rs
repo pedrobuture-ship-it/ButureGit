@@ -19,7 +19,13 @@ pub(crate) fn executar(dir: &Path, args: &[&str]) -> Resultado<String> {
 /// Como `executar`, podendo mandar uma entrada e esperar mais (ganchos de commit).
 pub(crate) fn executar_com(dir: &Path, args: &[&str], entrada: Option<Vec<u8>>, limite: Duration) -> Resultado<String> {
     let mut comando = git::comando(dir);
-    comando.args(args).stdout(Stdio::piped()).stderr(Stdio::piped());
+    comando.args(args);
+    esperar(comando, entrada, limite)
+}
+
+/// Roda um comando git já montado, com limite de tempo e a URL limpa nas mensagens.
+pub(crate) fn esperar(mut comando: std::process::Command, entrada: Option<Vec<u8>>, limite: Duration) -> Resultado<String> {
+    comando.stdout(Stdio::piped()).stderr(Stdio::piped());
     if entrada.is_some() {
         comando.stdin(Stdio::piped());
     }

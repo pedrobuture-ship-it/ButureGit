@@ -20,6 +20,7 @@ pub mod lateral;
 pub mod midia;
 pub mod modelos;
 pub mod plataforma;
+pub mod ramos;
 pub mod remoto;
 pub mod servico;
 pub mod sons;

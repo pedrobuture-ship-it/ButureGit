@@ -15,7 +15,7 @@ use crate::erro::msg;
 use crate::modelos::{Edicao, Excluido, Item, Panorama, RepoInfo, Tipo, Vinculo};
 use crate::sessoes::{self, Ferramenta, Painel, Sessao, Situacao};
 use crate::terminal::{self, Comando, Evento, Terminais};
-use crate::{alteracoes, antigravity, conversas, lateral, uso, busca, cofre, envio, git, github, historico, plataforma, remoto, Resultado};
+use crate::{alteracoes, antigravity, conversas, lateral, uso, busca, cofre, envio, git, github, historico, plataforma, ramos, remoto, Resultado};
 
 mod documentos;
 pub use documentos::Progresso;
@@ -1387,6 +1387,37 @@ impl Servico {
 
     pub fn push(&self, projeto: &str, plano: &remoto::PlanoPush) -> Resultado<String> {
         remoto::push(&self.caminho_repo(projeto)?, plano)
+    }
+
+    // ---- branches, merge e rebase ----
+
+    pub fn ramos(&self, projeto: &str) -> Resultado<ramos::Ramos> {
+        ramos::listar(&self.caminho_repo(projeto)?)
+    }
+
+    pub fn previa_merge(&self, projeto: &str, branch: &str) -> Resultado<ramos::Previa> {
+        ramos::previa_merge(&self.caminho_repo(projeto)?, branch)
+    }
+
+    pub fn previa_rebase(&self, projeto: &str, base: Option<&str>) -> Resultado<ramos::Previa> {
+        ramos::previa_rebase(&self.caminho_repo(projeto)?, base)
+    }
+
+    /// Só roda quando a pessoa clica.
+    pub fn operar_ramos(&self, projeto: &str, acao: &ramos::Acao) -> Resultado<String> {
+        let repo = self.caminho_repo(projeto)?;
+        let _trava = trancar(&self.escrita);
+        ramos::operar(&repo, acao)
+    }
+
+    /// O texto que a pessoa manda para a IA resolver os conflitos.
+    pub fn pedido_conflitos(&self, projeto: &str) -> Resultado<String> {
+        let op = ramos::operacao(&self.caminho_repo(projeto)?).filter(|o| !o.conflitos.is_empty()).ok_or_else(|| msg("Não há conflitos para resolver."))?;
+        let arquivos = op.conflitos.iter().map(|c| format!("- {c}")).collect::<Vec<_>>().join("\n");
+        Ok(format!(
+            "Resolva os conflitos do {} entre \"{}\" e \"{}\" nestes arquivos, mantendo a intenção dos dois lados:\n{arquivos}\nSó edite os arquivos: não faça commit, nem continue ou cancele a operação.",
+            op.tipo, op.nossa, op.deles
+        ))
     }
 
     pub fn github(&self, projeto: &str) -> Resultado<github::GitHub> {

@@ -84,7 +84,7 @@ export function Alteracoes({ repo, aoPush }: { repo: Repo; aoPush: () => void })
     await tentar(async () => {
       const hash = await api.commitar(repo.id, marcados.map((m) => m.caminho), rascunho.mensagem);
       mudar({ mensagem: '', marcados: [], tarefa: '' });
-      let texto = `Commit ${hash.slice(0, 7)} feito`;
+      let texto = tx('Commit {0} feito', hash.slice(0, 7));
       if (tarefa) {
         // O commit já está feito: se ligar falhar, avisa sem desfazer nada.
         try {

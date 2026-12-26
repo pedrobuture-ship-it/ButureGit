@@ -42,7 +42,12 @@ faixa com o botão de baixar e não instala nada sozinho. Dá para desligar em C
 - **Alterações**: os arquivos que mudaram e o diff de cada um. Marque os que quiser, escreva a mensagem e faça o
   commit, podendo ligá-lo a uma tarefa (e concluí-la). O push é um botão à parte, com confirmação. O app só
   acrescenta o commit: não descarta mudanças, não reescreve commits, e o que ficou desmarcado continua como estava.
-  Os ganchos do repositório rodam normalmente. Com um merge ou rebase pela metade, o commit fica para o terminal.
+  Os ganchos do repositório rodam normalmente. Com um merge ou rebase pela metade, o commit espera: a faixa no alto do projeto mostra o que falta.
+- **Branches**: trocar (também pela etiqueta ao lado do nome do projeto), criar, renomear e excluir as já juntadas;
+  merge com prévia dos conflitos; rebase da branch inteira ou a partir de um commit; organizar os commits sem push
+  (reordenar, juntar, renomear, tirar); cherry-pick, revert, stash e tags. Conflitos se resolvem na própria tela, no
+  editor ou pedindo à IA. Dá para desfazer a última operação. O app nunca usa `push --force` nem descarta trabalho, e
+  por isso não reescreve commits já enviados.
 - **Conversas com IA** (no Resumo): as conversas antigas daquele projeto guardadas neste computador, com o botão
   **Retomar**. Vale para Claude Code, Antigravity CLI e Codex (este testado só com arquivos de exemplo). O Claude Code
   apaga sozinho as que passam de 30 dias (opção `cleanupPeriodDays` dele).

@@ -8,6 +8,7 @@ use buturegit_nucleo::dados::documentos::Documento;
 use buturegit_nucleo::github::GitHub;
 use buturegit_nucleo::historico::{Detalhe, DiffArquivo, Historico};
 use buturegit_nucleo::modelos::{Edicao, Excluido, Item, Panorama, Tipo};
+use buturegit_nucleo::ramos::{Acao as AcaoRamos, Previa, Ramos};
 use buturegit_nucleo::remoto::PlanoPush;
 use buturegit_nucleo::servico::{Ligacao, Perdido, Revisoes, Servico, Tudo};
 use buturegit_nucleo::{Erro, Resultado};
@@ -218,6 +219,31 @@ pub async fn planejar_push(estado: State<'_, Estado>, projeto: String) -> Respos
 #[tauri::command]
 pub async fn push(estado: State<'_, Estado>, projeto: String, plano: PlanoPush) -> Resposta<String> {
     em_segundo_plano(estado, move |s| s.push(&projeto, &plano)).await
+}
+
+#[tauri::command]
+pub async fn ramos(estado: State<'_, Estado>, projeto: String) -> Resposta<Ramos> {
+    em_segundo_plano(estado, move |s| s.ramos(&projeto)).await
+}
+
+#[tauri::command]
+pub async fn previa_merge(estado: State<'_, Estado>, projeto: String, branch: String) -> Resposta<Previa> {
+    em_segundo_plano(estado, move |s| s.previa_merge(&projeto, &branch)).await
+}
+
+#[tauri::command]
+pub async fn previa_rebase(estado: State<'_, Estado>, projeto: String, base: Option<String>) -> Resposta<Previa> {
+    em_segundo_plano(estado, move |s| s.previa_rebase(&projeto, base.as_deref())).await
+}
+
+#[tauri::command]
+pub async fn operar_ramos(estado: State<'_, Estado>, projeto: String, acao: AcaoRamos) -> Resposta<String> {
+    em_segundo_plano(estado, move |s| s.operar_ramos(&projeto, &acao)).await
+}
+
+#[tauri::command]
+pub async fn pedido_conflitos(estado: State<'_, Estado>, projeto: String) -> Resposta<String> {
+    em_segundo_plano(estado, move |s| s.pedido_conflitos(&projeto)).await
 }
 
 #[tauri::command]
