@@ -1,6 +1,6 @@
 import { invoke as chamar, type Channel } from '@tauri-apps/api/core';
 import { tr } from './i18n';
-import type { Config, Detalhe, DiffArquivo, Edicao, Historico, Ligacao, EntradaGitHub, Item, Panorama, Perdido, PlanoPush, Revisoes, Tipo, Tudo, Destino, Escolha, PlanoEnvio, Recebimento, Ferramenta, InfoTerminal, Mensagem, Painel, Lateral, AcaoLateral, Excluido, Alteracoes, Antiga, Uso, NotaRecente, Documento, ProgressoCopia, Ramos, Previa, AcaoGit } from './tipos';
+import type { Config, Detalhe, DiffArquivo, Edicao, Historico, Ligacao, EntradaGitHub, Item, Panorama, Perdido, PlanoPush, Revisoes, Tipo, Tudo, Destino, Escolha, PlanoEnvio, Recebimento, Ferramenta, InfoTerminal, Mensagem, Painel, Lateral, AcaoLateral, Excluido, Alteracoes, Antiga, Uso, NotaRecente, Documento, ProgressoCopia, Ramos, Previa, AcaoGit, Passagem } from './tipos';
 
 // Campos de texto escritos pelo Rust; o resto é da pessoa e não é traduzido.
 const DO_APP = new Set(['aviso', 'erro', 'instrucao']);
@@ -54,6 +54,8 @@ export const api = {
   copiarParaIa: (projeto: string, tipo?: Tipo, arquivo?: string) =>
     invoke<void>('copiar_para_ia', { projeto, tipo: tipo ?? null, arquivo: arquivo ?? null }),
   abrir: (projeto: string, destino: string) => invoke<void>('abrir', { projeto, destino }),
+  abrirArquivo: (projeto: string, caminho: string, onde: 'editor' | 'pasta') => invoke<void>('abrir_arquivo', { projeto, caminho, onde }),
+  historicoArquivo: (projeto: string, caminho: string) => invoke<Passagem[]>('historico_arquivo', { projeto, caminho }),
   abrirItem: (projeto: string, tipo: Tipo, arquivo: string) => invoke<void>('abrir_item', { projeto, tipo, arquivo }),
   abrirUrl: (url: string) => invoke<void>('abrir_url', { url }),
   abrirPastaDados: () => invoke<void>('abrir_pasta_dados'),

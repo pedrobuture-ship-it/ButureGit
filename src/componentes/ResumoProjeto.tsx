@@ -1,3 +1,6 @@
+import { abrirMenu, itemCopiar } from '../menus/base';
+import { useMenuSessao } from '../menus/sessao';
+import { useApp } from '../contexto';
 import { useEffect, useState } from 'react';
 import { Accordion, AccordionHeader, AccordionItem, AccordionPanel, Button, SearchBox, Spinner } from '@fluentui/react-components';
 import { api, mensagemDe } from '../api';
@@ -19,6 +22,8 @@ function guardadas(): string[] {
 
 function Conversas({ repo }: { repo: Repo }) {
   const central = useCentral();
+  const menuSessao = useMenuSessao();
+  const { avisar } = useApp();
   const [lista, setLista] = useState<Antiga[] | null>(null);
   const [erro, setErro] = useState('');
   const [busca, setBusca] = useState('');
@@ -52,7 +57,14 @@ function Conversas({ repo }: { repo: Repo }) {
         {visiveis.map((c) => {
           const viva = vivas.find((s) => s.sessaoId === c.id);
           return (
-            <li key={`${c.ferramenta}:${c.id}`}>
+            <li
+              key={`${c.ferramenta}:${c.id}`}
+              onContextMenu={(e) => abrirMenu(e, viva ? menuSessao.aberta(viva) : [
+                { nome: tx('Retomar'), acao: () => void central.retomarAntiga(c, repo.id) },
+                '-',
+                itemCopiar(tx('Copiar o nome'), c.titulo, avisar),
+              ])}
+            >
               <div className="corta">
                 <div className="corta" title={c.titulo}>{c.titulo}</div>
                 <div className="fraco corta">{c.ferramentaNome} · {haQuanto(c.quando / 1000)}{sub(c.pasta) && ` · ${sub(c.pasta)}`}</div>

@@ -2,13 +2,18 @@ import { CenaVazia } from '../componentes/CenaVazia';
 import { useEffect, useState } from 'react';
 import { SearchBox } from '@fluentui/react-components';
 import { api } from '../api';
+import { abrirMenu } from '../menus/base';
+import { useMenuProjeto } from '../menus/projeto';
+import { useMenuItem } from '../menus/tarefa';
 import { useApp } from '../contexto';
 import type { Item } from '../tipos';
 import { tx } from '../i18n';
 
-export function Busca() {
+export function Busca({ inicial = '' }: { inicial?: string }) {
   const { panorama, ir, tentar, revisao } = useApp();
-  const [consulta, setConsulta] = useState('');
+  const [consulta, setConsulta] = useState(inicial);
+  const menuProjeto = useMenuProjeto();
+  const menuItem = useMenuItem();
   const [itens, setItens] = useState<Item[]>([]);
   const texto = consulta.trim().toLowerCase();
 
@@ -34,7 +39,7 @@ export function Busca() {
       {repos.length > 0 && (
         <div className="painel lista">
           {repos.map((r) => (
-            <button key={r.id} className="item" onClick={() => ir({ tela: 'projeto', id: r.id, aba: 'resumo' })}>
+            <button key={r.id} className="item" onClick={() => ir({ tela: 'projeto', id: r.id, aba: 'resumo' })} onContextMenu={(e) => abrirMenu(e, menuProjeto(r))}>
               <span>{r.nome}</span>
               <span className="fraco">{tx('Repositório · {0}', r.caminho)}</span>
             </button>
@@ -46,6 +51,7 @@ export function Busca() {
           {itens.map((i) => (
             <button
               key={`${i.projeto}/${i.tipo}/${i.arquivo}`} className="item" disabled={!disponivel(i.projeto)}
+              onContextMenu={(e) => abrirMenu(e, menuItem(i, { comProjeto: true }))}
               onClick={() => ir({ tela: 'projeto', id: i.projeto, aba: i.tipo === 'tarefa' ? 'tarefas' : 'notas', arquivo: i.arquivo })}
             >
               <span>{i.titulo}</span>

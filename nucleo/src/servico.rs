@@ -1224,6 +1224,21 @@ impl Servico {
         historico::historico(Path::new(&repo.caminho), branch, limite, repo.remoto.is_some())
     }
 
+    pub fn historico_arquivo(&self, projeto: &str, caminho: &str) -> Resultado<Vec<historico::Passagem>> {
+        historico::de_arquivo(&self.caminho_repo(projeto)?, caminho)
+    }
+
+    /// Abre um arquivo do repositório no editor, ou a pasta onde ele está. Nunca executa o arquivo.
+    pub fn abrir_arquivo(&self, projeto: &str, caminho: &str, onde: &str) -> Resultado<()> {
+        let alvo = historico::arquivo_do_repo(&self.caminho_repo(projeto)?, caminho)?;
+        let programas = self.config().programas;
+        match onde {
+            "editor" if alvo.is_file() => plataforma::abrir_programa(&programas.editor, &alvo),
+            "pasta" => plataforma::abrir_programa(&programas.arquivos, alvo.parent().unwrap_or(&alvo)),
+            _ => Err(msg("Destino desconhecido.")),
+        }
+    }
+
     pub fn commit(&self, projeto: &str, hash: &str) -> Resultado<historico::Detalhe> {
         historico::detalhe(&self.caminho_repo(projeto)?, hash)
     }

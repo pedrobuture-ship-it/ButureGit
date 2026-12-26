@@ -65,6 +65,8 @@ faixa com o botão de baixar e não instala nada sozinho. Dá para desligar em C
 - **ButureGitNotes** (opcional, por projeto): as tarefas e notas passam a morar na pasta `ButureGitNotes/` na raiz do
   repositório, em uma branch só delas (`buturegit-notes`). Veja abaixo.
 - **Copiar para IA**: um pedido pronto apontando para os arquivos.
+- **Botão direito em quase tudo**: projetos, commits, branches, arquivos, tarefas, notas, sessões, terminais e campos
+  de texto têm o seu menu (também pela tecla Menu ou `Shift+F10`). No terminal ele traz Copiar e Colar.
 - **Sessões de IA**: veja e abra suas sessões de IA ao lado do projeto. Veja abaixo.
 - Fetch, pull (só avanço direto) e push (sem `--force`), com confirmação em pull e push.
 - Issues e PRs pelo GitHub CLI (`gh`), quando o remoto é do GitHub.

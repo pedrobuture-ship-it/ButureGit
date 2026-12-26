@@ -64,7 +64,7 @@ export function temaDosTerminais(usarEscuro: boolean) {
   for (const t of lista) t.xterm.options.theme = escuro ? ESCURO : CLARO;
 }
 
-async function colar(t: Tela) {
+export async function colar(t: Tela) {
   const texto = await api.lerArea().catch(() => '');
   if (texto) t.xterm.paste(texto);
 }

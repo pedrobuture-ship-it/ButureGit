@@ -1,12 +1,12 @@
 import { CenaVazia } from '../componentes/CenaVazia';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Badge, Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Menu, MenuItem, MenuList,
   MenuPopover, MenuTrigger, MessageBar, MessageBarActions, MessageBarBody, Overflow, OverflowItem, Spinner, Tab, TabList, useIsOverflowItemVisible, useOverflowMenu, MenuDivider,
 } from '@fluentui/react-components';
 import {
   ArrowDownload20Regular, ArrowUp20Regular, ArrowDown20Regular, Bot20Regular, BranchFork20Regular, Code20Regular,
-  Folder20Regular, Globe20Regular, MoreHorizontal20Regular, WindowConsole20Regular, ArrowLeft20Regular, ChevronDown16Regular, Open20Regular,
+  Folder20Regular, Globe20Regular, MoreHorizontal20Regular, WindowConsole20Regular, ArrowLeft20Regular, ChevronDown16Regular, Open20Regular, TaskListAdd20Regular,
 } from '@fluentui/react-icons';
 import { encenar } from '../cenas';
 import { reagir } from '../mascote';
@@ -17,6 +17,9 @@ import { Notas } from '../componentes/Notas';
 import { SelosIA } from '../componentes/SelosSessao';
 import { useCentral } from '../central';
 import { useApp } from '../contexto';
+import { abrirMenu, itemCopiar, useMenuDaTela } from '../menus/base';
+import { useMenuProjeto } from '../menus/projeto';
+import { HistoricoDoArquivo } from '../menus/arquivo';
 import { ResumoProjeto } from '../componentes/ResumoProjeto';
 import { Alteracoes } from './Alteracoes';
 import { Commits } from './Commits';
@@ -27,7 +30,7 @@ import type { Aba, EntradaGitHub, Repo } from '../tipos';
 import { tx, local } from '../i18n';
 
 function GitHub({ repo }: { repo: Repo }) {
-  const { tentar } = useApp();
+  const { tentar, atualizar, avisar } = useApp();
   const [dados, setDados] = useState<{ issues: EntradaGitHub[]; prs: EntradaGitHub[] } | null>(null);
   const [carregando, setCarregando] = useState(false);
   const carregar = async () => {
@@ -48,7 +51,22 @@ function GitHub({ repo }: { repo: Repo }) {
           <div className="painel lista">
             {lista.length === 0 && <div className="vazio"><CenaVazia cena="folga" pequena>{tx('Nada aberto.')}</CenaVazia></div>}
             {lista.map((e) => (
-              <button key={e.number} className="item" onClick={() => void tentar(() => api.abrirUrl(e.url))}>
+              <button
+                key={e.number} className="item" onClick={() => void tentar(() => api.abrirUrl(e.url))}
+                onContextMenu={(ev) => abrirMenu(ev, [
+                  { nome: tx('Abrir no navegador'), icone: <Globe20Regular />, acao: () => void tentar(() => api.abrirUrl(e.url)) },
+                  {
+                    nome: tx('Criar tarefa'), icone: <TaskListAdd20Regular />,
+                    acao: () => void tentar(async () => {
+                      await api.criar(repo.id, 'tarefa', { titulo: e.title, prioridade: 'media', status: 'a-fazer', prazo: null, branch: null, corpo: `#${e.number}: ${e.url}` });
+                      await atualizar();
+                    }, tx('Tarefa criada')),
+                  },
+                  '-',
+                  itemCopiar(tx('Copiar o link'), e.url, avisar, tx('Link copiado')),
+                  itemCopiar(tx('Copiar o número'), `#${e.number}`, avisar),
+                ])}
+              >
                 <span>#{e.number} {e.title}</span>
               </button>
             ))}
@@ -80,13 +98,25 @@ function AbaEscondida({ valor, nome, escolher }: { valor: Aba; nome: string; esc
   return <MenuItem onClick={() => escolher(valor)}>{nome}</MenuItem>;
 }
 
-export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba: Aba; arquivo?: string; commit?: string; revisar?: boolean }) {
+export function Projeto({ id, aba, arquivo, commit, revisar, ramo, fazer }: { id: string; aba: Aba; arquivo?: string; commit?: string; revisar?: boolean; ramo?: string; fazer?: 'pull' | 'push' }) {
   const { panorama, ir, tentar, atualizar, perguntar } = useApp();
   const [ocupado, setOcupado] = useState('');
   const central = useCentral();
   const [saida, setSaida] = useState<{ titulo: string; texto: string } | null>(null);
   const repo = panorama.repos.find((r) => r.id === id);
   const git = useGit(repo);
+  const menuProjeto = useMenuProjeto();
+  useMenuDaTela(() => (repo ? menuProjeto(repo, { semAbrir: true }) : []));
+
+  // Pull ou push pedido pelo botão direito em outra tela: segue com a mesma pergunta dos botões.
+  const feito = useRef(false);
+  useEffect(() => {
+    if (!fazer || !repo || feito.current) return;
+    feito.current = true;
+    // A rota deixa de pedir, para não repetir ao voltar.
+    void ir({ tela: 'projeto', id, aba }).then(() => (fazer === 'pull' ? pull() : push()));
+  });
+  useEffect(() => { if (!fazer) feito.current = false; }, [fazer]);
 
   if (!repo) {
     return (
@@ -156,7 +186,7 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
     <div className={aba === 'commits' || aba === 'alteracoes' ? 'pagina cheia' : 'pagina'}>
       <div className="cabecalho projeto">
         <Button appearance="subtle" icon={<ArrowLeft20Regular />} aria-label={tx('Voltar para a Visão geral')} onClick={() => ir({ tela: 'geral' })} />
-        <h1 className="corta">{repo.nome}</h1>
+        <h1 className="corta" tabIndex={0} onContextMenu={(e) => abrirMenu(e, menuProjeto(repo, { semAbrir: true }))}>{repo.nome}</h1>
         <Menu>
           <MenuTrigger disableButtonEnhancement>
             <button className="selo-branch" aria-label={tx('Branch: {0}', repo.branch ?? tx('HEAD solto'))} title={tx('Trocar de branch')}>
@@ -272,7 +302,7 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
       {aba === 'resumo' && <Notas repo={repo} />}
       {aba === 'resumo' && <ResumoProjeto key={repo.id} repo={repo} />}
       {aba === 'alteracoes' && <Alteracoes key={repo.id} repo={repo} aoPush={() => void push()} />}
-      {aba === 'commits' && <Commits repo={repo} git={git} inicial={commit} revisar={revisar} />}
+      {aba === 'commits' && <Commits repo={repo} git={git} inicial={commit} revisar={revisar} ramo={ramo} />}
       {aba === 'tarefas' && <Itens key="tarefa" repo={repo} tipo="tarefa" abrir={arquivo} />}
       {aba === 'notas' && <Itens key="nota" repo={repo} tipo="nota" abrir={arquivo} />}
       {aba === 'documentos' && <Documentos key={repo.id} repo={repo} />}
@@ -280,6 +310,7 @@ export function Projeto({ id, aba, arquivo, commit, revisar }: { id: string; aba
       {aba === 'github' && github && <GitHub repo={repo} />}
 
       {git.janelas}
+      <HistoricoDoArquivo projeto={repo.id} irParaCommit={(c) => void ir({ tela: 'projeto', id, aba: 'commits', commit: c })} />
 
       <Dialog open={!!saida} onOpenChange={(_, d) => !d.open && setSaida(null)}>
         <DialogSurface>

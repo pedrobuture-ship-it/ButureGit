@@ -6,6 +6,7 @@ import {
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { api, mensagemDe } from './api';
+import { MenuDeContexto } from './menus/base';
 import { ContextoCentral, ler, useCriarCentral } from './central';
 import { AvisoAtualizacao } from './componentes/AvisoAtualizacao';
 import { BarraTitulo } from './componentes/BarraTitulo';
@@ -260,11 +261,11 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
                   <main className="conteudo" hidden={temPainel && central.cheio === 'terminal'} style={{ flex: temPainel ? central.proporcao : 1 }}>
                     {rota.tela === 'geral' && <VisaoGeral />}
                     {rota.tela === 'tarefas' && <Tarefas />}
-                    {rota.tela === 'busca' && <Busca />}
+                    {rota.tela === 'busca' && <Busca key={rota.consulta ?? ''} inicial={rota.consulta} />}
                     {rota.tela === 'sessoes' && <Sessoes />}
                     {rota.tela === 'config' && <Configuracoes />}
                     {rota.tela === 'ajuda' && <Ajuda />}
-                    {rota.tela === 'projeto' && <Projeto key={rota.id} id={rota.id} aba={rota.aba} arquivo={rota.arquivo} commit={rota.commit} revisar={rota.revisar} />}
+                    {rota.tela === 'projeto' && <Projeto key={rota.id} id={rota.id} aba={rota.aba} arquivo={rota.arquivo} commit={rota.commit} revisar={rota.revisar} ramo={rota.ramo} fazer={rota.fazer} />}
                   </main>
                   {temPainel && (
                     <>
@@ -301,6 +302,7 @@ function Conteudo({ config, setConfig }: { config: Config | null; setConfig: (c:
         <div className="vazio">{erroInicial ? erroInicial : <Spinner label={tx('Procurando seus repositórios...')} />}</div>
       )}
       <Toaster toasterId="avisos" position="bottom-end" />
+      <MenuDeContexto />
       <Confirmacao pergunta={pergunta} responder={responder} />
     </div>
   );

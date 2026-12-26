@@ -167,6 +167,16 @@ pub async fn abrir_item(estado: State<'_, Estado>, projeto: String, tipo: Tipo, 
 }
 
 #[tauri::command]
+pub async fn abrir_arquivo(estado: State<'_, Estado>, projeto: String, caminho: String, onde: String) -> Resposta<()> {
+    em_segundo_plano(estado, move |s| s.abrir_arquivo(&projeto, &caminho, &onde)).await
+}
+
+#[tauri::command]
+pub async fn historico_arquivo(estado: State<'_, Estado>, projeto: String, caminho: String) -> Resposta<Vec<buturegit_nucleo::historico::Passagem>> {
+    em_segundo_plano(estado, move |s| s.historico_arquivo(&projeto, &caminho)).await
+}
+
+#[tauri::command]
 pub async fn abrir_url(estado: State<'_, Estado>, url: String) -> Resposta<()> {
     em_segundo_plano(estado, move |s| s.abrir_url(&url)).await
 }

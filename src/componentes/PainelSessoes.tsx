@@ -8,6 +8,8 @@ import { api } from '../api';
 import { guardar, ler, useCentral } from '../central';
 import { useApp } from '../contexto';
 import { telas, type Tela } from '../terminais';
+import { abrirMenu } from '../menus/base';
+import { useMenuTerminal } from '../menus/terminal';
 import { tx } from '../i18n';
 
 function TelaTerminal({ t, focar = true }: { t: Tela; focar?: boolean }) {
@@ -38,6 +40,7 @@ const MAXIMO_NA_GRADE = 4;
 export function PainelSessoes() {
   const { panorama } = useApp();
   const central = useCentral();
+  const menuTerminal = useMenuTerminal();
   /** O terminal que está debaixo do que se arrasta. */
   const [sobre, setSobre] = useState<number | null>(null);
   const [quadro, setQuadro] = useState(() => ler('lado-a-lado', false));
@@ -94,7 +97,7 @@ export function PainelSessoes() {
             const sessao = nomeDe(t);
             const nome = sessao?.nome ?? t.titulo;
             return (
-              <div key={t.ref} className={t === atual ? 'aba ativa' : 'aba'}>
+              <div key={t.ref} className={t === atual ? 'aba ativa' : 'aba'} onContextMenu={(e) => abrirMenu(e, menuTerminal.aba(t, central.grupo))}>
                 <button role="tab" aria-selected={t === atual} title={nome} onClick={() => central.escolherTela(t)}>
                   {sessao?.situacao === 'esperando' && <span className="ponto" title={tx('Esperando você')} />}
                   {central.fixado === t.ref && <Pin16Filled aria-label={tx('Fixado')} />}
@@ -147,13 +150,13 @@ export function PainelSessoes() {
                     onClick={() => { setQuadro(false); guardar('lado-a-lado', false); void central.mostrar(t); }} />
                   <Button size="small" appearance="subtle" icon={<Dismiss16Regular />} aria-label={tx('Fechar {0}', nome)} title={tx('Fechar')} onClick={() => void central.fecharTerminal(t)} />
                 </div>
-                <div className="celula-tela"><TelaTerminal t={t} focar={t === atual} />{aviso(t)}</div>
+                <div className="celula-tela" onContextMenu={(e) => abrirMenu(e, menuTerminal.dentro(t))}><TelaTerminal t={t} focar={t === atual} />{aviso(t)}</div>
               </div>
             );
           })}
         </div>
       ) : (
-        <div className="area-terminal" {...alvo(atual)}>
+        <div className="area-terminal" {...alvo(atual)} onContextMenu={(e) => abrirMenu(e, menuTerminal.dentro(atual))}>
           <TelaTerminal key={atual.ref} t={atual} />
           {aviso(atual)}
         </div>

@@ -6,6 +6,8 @@ import { BranchFork16Regular,
   ArrowMaximize16Regular, ArrowMinimize16Regular, CheckmarkCircle16Filled, CheckmarkCircle16Regular, ChevronDown16Regular, Comment16Regular, ChevronUp16Regular, Circle16Regular, Copy16Regular, LinkAdd16Regular, LinkDismiss16Regular, NoteAdd16Regular,
 } from '@fluentui/react-icons';
 import { api, mensagemDe } from '../api';
+import { abrirMenu } from '../menus/base';
+import { useMenuArquivo } from '../menus/arquivo';
 import { useApp } from '../contexto';
 import type { Arquivo, Detalhe, Item, Revisao } from '../tipos';
 import { dataCurta, dataHora, ordenarTarefas } from '../util';
@@ -17,7 +19,8 @@ import { tx } from '../i18n';
 const SITUACOES: Record<string, string> = { get A() { return tx('adicionado'); }, get M() { return tx('alterado'); }, get D() { return tx('removido'); }, get R() { return tx('renomeado'); }, get C() { return tx('copiado'); }, get T() { return tx('tipo alterado'); } };
 const MAXIMO = 300;
 
-function Arquivos({ arquivos, aberto, abrir }: { arquivos: Arquivo[]; aberto: number; abrir: (i: number) => void }) {
+function Arquivos({ projeto, arquivos, aberto, abrir }: { projeto: string; arquivos: Arquivo[]; aberto: number; abrir: (i: number) => void }) {
+  const menuArquivo = useMenuArquivo(projeto);
   const [todos, setTodos] = useState(false);
   const visiveis = todos ? arquivos : arquivos.slice(0, MAXIMO);
   const soma = (f: (a: Arquivo) => number | null) => arquivos.reduce((s, a) => s + (f(a) ?? 0), 0);
@@ -29,7 +32,8 @@ function Arquivos({ arquivos, aberto, abrir }: { arquivos: Arquivo[]; aberto: nu
       {visiveis.map((a, i) => {
         const corte = a.caminho.lastIndexOf('/') + 1;
         return (
-          <button key={a.caminho} className="arquivo" aria-current={i === aberto} title={a.antigo ? `${a.antigo} → ${a.caminho}` : a.caminho} onClick={() => abrir(i)}>
+          <button key={a.caminho} className="arquivo" aria-current={i === aberto} title={a.antigo ? `${a.antigo} → ${a.caminho}` : a.caminho} onClick={() => abrir(i)}
+            onContextMenu={(e) => abrirMenu(e, menuArquivo(a, { verDiff: () => abrir(i) }))}>
             <span className={`situacao situacao-${a.situacao}`} role="img" aria-label={SITUACOES[a.situacao] ?? a.situacao}>{a.situacao}</span>
             <span className="corta"><span>{a.caminho.slice(corte)}</span> <span className="fraco">{a.caminho.slice(0, corte)}</span></span>
             {a.mais === null ? <span className="fraco">{tx('bin')}</span> : <span className="numeros"><span className="soma-mais">+{a.mais}</span> <span className="soma-menos">−{a.menos}</span></span>}
@@ -91,6 +95,9 @@ interface Props {
   quantos: number;
   irParaCommit: (hash: string) => void;
   aoGit: (oque: 'branch' | 'tag' | 'copiar' | 'reverter', titulo: string) => void;
+  /** Pedido pelo botão direito na lista. */
+  comentarAgora?: boolean;
+  aoAbrirComentario?: () => void;
   aoLigar: (tarefa: Item) => void;
   aoDesligar: (tarefa: Item) => void;
   aoCriarTarefa: (detalhe: Detalhe) => void;
@@ -100,7 +107,7 @@ interface Props {
   aoTelaCheia: () => void;
 }
 
-export function DetalheCommit({ projeto, hash, tarefas, ligadas, revisao, quantos, irParaCommit, aoGit, aoLigar, aoDesligar, aoCriarTarefa, aoRevisar, aoComentar, telaCheia, aoTelaCheia }: Props) {
+export function DetalheCommit({ projeto, hash, tarefas, ligadas, revisao, quantos, irParaCommit, comentarAgora, aoAbrirComentario, aoGit, aoLigar, aoDesligar, aoCriarTarefa, aoRevisar, aoComentar, telaCheia, aoTelaCheia }: Props) {
   const { avisar, marcarSujo } = useApp();
   const [detalhe, setDetalhe] = useState<Detalhe | null>(null);
   const [erro, setErro] = useState('');
@@ -123,6 +130,13 @@ export function DetalheCommit({ projeto, hash, tarefas, ligadas, revisao, quanto
     );
     return () => { vivo = false; };
   }, [projeto, hash]);
+
+  useEffect(() => {
+    if (!comentarAgora || !detalhe?.hash.startsWith(hash)) return;
+    const texto = revisao?.comentario ?? '';
+    setRascunhos((r) => (r[detalhe.hash] ? r : { ...r, [detalhe.hash]: { texto, inicial: texto } }));
+    aoAbrirComentario?.();
+  }, [comentarAgora, detalhe, hash, revisao, aoAbrirComentario]);
 
   if (erro) return <div className="vazio">{erro}</div>;
   // Enquanto o próximo não chega, não mostra o anterior com o título trocado.
@@ -212,7 +226,7 @@ export function DetalheCommit({ projeto, hash, tarefas, ligadas, revisao, quanto
         )}
       </header>
       <div className="detalhe-corpo">
-        <Arquivos key={detalhe.hash} arquivos={detalhe.arquivos} aberto={aberto} abrir={setAberto} />
+        <Arquivos key={detalhe.hash} projeto={projeto} arquivos={detalhe.arquivos} aberto={aberto} abrir={setAberto} />
         <div className="detalhe-diff">
           {arquivo ? (
             <>
@@ -228,6 +242,7 @@ export function DetalheCommit({ projeto, hash, tarefas, ligadas, revisao, quanto
               </div>
               <Diff
                 key={`${detalhe.hash}:${arquivo.caminho}`} arquivo={arquivo} lados={lados} versao={detalhe.hash}
+                projeto={projeto} aoTrocarModo={() => setLados(!lados)}
                 carregar={(completo) => api.diff(projeto, detalhe.hash, arquivo.caminho, arquivo.antigo, completo)}
               />
             </>

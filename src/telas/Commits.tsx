@@ -9,15 +9,16 @@ import { CheckmarkCircle16Filled, CheckmarkCircle16Regular, Circle16Regular, Com
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { api, mensagemDe, type Falha } from '../api';
 import { DetalheCommit } from '../componentes/DetalheCommit';
+import { abrirMenu, useMenuDaTela } from '../menus/base';
+import { useMenuCommit } from '../menus/commit';
 import type { Git } from '../componentes/Git';
 import { ALTURA_LINHA, Grafo, larguraGrafo } from '../componentes/Grafo';
 import { JanelaTarefa } from '../componentes/JanelaItem';
 import { TarefasLaterais } from '../componentes/TarefasLaterais';
 import { useCentral } from '../central';
 import { useApp } from '../contexto';
-import type { Commit, Historico, Item, Ligacao, Perdido, Referencia, Repo, Revisao, Revisoes, Status } from '../tipos';
+import type { Commit, Historico, Item, Ligacao, Perdido, Referencia, Repo, Revisao, Revisoes } from '../tipos';
 import { dataHora, mesmoCommit } from '../util';
-import { tocar } from '../sons';
 import { tx, local } from '../i18n';
 
 const PAGINA = 200;
@@ -53,11 +54,14 @@ function imagemDoArrasto(e: DragEvent, texto: string) {
 
 const guardada = () => Number(localStorage.getItem('altura-lista')) || 220;
 
-export function Commits({ repo, git, inicial, revisar }: { repo: Repo; git: Git; inicial?: string; revisar?: boolean }) {
-  const { panorama, revisao, avisar, tentar, perguntar, atualizar } = useApp();
+export function Commits({ repo, git, inicial, revisar, ramo }: { repo: Repo; git: Git; inicial?: string; revisar?: boolean; ramo?: string }) {
+  const { panorama, revisao, avisar, tentar, atualizar } = useApp();
   const central = useCentral();
   const { dispatchToast, dismissToast } = useToastController('avisos');
-  const [branch, setBranch] = useState<string | null>(null);
+  const [branch, setBranch] = useState<string | null>(ramo ?? null);
+  useEffect(() => { if (ramo) { setBranch(ramo); setAtivo(null); } }, [ramo]);
+  const [pedirComentario, setPedirComentario] = useState<string | null>(null);
+  const menuCommit = useMenuCommit(repo, git);
   const [limite, setLimite] = useState(PAGINA);
   const [historico, setHistorico] = useState<Historico | null>(null);
   const [carregando, setCarregando] = useState(false);
@@ -105,6 +109,7 @@ export function Commits({ repo, git, inicial, revisar }: { repo: Repo; git: Git;
   }, [repo.id, branch, pedir, avisar]);
 
   useEffect(() => void carregar(), [carregar, chave]);
+  useMenuDaTela(() => [{ nome: tx('Atualizar'), acao: () => void carregar() }], 2);
 
   const pedidoTarefas = useRef(0);
   const carregarTarefas = useCallback(async () => {
@@ -216,7 +221,8 @@ export function Commits({ repo, git, inicial, revisar }: { repo: Repo; git: Git;
 
   async function marcarRevisado(hashes: string[], revisado: boolean, comentario?: string) {
     // Com o filtro ligado, o commit marcado sai da lista: o foco vai para o vizinho.
-    const i = lista.findIndex((c) => c.hash === ativo);
+    // Vindo do botão direito, o commit em foco pode ainda ser o anterior.
+    const i = lista.findIndex((c) => c.hash === (ativo && hashes.includes(ativo) ? ativo : hashes[0]));
     const fica = (c: Commit) => !hashes.includes(c.hash);
     const vizinho = naoRevisados && revisado ? (lista.slice(i + 1).find(fica) ?? lista.slice(0, Math.max(i, 0)).reverse().find(fica)) : undefined;
     const ok = await tentar(async () => {
@@ -356,23 +362,6 @@ export function Commits({ repo, git, inicial, revisar }: { repo: Repo; git: Git;
     setTarefas((l) => [...l.filter((t) => t.arquivo !== salva.arquivo), salva]);
     if (hash) await tentar(async () => trocarTarefa((await api.ligarCommits(repo.id, salva.arquivo, salva.versao, [hash], false)).item));
     void carregarTarefas();
-  }
-
-  async function mudarStatus(t: Item, status: Status) {
-    await tentar(async () => {
-      const { titulo, prioridade, prazo, branch: b, corpo } = t;
-      trocarTarefa(await api.salvar(repo.id, 'tarefa', t.arquivo, { titulo, prioridade, prazo, branch: b, corpo: corpo.replace(/\n+$/, ''), status }, t.versao));
-      void atualizar();
-    });
-  }
-
-  async function excluirTarefa(t: Item) {
-    if (!(await perguntar({ titulo: tx('Excluir tarefa?'), texto: tx('"{0}" vai para a lixeira.', t.titulo), confirmar: tx('Excluir') }))) return;
-    if (await tentar(() => api.excluir(repo.id, 'tarefa', t.arquivo), tx('Movido para a lixeira'))) {
-      tocar('papel');
-      void carregarTarefas();
-      void atualizar();
-    }
   }
 
   function comecarArrasto(e: DragEvent, conteudo: Arrasto, texto: string) {
@@ -536,6 +525,21 @@ export function Commits({ repo, git, inicial, revisar }: { repo: Repo; git: Git;
                       aria-selected={c.hash === ativo || selecionados.has(c.hash)}
                       className={`commit-linha${c.hash === ativo ? ' ativo' : ''}${alvos.includes(c.hash) ? ' alvo' : ''}`} style={{ transform: `translateY(${v.start}px)` }}
                       onClick={(e) => clicar(e, c)}
+                      // Botão direito fora da seleção escolhe só este, como num explorador de arquivos.
+                      onContextMenu={(e) => {
+                        const hashes = escolhidos(c.hash);
+                        if (!selecionados.has(c.hash)) setSelecionados(new Set([c.hash]));
+                        setAtivo(c.hash);
+                        abrirMenu(e, menuCommit(c, {
+                          hashes,
+                          revisado: !!revisaoDe.get(c.hash)?.revisado,
+                          revisar: (v) => void marcarRevisado(hashes, v),
+                          comentar: () => setPedirComentario(c.hash),
+                          criarTarefa: () => setJanela({ titulo: tx('Rever: {0}', c.titulo), corpo: revisaoDe.get(c.hash)?.comentario ?? '', hash: c.hash }),
+                          tarefas: tarefas.filter((t) => t.status !== 'feita' && !t.aviso && !porCommit.get(c.hash)?.includes(t)),
+                          ligar: (t) => void ligar(t, hashes),
+                        }));
+                      }}
                       onDragStart={(e) => {
                         const hashes = escolhidos(c.hash);
                         comecarArrasto(e, { hashes }, hashes.length > 1 ? `${hashes.length} commits` : c.titulo);
@@ -587,6 +591,7 @@ export function Commits({ repo, git, inicial, revisar }: { repo: Repo; git: Git;
               <DetalheCommit
                 projeto={repo.id} hash={ativo} tarefas={tarefas} ligadas={tarefas.filter((t) => t.commits.some((v) => mesmoCommit(v.hash, ativo)))}
                 revisao={revisaoDe.get(ativo)} quantos={escolhidos(ativo).length} irParaCommit={mostrar}
+                comentarAgora={pedirComentario === ativo} aoAbrirComentario={() => setPedirComentario(null)}
                 aoGit={(oque, titulo) => {
                   if (oque === 'branch') git.abrir({ tipo: 'criar', de: ativo, deNome: titulo });
                   if (oque === 'tag') git.abrir({ tipo: 'etiquetar', hash: ativo });
@@ -619,10 +624,7 @@ export function Commits({ repo, git, inicial, revisar }: { repo: Repo; git: Git;
           }}
           aoAbrir={(t) => setJanela({ arquivo: t.arquivo })}
           aoCriar={() => setJanela({ titulo: '', corpo: '' })}
-          aoMudarStatus={(t, s) => void mudarStatus(t, s)}
-          aoCopiar={(t) => void tentar(() => api.copiarParaIa(repo.id, 'tarefa', t.arquivo), tx('Pedido copiado'))}
-          aoAbrirArquivo={(t) => void tentar(() => api.abrirItem(repo.id, 'tarefa', t.arquivo))}
-          aoExcluir={(t) => void excluirTarefa(t)}
+          aoMudou={() => void carregarTarefas()}
           aoRestaurar={() => void carregarTarefas()}
         />
       </div>

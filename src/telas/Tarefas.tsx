@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { Dropdown, Option } from '@fluentui/react-components';
 import { api } from '../api';
 import { SelosTarefa } from '../componentes/Selos';
+import { abrirMenu, useMenuDaTela } from '../menus/base';
+import { useMenuItem } from '../menus/tarefa';
 import { useApp } from '../contexto';
 import type { Item, Tudo } from '../tipos';
 import { isoDe, ordenarTarefas, PRIORIDADES, STATUS } from '../util';
@@ -14,6 +16,9 @@ export function Tarefas() {
   const [status, setStatus] = useState('abertas');
   const [prioridade, setPrioridade] = useState('');
   const [projeto, setProjeto] = useState('');
+  const menuItem = useMenuItem();
+  const recarregar = () => void tentar(async () => setTudo(await api.todasTarefas()));
+  useMenuDaTela(() => [{ nome: tx('Atualizar'), acao: recarregar }]);
 
   useEffect(() => {
     void tentar(async () => setTudo(await api.todasTarefas()));
@@ -77,7 +82,8 @@ export function Tarefas() {
             <h2 style={{ fontSize: 16, margin: '0 0 8px' }}>{nome} <span className="fraco">{doGrupo.length}</span></h2>
             <div className="painel lista">
               {doGrupo.map((t) => (
-                <button key={`${t.projeto}/${t.arquivo}`} className={t.status === 'feita' ? 'item feita' : 'item'} onClick={() => abrir(t)}>
+                <button key={`${t.projeto}/${t.arquivo}`} className={t.status === 'feita' ? 'item feita' : 'item'} onClick={() => abrir(t)}
+                  onContextMenu={(e) => abrirMenu(e, menuItem(t, { comProjeto: true, depois: recarregar }))}>
                   <span className="nome-item">{t.titulo} <span className="fraco">· {nomeDe(t.projeto)}</span></span>
                   <SelosTarefa tarefa={t} />
                 </button>

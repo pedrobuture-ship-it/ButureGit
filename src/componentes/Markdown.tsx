@@ -3,6 +3,8 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { api } from '../api';
 import { useApp } from '../contexto';
+import { Open20Regular } from '@fluentui/react-icons';
+import { abrirMenu, itemCopiar } from '../menus/base';
 import { tx } from '../i18n';
 
 const decodificar = (texto: string) => {
@@ -29,7 +31,8 @@ function Imagem({ projeto, src, alt }: { projeto: string; src?: string; alt?: st
 
 /** HTML dentro do Markdown não é executado; só imagens da pasta anexos aparecem. */
 export function Markdown({ projeto, texto }: { projeto: string; texto: string }) {
-  const { tentar } = useApp();
+  const { tentar, avisar } = useApp();
+  const abrir = (href: string) => void tentar(() => api.abrirUrl(href));
   return (
     <div className="markdown">
       <ReactMarkdown
@@ -37,7 +40,15 @@ export function Markdown({ projeto, texto }: { projeto: string; texto: string })
         components={{
           img: ({ src, alt }) => <Imagem projeto={projeto} src={typeof src === 'string' ? decodificar(src) : ''} alt={alt} />,
           a: ({ href, children }) => (
-            <a href={href} onClick={(e) => { e.preventDefault(); if (href) void tentar(() => api.abrirUrl(href)); }}>{children}</a>
+            <a
+              href={href} onClick={(e) => { e.preventDefault(); if (href) abrir(href); }}
+              onContextMenu={(e) => { if (href) { e.stopPropagation(); abrirMenu(e, [
+                { nome: tx('Abrir o link'), icone: <Open20Regular />, acao: () => abrir(href) },
+                itemCopiar(tx('Copiar o link'), href, avisar, tx('Link copiado')),
+              ]); } }}
+            >
+              {children}
+            </a>
           ),
         }}
       >

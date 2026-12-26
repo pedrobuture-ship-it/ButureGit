@@ -11,6 +11,8 @@ import {
 import { api } from '../api';
 import { Escritorio } from '../componentes/Escritorio';
 import { SelosIA } from '../componentes/SelosSessao';
+import { useMenuDaTela, abrirMenu } from '../menus/base';
+import { useMenuProjeto } from '../menus/projeto';
 import { useApp } from '../contexto';
 import type { Orfao, Repo } from '../tipos';
 import { estaParado, haQuanto, semCommit } from '../util';
@@ -50,6 +52,14 @@ export function VisaoGeral() {
   const [visao, setVisao] = useState<'escritorio' | 'tabela'>(() => (localStorage.getItem('visao-geral') === 'tabela' ? 'tabela' : 'escritorio'));
   const verComo = (nova: typeof visao) => { localStorage.setItem('visao-geral', nova); setVisao(nova); };
   const { repos } = panorama;
+  const menuProjeto = useMenuProjeto();
+  useMenuDaTela(() => [
+    { nome: tx('Fetch em todos'), desligado: buscando, acao: () => void fetchTodos() },
+    { nome: tx('Atualizar'), desligado: carregando, acao: () => void atualizar() },
+    '-',
+    { nome: tx('Ver o escritório'), desligado: visao === 'escritorio', acao: () => verComo('escritorio') },
+    { nome: tx('Ver a tabela'), desligado: visao === 'tabela', acao: () => verComo('tabela') },
+  ]);
 
   const testes: Record<Alerta, (r: Repo) => boolean> = {
     commit: semCommit,
@@ -177,6 +187,7 @@ export function VisaoGeral() {
             {lista.map((r) => (
               <TableRow
                 key={r.id} className="linha" tabIndex={0}
+                onContextMenu={(e) => abrirMenu(e, menuProjeto(r))}
                 onClick={() => ir({ tela: 'projeto', id: r.id, aba: 'resumo' })}
                 onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && ir({ tela: 'projeto', id: r.id, aba: 'resumo' })}
               >

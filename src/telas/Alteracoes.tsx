@@ -4,6 +4,8 @@ import { Button, Checkbox, MessageBar, MessageBarBody, Select, Spinner, Tab, Tab
 import { ArrowClockwise16Regular, ArrowUp16Regular } from '@fluentui/react-icons';
 import { api, mensagemDe, type Falha } from '../api';
 import { Diff } from '../componentes/Diff';
+import { abrirMenu, useMenuDaTela } from '../menus/base';
+import { useMenuArquivo } from '../menus/arquivo';
 import { useApp } from '../contexto';
 import type { Alteracoes as Situacao, Item, Mudanca, Repo } from '../tipos';
 import { ordenarTarefas } from '../util';
@@ -39,6 +41,7 @@ export function Alteracoes({ repo, aoPush }: { repo: Repo; aoPush: () => void })
     return novo;
   });
 
+  const menuArquivo = useMenuArquivo(repo.id);
   const ultima = useRef('');
   const ler = useCallback(async () => {
     try {
@@ -63,6 +66,12 @@ export function Alteracoes({ repo, aoPush }: { repo: Repo; aoPush: () => void })
 
   const carregarTarefas = useCallback(() => api.itens(repo.id, 'tarefa').then((l) => setTarefas(l.filter((t) => !t.aviso).sort(ordenarTarefas)), () => {}), [repo.id]);
   useEffect(() => void carregarTarefas(), [carregarTarefas]);
+
+  useMenuDaTela(() => [
+    { nome: tx('Ler de novo'), acao: () => void ler() },
+    { nome: tx('Marcar todos'), desligado: !situacao?.arquivos.length, acao: () => mudar({ marcados: situacao!.arquivos.map((a) => a.caminho) }) },
+    { nome: tx('Desmarcar'), desligado: !rascunho.marcados.length, acao: () => mudar({ marcados: [] }) },
+  ], 2);
 
   if (erro && !situacao) return <div className="painel vazio">{erro}</div>;
   if (!situacao) return <div className="vazio"><Spinner size="tiny" label={tx('Olhando o que mudou…')} /></div>;
@@ -125,7 +134,15 @@ export function Alteracoes({ repo, aoPush }: { repo: Repo; aoPush: () => void })
           {arquivos.slice(0, MAXIMO).map((a) => {
             const corte = a.caminho.lastIndexOf('/', a.caminho.length - 2) + 1;
             return (
-              <div key={a.caminho} className="mudado">
+              <div
+                key={a.caminho} className="mudado"
+                onContextMenu={(e) => abrirMenu(e, menuArquivo(a, {
+                  verDiff: () => setAberto(a.caminho),
+                  marcado: rascunho.marcados.includes(a.caminho),
+                  marcar: (sim) => marcar(a, sim),
+                  soEste: () => mudar({ marcados: [a.caminho] }),
+                }))}
+              >
                 <Checkbox aria-label={tx('Incluir {0}', a.caminho)} checked={rascunho.marcados.includes(a.caminho)} onChange={(_, d) => marcar(a, d.checked === true)} />
                 <button className="arquivo" aria-current={a.caminho === atual?.caminho} title={a.antigo ? `${a.antigo} → ${a.caminho}` : a.caminho} onClick={() => setAberto(a.caminho)}>
                   <span className={`situacao situacao-${a.situacao}`} role="img" aria-label={NOMES[a.situacao] ?? a.situacao}>{a.situacao}</span>
@@ -172,7 +189,7 @@ export function Alteracoes({ repo, aoPush }: { repo: Repo; aoPush: () => void })
                 <Tab value="lados">{tx('Lado a lado')}</Tab>
               </TabList>
             </div>
-            <Diff key={atual.caminho} arquivo={atual} lados={lados} versao={atual.versao + atual.situacao} carregar={(completo) => api.diffAlteracao(repo.id, atual.caminho, completo)} />
+            <Diff key={atual.caminho} projeto={repo.id} aoTrocarModo={() => setLados(!lados)} arquivo={atual} lados={lados} versao={atual.versao + atual.situacao} carregar={(completo) => api.diffAlteracao(repo.id, atual.caminho, completo)} />
           </>
         ) : (
           <div className="vazio">{tx('Sem alterações para mostrar.')}</div>

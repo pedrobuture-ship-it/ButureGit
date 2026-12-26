@@ -633,3 +633,6 @@ html:not(:has(.escuro)) .celula-tela { background: #fafafa; }
 .git-faixa { border-color: var(--colorPaletteDarkOrangeBorderActive); }
 .tabela .fui-TableCell .fui-Badge { margin-left: 6px; flex: none; }
 .selo-branch { cursor: pointer; border: 0; background: transparent; padding: 0; color: inherit; font: inherit; display: inline-flex; }
+
+/* Menu de botão direito */
+.menu-contexto { min-width: 220px; max-width: 300px; max-height: 80vh; overflow: auto; }

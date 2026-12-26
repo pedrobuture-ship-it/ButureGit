@@ -2,7 +2,7 @@
 //! impedem um repositório desconhecido de executar programas (diff externo,
 //! textconv, verificação de assinatura ou download sob demanda).
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 
 use serde::Serialize;
 
@@ -315,6 +315,49 @@ pub fn historico(dir: &Path, branch: Option<&str>, limite: u32, tem_remoto: bool
     args.push("--");
     let total = ler(dir, &args)?.trim().parse().unwrap_or(commits.len() as u64);
     Ok(Historico { commits, total, colunas })
+}
+
+/// O caminho completo de um arquivo do repositório. Recusa o que sai da pasta, inclusive por link simbólico.
+pub fn arquivo_do_repo(raiz: &Path, caminho: &str) -> Resultado<PathBuf> {
+    let relativo = Path::new(caminho);
+    if caminho.is_empty() || !relativo.components().all(|c| matches!(c, Component::Normal(_))) {
+        return Err(msg("Esse caminho sai da pasta do projeto."));
+    }
+    let inteiro = raiz.join(relativo);
+    let real = inteiro.canonicalize().map_err(|_| msg("Esse arquivo não existe mais na pasta."))?;
+    if !real.starts_with(raiz.canonicalize().map_err(|e| msg(e.to_string()))?) {
+        return Err(msg("Esse caminho sai da pasta do projeto."));
+    }
+    Ok(inteiro)
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Passagem {
+    pub hash: String,
+    pub data: i64,
+    pub autor: String,
+    pub titulo: String,
+}
+
+/// Os commits da branch atual que mexeram em um arquivo, do mais novo ao mais antigo (até 200).
+pub fn de_arquivo(dir: &Path, caminho: &str) -> Resultado<Vec<Passagem>> {
+    if !tem_head(dir) {
+        return Ok(vec![]);
+    }
+    let saida = ler(
+        dir,
+        &[
+            "--literal-pathspecs", "log", "--follow", "-200", "--no-show-signature", "--no-notes", "--no-ext-diff",
+            "--no-textconv", "--format=%H%x1f%at%x1f%an%x1f%s", "HEAD", "--", caminho,
+        ],
+    )?;
+    Ok(saida
+        .lines()
+        .filter_map(|l| {
+            let mut p = l.splitn(4, '\u{1f}');
+            Some(Passagem { hash: p.next()?.into(), data: p.next()?.parse().ok()?, autor: p.next()?.into(), titulo: p.next()?.into() })
+        })
+        .collect())
 }
 
 /// Commits alcançáveis: (hash, data do autor, título).

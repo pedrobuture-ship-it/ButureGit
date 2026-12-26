@@ -1,8 +1,12 @@
 import {
-  Badge, Button, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger, Spinner, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow,
+  Badge, Button, Spinner, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow,
 } from '@fluentui/react-components';
-import { Add16Regular, ArrowUndo16Regular, Archive16Regular, MoreHorizontal16Regular, ReOrder16Regular } from '@fluentui/react-icons';
+import { Add16Regular, ArrowUndo16Regular, Archive16Regular, MoreHorizontal16Regular, ReOrder16Regular,
+  Add20Regular, BranchFork20Regular, Delete20Regular, Globe20Regular, History20Regular, Rename20Regular } from '@fluentui/react-icons';
+import { api } from '../api';
 import { CenaVazia } from '../componentes/CenaVazia';
+import { useApp } from '../contexto';
+import { abrirMenu, itemCopiar, useMenuDaTela, type Entrada } from '../menus/base';
 import type { Git } from '../componentes/Git';
 import { tx } from '../i18n';
 import type { Ramo, Repo } from '../tipos';
@@ -12,13 +16,46 @@ const situacao = (s: string) => s.replace('ahead', tx('à frente')).replace('beh
 
 export function Ramos({ repo, git }: { repo: Repo; git: Git }) {
   const { ramos, ocupado } = git;
+  const { ir, tentar, avisar } = useApp();
+  useMenuDaTela(() => [
+    { nome: tx('Nova branch…'), desligado: !ramos || ocupado || !!ramos.operacao || !repo.commits, acao: () => git.abrir({ tipo: 'criar' }) },
+    { nome: tx('Guardar alterações'), desligado: !ramos || ocupado || !!ramos.operacao || !repo.alteracoes, acao: () => git.abrir({ tipo: 'guardar' }) },
+    { nome: tx('Organizar commits'), desligado: !ramos?.atual || ocupado || !!ramos?.operacao || !repo.commits, acao: () => git.abrir({ tipo: 'organizar' }) },
+    !!ramos?.desfazer && { nome: tx('Desfazer a última operação'), desligado: ocupado || !!ramos.operacao, acao: git.desfazer },
+  ], 2);
   if (!ramos) return <div className="vazio"><Spinner size="tiny" /></div>;
   const parado = ocupado || !!ramos.operacao;
+
+  const github = repo.pagina?.startsWith('https://github.com/') ? repo.pagina : null;
+  const copiarNome = (nome: string): Entrada => itemCopiar(tx('Copiar o nome'), nome, avisar);
+  const verCommits = (nome: string): Entrada => ({ nome: tx('Ver os commits dela'), icone: <History20Regular />, acao: () => void ir({ tela: 'projeto', id: repo.id, aba: 'commits', ramo: nome }) });
+  const noGitHub = (nome: string | null): Entrada => !!github && {
+    nome: tx('Abrir no GitHub'), icone: <Globe20Regular />, desligado: !nome, motivo: tx('Essa branch ainda não está no remoto.'),
+    acao: () => void tentar(() => api.abrirUrl(`${github}/tree/${nome!.split('/').map(encodeURIComponent).join('/')}`)),
+  };
+
+  // O mesmo menu no "⋯" e no botão direito.
+  const menu = (r: Ramo): Entrada[] => {
+    const atual = r.nome === ramos.atual;
+    return [
+      !atual && { nome: tx('Trocar para {0}', r.nome), icone: <BranchFork20Regular />, desligado: parado || !!r.outraPasta, acao: () => git.trocar(r.nome) },
+      !atual && { nome: tx('Juntar em {0}…', ramos.atual), desligado: parado || !ramos.atual, acao: () => git.abrir({ tipo: 'juntar', branch: r.nome }) },
+      !atual && { nome: tx('Rebase de {0} para cima dela…', ramos.atual), desligado: parado || !ramos.atual, acao: () => git.abrir({ tipo: 'rebase', base: r.nome }) },
+      '-',
+      { nome: tx('Nova branch daqui…'), icone: <Add20Regular />, desligado: parado, acao: () => git.abrir({ tipo: 'criar', de: r.nome }) },
+      { nome: tx('Renomear…'), icone: <Rename20Regular />, desligado: parado, acao: () => git.abrir({ tipo: 'renomear', branch: r.nome }) },
+      verCommits(r.nome),
+      noGitHub(r.upstream && r.situacao !== 'gone' ? r.upstream.slice(r.upstream.indexOf('/') + 1) : null),
+      copiarNome(r.nome),
+      '-',
+      !atual && { nome: tx('Excluir…'), icone: <Delete20Regular />, desligado: parado || !!r.outraPasta, acao: () => git.excluir(r.nome) },
+    ];
+  };
 
   const linha = (r: Ramo) => {
     const atual = r.nome === ramos.atual;
     return (
-      <TableRow key={r.nome}>
+      <TableRow key={r.nome} onContextMenu={(e) => abrirMenu(e, menu(r))}>
         <TableCell>
           <span className="corta">{r.nome}</span>
           {atual && <Badge appearance="tint">{tx('atual')}</Badge>}
@@ -35,20 +72,7 @@ export function Ramos({ repo, git }: { repo: Repo; git: Git }) {
         <TableCell>
           <span className="git-acoes">
             {!atual && <Button size="small" disabled={parado || !!r.outraPasta} onClick={() => git.trocar(r.nome)}>{tx('Trocar')}</Button>}
-            <Menu>
-              <MenuTrigger disableButtonEnhancement>
-                <Button size="small" appearance="subtle" icon={<MoreHorizontal16Regular />} aria-label={tx('Ações de {0}', r.nome)} disabled={parado} />
-              </MenuTrigger>
-              <MenuPopover>
-                <MenuList>
-                  {!atual && <MenuItem disabled={!ramos.atual} onClick={() => git.abrir({ tipo: 'juntar', branch: r.nome })}>{tx('Juntar em {0}…', ramos.atual)}</MenuItem>}
-                  {!atual && <MenuItem disabled={!ramos.atual} onClick={() => git.abrir({ tipo: 'rebase', base: r.nome })}>{tx('Rebase de {0} para cima dela…', ramos.atual)}</MenuItem>}
-                  <MenuItem onClick={() => git.abrir({ tipo: 'criar', de: r.nome })}>{tx('Nova branch daqui…')}</MenuItem>
-                  <MenuItem onClick={() => git.abrir({ tipo: 'renomear', branch: r.nome })}>{tx('Renomear…')}</MenuItem>
-                  {!atual && <><MenuDivider /><MenuItem disabled={!!r.outraPasta} onClick={() => git.excluir(r.nome)}>{tx('Excluir…')}</MenuItem></>}
-                </MenuList>
-              </MenuPopover>
-            </Menu>
+            <Button size="small" appearance="subtle" icon={<MoreHorizontal16Regular />} aria-label={tx('Ações de {0}', r.nome)} onClick={(e) => abrirMenu(e, menu(r))} />
           </span>
         </TableCell>
       </TableRow>
@@ -85,7 +109,14 @@ export function Ramos({ repo, git }: { repo: Repo; git: Git }) {
         <section className="painel git-secao" aria-label={tx('Só no remoto')}>
           <h2>{tx('Só no remoto')} <span className="fraco">{ramos.remotas.length}</span></h2>
           {ramos.remotas.map((r) => (
-            <div key={r.nome} className="git-item">
+            <div key={r.nome} className="git-item" onContextMenu={(e) => abrirMenu(e, [
+              { nome: tx('Trazer para cá'), desligado: parado, acao: () => void git.agir({ tipo: 'trazer', remota: r.nome }) },
+              { nome: tx('Juntar em {0}…', ramos.atual), desligado: parado || !ramos.atual, acao: () => git.abrir({ tipo: 'juntar', branch: r.nome }) },
+              { nome: tx('Nova branch daqui…'), icone: <Add20Regular />, desligado: parado, acao: () => git.abrir({ tipo: 'criar', de: r.nome }) },
+              verCommits(r.nome),
+              noGitHub(r.nome.slice(r.nome.indexOf('/') + 1)),
+              copiarNome(r.nome),
+            ])}>
               <span className="corta">{r.nome}</span>
               <span className="fraco">{haQuanto(r.ultimoCommit)}</span>
               <Button size="small" disabled={parado} onClick={() => void git.agir({ tipo: 'trazer', remota: r.nome })}>{tx('Trazer para cá')}</Button>
@@ -99,7 +130,10 @@ export function Ramos({ repo, git }: { repo: Repo; git: Git }) {
         <section className="painel git-secao" aria-label={tx('Guardado')}>
           <h2>{tx('Guardado')} <span className="fraco">{ramos.guardados.length}</span></h2>
           {ramos.guardados.map((g) => (
-            <div key={g.hash} className="git-item">
+            <div key={g.hash} className="git-item" onContextMenu={(e) => abrirMenu(e, [
+              { nome: tx('Restaurar'), desligado: parado, acao: () => void git.agir({ tipo: 'restaurar', hash: g.hash }) },
+              itemCopiar(tx('Copiar o título'), g.titulo, avisar),
+            ])}>
               <span className="corta">{g.titulo}</span>
               <span className="fraco">{haQuanto(g.quando)}</span>
               <Button size="small" disabled={parado} onClick={() => void git.agir({ tipo: 'restaurar', hash: g.hash })}>{tx('Restaurar')}</Button>
@@ -112,7 +146,12 @@ export function Ramos({ repo, git }: { repo: Repo; git: Git }) {
         <section className="painel git-secao" aria-label={tx('Tags')}>
           <h2>{tx('Tags')} <span className="fraco">{ramos.etiquetas.length}</span></h2>
           {ramos.etiquetas.map((e) => (
-            <div key={e.nome} className="git-item">
+            <div key={e.nome} className="git-item" onContextMenu={(ev) => abrirMenu(ev, [
+              !!repo.remoto && { nome: tx('Enviar'), desligado: parado, acao: () => void git.agir({ tipo: 'enviarEtiqueta', nome: e.nome }) },
+              copiarNome(e.nome),
+              '-',
+              { nome: tx('Excluir daqui'), icone: <Delete20Regular />, desligado: parado, acao: () => void git.agir({ tipo: 'excluirEtiqueta', nome: e.nome }) },
+            ])}>
               <span className="corta">{e.nome}</span>
               <code className="hash">{e.hash}</code>
               {repo.remoto && <Button size="small" disabled={parado} onClick={() => void git.agir({ tipo: 'enviarEtiqueta', nome: e.nome })}>{tx('Enviar')}</Button>}

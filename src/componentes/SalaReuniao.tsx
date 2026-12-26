@@ -1,3 +1,5 @@
+import { abrirMenu } from '../menus/base';
+import { useMenuSessao } from '../menus/sessao';
 /** As sessões abertas em volta de uma mesa: quem espera a pessoa levanta a mão. */
 import { useState, type CSSProperties } from 'react';
 import digitando from '../cenas/digitando.png';
@@ -26,6 +28,7 @@ const POSES: Record<'esperando' | 'trabalhando' | 'parada', [string, string][]> 
 };
 
 function Lugar({ s }: { s: Sessao }) {
+  const menuSessao = useMenuSessao();
   const { panorama } = useApp();
   const central = useCentral();
   const repo = panorama.repos.find((r) => r.id === s.projeto);
@@ -39,6 +42,7 @@ function Lugar({ s }: { s: Sessao }) {
   return (
     <button
       className={`lugar ${pose}`} aria-label={tx('Na reunião: {0} em {1}, {2}', nome, onde, situacao)} title={`${nome} · ${onde}`}
+      onContextMenu={(e) => abrirMenu(e, menuSessao.aberta(s))}
       disabled={!abre && !traz} onClick={() => (abre ? void central.conectar(s) : central.setTrazendo(s))}
     >
       <span className="ator">{quadros.map((src, i) => <img key={i} className={`quadro-${i}`} src={src} alt="" draggable={false} />)}</span>

@@ -74,6 +74,8 @@ fn main() {
             comandos::copiar_para_ia,
             comandos::abrir,
             comandos::abrir_item,
+            comandos::abrir_arquivo,
+            comandos::historico_arquivo,
             comandos::abrir_url,
             comandos::abrir_pasta_dados,
             comandos::marcar,

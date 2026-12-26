@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button, Dialog, DialogBody, DialogContent, DialogSurface, DialogTitle, Spinner } from '@fluentui/react-components';
 import { ArrowUndo20Regular, Delete20Regular, Dismiss20Regular } from '@fluentui/react-icons';
 import { api } from '../api';
+import { abrirMenu } from '../menus/base';
 import { useApp } from '../contexto';
 import type { Excluido, Item, Repo, Tipo } from '../tipos';
 import { haQuanto } from '../util';
@@ -60,7 +61,13 @@ function Lixeira({ repo, tipo, aoRestaurar, aoFechar }: { repo: Repo; tipo: Tipo
               <div className="lixeira">
                 <div className="painel lista" role="group" aria-label={tx('Itens na lixeira')}>
                   {itens.map((i) => (
-                    <button key={i.chave} className="item" aria-current={i === atual} onClick={() => setVendo(i.chave)}>
+                    <button
+                      key={i.chave} className="item" aria-current={i === atual} onClick={() => setVendo(i.chave)}
+                      onContextMenu={(e) => abrirMenu(e, [
+                        { nome: tx('Ver'), acao: () => setVendo(i.chave) },
+                        { nome: tx('Restaurar'), icone: <ArrowUndo20Regular />, desligado: ocupado, acao: () => void restaurar(i) },
+                      ])}
+                    >
                       <span className="nome-item">{i.item.titulo}</span>
                       <span className="fraco">{tx('Excluída {0}', haQuanto(i.quando))}</span>
                     </button>

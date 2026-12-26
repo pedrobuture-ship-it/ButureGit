@@ -7,6 +7,9 @@ import { SEM_FILTROS, useCentral, type FiltrosSessoes } from '../central';
 import { FaixaFixados } from '../componentes/FaixaFixados';
 import { SeloSituacao } from '../componentes/SelosSessao';
 import { useApp } from '../contexto';
+import { abrirMenu, useMenuDaTela } from '../menus/base';
+import { useMenuProjeto } from '../menus/projeto';
+import { useMenuSessao } from '../menus/sessao';
 import type { Ferramenta, Sessao } from '../tipos';
 import { haQuanto, semAcento } from '../util';
 import { tx, local } from '../i18n';
@@ -33,8 +36,9 @@ function Cartao({ s, repoCaminho }: { s: Sessao; repoCaminho?: string }) {
   const trazer = !abrir && s.viva && (s.sessaoId !== null || s.projeto !== null);
   const esperandoSair = central.trazendo?.chave === s.chave;
   const guardada = central.lateral.conversas.find((c) => c.sessao === s.sessaoId && c.nome);
+  const menuSessao = useMenuSessao();
   return (
-    <article className={aberta ? 'sessao escolhida' : 'sessao'} aria-label={nome} aria-current={aberta || undefined}>
+    <article className={aberta ? 'sessao escolhida' : 'sessao'} aria-label={nome} aria-current={aberta || undefined} onContextMenu={(e) => abrirMenu(e, menuSessao.aberta(s))}>
       <div className="linha-flex">
         {abrir
           ? <button className="nome-sessao" onClick={() => void central.conectar(s)}>{nome}</button>
@@ -71,6 +75,11 @@ function Cartao({ s, repoCaminho }: { s: Sessao; repoCaminho?: string }) {
 export function Sessoes() {
   const { panorama } = useApp();
   const central = useCentral();
+  const menuSessao = useMenuSessao();
+  const menuProjeto = useMenuProjeto();
+  useMenuDaTela(() => [
+    { nome: tx('Nova sessão'), desligado: !panorama.repos.length, acao: () => central.setNova({}) },
+  ]);
   const [quantas, setQuantas] = useState(POR_VEZ);
   const { sessoes, apps, aviso } = central.painel;
   const filtros = central.filtrosSessoes;
@@ -146,7 +155,7 @@ export function Sessoes() {
         const fixado = central.lateral.fixados.includes(id);
         return (
           <section key={id} className="grupo-sessoes">
-            <div className="linha-flex titulo-grupo">
+            <div className="linha-flex titulo-grupo" onContextMenu={(e) => repo && abrirMenu(e, menuProjeto(repo))}>
               <h2>{repo?.nome ?? tx('Outras pastas')} <span className="fraco">{lista.length}</span></h2>
               {repo && (
                 <>
@@ -171,7 +180,7 @@ export function Sessoes() {
           <h2>{tx('Recentes')}</h2>
           <div className="painel">
             {encerradas.slice(0, quantas).map((c) => (
-              <article key={c.sessao} className="sessao" aria-label={c.nome}>
+              <article key={c.sessao} className="sessao" aria-label={c.nome} onContextMenu={(e) => abrirMenu(e, menuSessao.encerrada(c))}>
                 <div className="linha-flex">
                   <strong>{c.nome}</strong>
                   <span style={{ flex: 1 }} />

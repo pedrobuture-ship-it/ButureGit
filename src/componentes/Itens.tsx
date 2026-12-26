@@ -8,6 +8,8 @@ import { useApp } from '../contexto';
 import type { Item, Repo, Tipo } from '../tipos';
 import { ordenarTarefas } from '../util';
 import { AcoesDeSessao, useEntrega } from './AcoesDeSessao';
+import { abrirMenu, useMenuDaTela } from '../menus/base';
+import { useMenuItem } from '../menus/tarefa';
 import { EditorIsolado } from './JanelaItem';
 import { BotaoLixeira } from './Lixeira';
 import { SelosTarefa } from './Selos';
@@ -18,6 +20,7 @@ export function Itens({ repo, tipo, abrir }: { repo: Repo; tipo: Tipo; abrir?: s
   const { revisao, tentar, marcarSujo, perguntar } = useApp();
   const central = useCentral();
   const { destino } = useEntrega(repo);
+  const menuItem = useMenuItem();
   const [itens, setItens] = useState<Item[] | null>(null);
   // `''` é um item novo; `null`, nada aberto.
   const [aberto, setAberto] = useState<string | null>(abrir ?? null);
@@ -56,6 +59,11 @@ export function Itens({ repo, tipo, abrir }: { repo: Repo; tipo: Tipo; abrir?: s
     setChave((c) => c + 1);
   }
 
+  useMenuDaTela(() => [
+    { nome: tipo === 'tarefa' ? tx('Nova tarefa') : tx('Nova nota'), acao: () => void escolher('') },
+    { nome: tx('Atualizar'), acao: () => void carregar() },
+  ], 2);
+
   if (!itens) return null;
   const item = aberto ? (selecionado ?? (ultimo?.arquivo === aberto ? ultimo : null)) : null;
   const nome = tipo === 'tarefa' ? 'tarefa' : 'nota';
@@ -79,6 +87,11 @@ export function Itens({ repo, tipo, abrir }: { repo: Repo; tipo: Tipo; abrir?: s
             {itens.map((i) => (
               <button
                 key={i.arquivo} className={i.status === 'feita' && tipo === 'tarefa' ? 'item feita' : 'item'} aria-current={i.arquivo === aberto} onClick={() => void escolher(i.arquivo)}
+                onContextMenu={(e) => abrirMenu(e, menuItem(i, {
+                  abrir: () => void escolher(i.arquivo),
+                  ocupado: sujo && i.arquivo === aberto,
+                  depois: () => void carregar(),
+                }))}
                 draggable={!!destino && tipo === 'tarefa' && !i.aviso}
                 onDragStart={(e) => {
                   e.dataTransfer.effectAllowed = 'copy';

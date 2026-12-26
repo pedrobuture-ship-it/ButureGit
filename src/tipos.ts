@@ -205,11 +205,18 @@ export type Aba = 'resumo' | 'alteracoes' | 'commits' | 'tarefas' | 'notas' | 'd
 export type Rota =
   | { tela: 'geral' }
   | { tela: 'tarefas' }
-  | { tela: 'busca' }
+  | { tela: 'busca'; consulta?: string }
   | { tela: 'sessoes' }
   | { tela: 'config' }
   | { tela: 'ajuda' }
-  | { tela: 'projeto'; id: string; aba: Aba; arquivo?: string; commit?: string; revisar?: boolean };
+  | { tela: 'projeto'; id: string; aba: Aba; arquivo?: string; commit?: string; revisar?: boolean; ramo?: string; fazer?: 'pull' | 'push' };
+
+export interface Passagem {
+  hash: string;
+  data: number;
+  autor: string;
+  titulo: string;
+}
 
 export interface Referencia {
   nome: string;

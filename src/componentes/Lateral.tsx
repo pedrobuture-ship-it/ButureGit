@@ -5,10 +5,11 @@ import {
 } from '@fluentui/react-components';
 import {
   Add16Regular, Bot20Regular, PersonSquare20Regular, ChevronDown16Regular, ChevronRight16Regular, Home20Regular, Navigation20Regular,
-  ArrowDown20Regular, ArrowUp20Regular, QuestionCircle20Regular, Search20Regular, Settings20Regular, Star20Regular, TaskListSquareLtr20Regular, WindowConsole20Regular,
+  ArrowDown20Regular, ArrowUp20Regular, QuestionCircle20Regular, Search20Regular, Settings20Regular, Star20Regular, TaskListSquareLtr20Regular,
 } from '@fluentui/react-icons';
-import { api } from '../api';
 import { ICONES, IconeProjeto } from '../icones';
+import { abrirMenu, type Entrada } from '../menus/base';
+import { dialogosProjeto, useMenuProjeto } from '../menus/projeto';
 import { ler, useCentral } from '../central';
 import { useApp } from '../contexto';
 import { AO_TROCAR, FRASES, reagir, sortear, useHumor, useMexendoNoTerminal, useReacoesDosProjetos, type Modo } from '../mascote';
@@ -30,6 +31,15 @@ function trocar(lista: string[], item: string, passo: -1 | 1): string[] {
   return nova;
 }
 
+/** As mesmas duas opções, para o menu de botão direito do projeto. */
+function ordemDe(lista: string[], item: string, salvar: (nova: string[]) => void): Entrada[] {
+  const i = lista.indexOf(item);
+  return [
+    { nome: tx('Mover para cima'), desligado: i <= 0, acao: () => salvar(trocar(lista, item, -1)) },
+    { nome: tx('Mover para baixo'), desligado: i < 0 || i >= lista.length - 1, acao: () => salvar(trocar(lista, item, 1)) },
+  ];
+}
+
 /** "Mover para cima" e "para baixo", desligados nas pontas. */
 function ItensDeOrdem({ lista, item, salvar }: { lista: string[]; item: string; salvar: (nova: string[]) => void }) {
   const i = lista.indexOf(item);
@@ -49,7 +59,7 @@ const BotaoDireito = ({ children, itens }: { children: ReactElement; itens: Reac
 );
 
 export function Lateral({ rota }: { rota: Rota }) {
-  const { ir, panorama, tentar, atualizar, config, guiar, emTour } = useApp();
+  const { ir, panorama, config, guiar, emTour } = useApp();
   const central = useCentral();
   const [recolhido, setRecolhido] = useState(false);
   const [filtro, setFiltro] = useState('');
@@ -58,6 +68,11 @@ export function Lateral({ rota }: { rota: Rota }) {
   const [fechadas, setFechadas] = useState(() => ler<string[]>('lateral-fechadas', []));
   const [pedirNome, setPedirNome] = useState<{ grupo?: string; mover?: string } | null>(null);
   const [trocarIcone, setTrocarIcone] = useState<Repo | null>(null);
+  const menuProjeto = useMenuProjeto();
+  useEffect(() => {
+    Object.assign(dialogosProjeto, { icone: setTrocarIcone, grupo: (mover: string) => setPedirNome({ mover }) });
+    return () => { delete dialogosProjeto.icone; delete dialogosProjeto.grupo; };
+  }, []);
   // O `ref` decide quem está sendo arrastado.
   const arrastado = useRef<string | null>(null);
 
@@ -147,61 +162,27 @@ export function Lateral({ rota }: { rota: Rota }) {
   const projeto = (r: Repo, secao: string, irmaos?: Repo[], grupo: string | null = null) => {
     const s = situacao(r.id);
     const atualAqui = rota.tela === 'projeto' && rota.id === r.id;
-    const temTerminal = comTerminal.has(r.id);
-    const noGrupo = central.lateral.grupos.find((g) => g.projetos.includes(r.id));
     return (
-      <Menu openOnContext key={`${secao}-${r.id}`}>
-        <MenuTrigger disableButtonEnhancement>
-          <button
-            title={s ? `${r.nome}: ${s.texto}` : r.nome} aria-label={r.nome} aria-current={atualAqui ? 'page' : undefined}
-            draggable
-            onDragStart={(e) => {
-              arrastado.current = r.id;
-              e.dataTransfer.setData('application/x-buturegit-projeto', r.id);
-              e.dataTransfer.effectAllowed = 'move';
-            }}
-            onDragEnd={() => (arrastado.current = null)}
-            onClick={() => void ir(central.rotaDe(r.id))}
-          >
-            {secao === 'favoritos' && !icones[r.id] ? <Star20Regular /> : <IconeProjeto nome={icones[r.id]} />}
-            {!recolhido && <span>{r.nome}</span>}
-            {s && <i className={`situacao ${s.classe}`} aria-hidden />}
-          </button>
-        </MenuTrigger>
-        <MenuPopover>
-          <MenuList hasIcons>
-            <MenuItem icon={<WindowConsole20Regular />} onClick={() => void central.abrirShell(r.id, r.nome)}>{tx('Abrir terminal')}</MenuItem>
-            <MenuItem icon={<Bot20Regular />} onClick={() => central.setNova({ projeto: r.id })}>{tx('Nova sessão de IA…')}</MenuItem>
-            {temTerminal && <MenuItem onClick={() => void central.fecharProjeto(r.id)}>{tx('Fechar os terminais')}</MenuItem>}
-            <MenuDivider />
-            <MenuItem onClick={() => void tentar(async () => { await api.marcar(r.id, 'favorito', !r.favorito); await atualizar(); })}>
-              {r.favorito ? tx('Tirar dos favoritos') : tx('Favoritar')}
-            </MenuItem>
-            <MenuItem icon={<IconeProjeto nome={icones[r.id]} />} onClick={() => setTrocarIcone(r)}>{tx('Trocar o ícone…')}</MenuItem>
-            {irmaos && (
-              <ItensDeOrdem
-                lista={irmaos.map((x) => x.id)} item={r.id}
-                salvar={(projetos) => void central.mudarLateral({ acao: 'ordenarProjetos', secao, grupo, projetos })}
-              />
-            )}
-            <Menu>
-              <MenuTrigger disableButtonEnhancement><MenuItem>{tx('Mover para o grupo')}</MenuItem></MenuTrigger>
-              <MenuPopover>
-                <MenuList>
-                  {central.lateral.grupos.map((g) => (
-                    <MenuItem key={g.nome} disabled={g === noGrupo} onClick={() => void central.mudarLateral({ acao: 'mover', projeto: r.id, grupo: g.nome })}>{g.nome}</MenuItem>
-                  ))}
-                  <MenuItem onClick={() => setPedirNome({ mover: r.id })}>{tx('Novo grupo…')}</MenuItem>
-                  {noGrupo && <MenuItem onClick={() => void central.mudarLateral({ acao: 'mover', projeto: r.id, grupo: null })}>{tx('Tirar do grupo')}</MenuItem>}
-                </MenuList>
-              </MenuPopover>
-            </Menu>
-            <MenuItem onClick={() => void tentar(async () => { await api.marcar(r.id, 'oculto', true); await atualizar(); }, tx('Oculto. Dá para mostrar de novo nas Configurações.'))}>
-              {tx('Ocultar da lista')}
-            </MenuItem>
-          </MenuList>
-        </MenuPopover>
-      </Menu>
+      <button
+        key={`${secao}-${r.id}`}
+        onContextMenu={(e) => abrirMenu(e, menuProjeto(r, {
+          semAbrir: true,
+          ordem: irmaos && ordemDe(irmaos.map((x) => x.id), r.id, (projetos) => void central.mudarLateral({ acao: 'ordenarProjetos', secao, grupo, projetos })),
+        }))}
+        title={s ? `${r.nome}: ${s.texto}` : r.nome} aria-label={r.nome} aria-current={atualAqui ? 'page' : undefined}
+        draggable
+        onDragStart={(e) => {
+          arrastado.current = r.id;
+          e.dataTransfer.setData('application/x-buturegit-projeto', r.id);
+          e.dataTransfer.effectAllowed = 'move';
+        }}
+        onDragEnd={() => (arrastado.current = null)}
+        onClick={() => void ir(central.rotaDe(r.id))}
+      >
+        {secao === 'favoritos' && !icones[r.id] ? <Star20Regular /> : <IconeProjeto nome={icones[r.id]} />}
+        {!recolhido && <span>{r.nome}</span>}
+        {s && <i className={`situacao ${s.classe}`} aria-hidden />}
+      </button>
     );
   };
 

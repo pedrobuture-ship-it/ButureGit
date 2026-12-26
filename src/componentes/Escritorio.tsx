@@ -12,6 +12,10 @@ import janelaNoite from '../cenas/janela-noite.png';
 import janelaTarde from '../cenas/janela-tarde.png';
 import { ouvirFeitos, pegarFeito, usePeriodo, type Feito, type Periodo } from '../cenas';
 import { useCentral } from '../central';
+import { abrirMenu, itemCopiar } from '../menus/base';
+import { useMenuProjeto } from '../menus/projeto';
+import { useMenuSessao } from '../menus/sessao';
+import { useMenuItem } from '../menus/tarefa';
 import { useApp } from '../contexto';
 import acenandoA from '../escritorio/acenando-a.png';
 import acenandoARoupa from '../escritorio/acenando-a-roupa.png';
@@ -146,6 +150,7 @@ function avisos({ r, estado, sessao }: Projeto): [string, string][] {
 /** O último commit, lido só quando a baia aparece na tela: são muitos projetos. */
 function UltimoCommit({ r, abrir }: { r: Repo; abrir: (commit?: string) => void }) {
   const papel = useRef<HTMLButtonElement>(null);
+  const { avisar } = useApp();
   const [commit, setCommit] = useState<Commit | null>(null);
   useEffect(() => {
     let vale = true;
@@ -159,7 +164,19 @@ function UltimoCommit({ r, abrir }: { r: Repo; abrir: (commit?: string) => void 
     return () => { vale = false; olho.disconnect(); };
   }, [r.id, r.commits, r.ultimoCommit]);
   return (
-    <button ref={papel} className="papel" title={commit ? `${commit.titulo} · ${commit.autor}` : undefined} onClick={() => abrir(commit?.hash)}>
+    <button
+      ref={papel} className="papel" title={commit ? `${commit.titulo} · ${commit.autor}` : undefined} onClick={() => abrir(commit?.hash)}
+      onContextMenu={(e) => {
+        if (!commit) return;
+        e.stopPropagation();
+        abrirMenu(e, [
+          { nome: tx('Abrir'), acao: () => abrir(commit.hash) },
+          '-',
+          itemCopiar(tx('Copiar o hash'), commit.hash, avisar, tx('Hash copiado')),
+          itemCopiar(tx('Copiar o título'), commit.titulo, avisar, tx('Título copiado')),
+        ]);
+      }}
+    >
       <small>{tx('Último commit')}</small>
       <span className="titulo-papel">{r.commits === 0 ? tx('Nenhum ainda') : commit?.titulo}</span>
       {r.commits > 0 && <small>{haQuanto(r.ultimoCommit)}</small>}
@@ -169,10 +186,12 @@ function UltimoCommit({ r, abrir }: { r: Repo; abrir: (commit?: string) => void 
 
 /** O quadro de cortiça: até duas tarefas abertas ou, sem nenhuma, o último commit. */
 function Quadro({ r, tarefas, abrir, verCommit }: { r: Repo; tarefas: Item[]; abrir: (aba: Aba, arquivo?: string) => void; verCommit: (commit?: string) => void }) {
+  const menuItem = useMenuItem();
   return (
     <div className="quadro" role="group" aria-label={tx('Quadro de {0}', r.nome)} style={{ ...em(212, 46, 155, 146), borderImageSource: `url(${mural})` }}>
       {tarefas.length === 0 ? <UltimoCommit r={r} abrir={verCommit} /> : tarefas.slice(0, 2).map((t) => (
-        <button key={t.arquivo} className={t.prioridade === 'urgente' || t.prioridade === 'alta' ? 'post-it urgente' : 'post-it'} title={t.titulo} onClick={() => abrir('tarefas', t.arquivo)}>
+        <button key={t.arquivo} className={t.prioridade === 'urgente' || t.prioridade === 'alta' ? 'post-it urgente' : 'post-it'} title={t.titulo} onClick={() => abrir('tarefas', t.arquivo)}
+          onContextMenu={(e) => { e.stopPropagation(); abrirMenu(e, menuItem(t)); }}>
           <span>{t.titulo}</span>
         </button>
       ))}
@@ -190,6 +209,8 @@ function Baia({ p, parede, periodo, tarefas, apagada }: { p: Projeto; parede: nu
   const { ir } = useApp();
   const central = useCentral();
   const { r, estado, sessao } = p;
+  const menuProjeto = useMenuProjeto();
+  const menuSessao = useMenuSessao();
   const baia = useRef<HTMLDivElement>(null);
   const feito = useFeito(r.id, baia);
   const abrir = (aba: Aba, arquivo?: string) => void ir({ tela: 'projeto', id: r.id, aba, arquivo });
@@ -198,7 +219,10 @@ function Baia({ p, parede, periodo, tarefas, apagada }: { p: Projeto; parede: nu
   const resumo = `${r.nome}: ${r.commits} commits, ${r.notas} notas, ${r.documentos} documentos, ${lista.map(([texto]) => texto).join(', ')}`;
 
   return (
-    <div ref={baia} role="group" aria-label={tx('Baia de {0}', r.nome)} className={`baia parede-${parede}${apagada ? ' apagada' : ''}`}>
+    <div
+      ref={baia} role="group" aria-label={tx('Baia de {0}', r.nome)} className={`baia parede-${parede}${apagada ? ' apagada' : ''}`}
+      onContextMenu={(e) => abrirMenu(e, menuProjeto(r))}
+    >
       <Fundo de="parede" />
       <span className="tinta" />
       <Peca src={JANELAS[periodo]} x={10} y={10} w={54} />
@@ -217,6 +241,7 @@ function Baia({ p, parede, periodo, tarefas, apagada }: { p: Projeto; parede: nu
         <button
           className="alvo" style={em(82, 44, 90, 100)} aria-label={tx('Abrir a sessão de IA de {0}', r.nome)}
           title={estado === 'acenando' ? tx('A IA espera você') : tx('Abrir a sessão')} onClick={() => void central.conectar(sessao)}
+          onContextMenu={(e) => { e.stopPropagation(); abrirMenu(e, menuSessao.aberta(sessao)); }}
         />
       )}
       {r.alteracoes > 0 && (

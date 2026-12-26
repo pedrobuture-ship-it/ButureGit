@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger, SplitButton, type MenuButtonProps } from '@fluentui/react-components';
 import { Add16Regular, MoreHorizontal16Regular, Pin16Regular } from '@fluentui/react-icons';
 import { api } from '../api';
+import { abrirMenu } from '../menus/base';
+import { useMenuProjeto } from '../menus/projeto';
 import { useCentral } from '../central';
 import { useApp } from '../contexto';
 import { IconeProjeto } from '../icones';
@@ -16,6 +18,7 @@ export function FaixaFixados() {
   const [usados, setUsados] = useState<string[]>([]);
   // O `ref` decide quem está sendo arrastado.
   const arrastado = useRef<string | null>(null);
+  const menuProjeto = useMenuProjeto();
   useEffect(() => void api.uso().then((u) => setUsados(u?.maisUsados.map((m) => m.projeto) ?? []), () => {}), []);
 
   const repo = (id: string) => panorama.repos.find((r) => r.id === id);
@@ -60,6 +63,12 @@ export function FaixaFixados() {
           return (
             <div
               key={r.id} className="painel cartao-fixado" role="group" aria-label={tx('Projeto {0}', r.nome)} draggable={preso}
+              onContextMenu={(e) => abrirMenu(e, menuProjeto(r, {
+                ordem: preso ? [
+                  { nome: tx('Mover para a esquerda'), desligado: i === 0, acao: () => mover(r.id, i - 1) },
+                  { nome: tx('Mover para a direita'), desligado: i === mostrados.length - 1, acao: () => mover(r.id, i + 1) },
+                ] : [],
+              }))}
               onDragStart={(e) => {
                 arrastado.current = r.id;
                 e.dataTransfer.setData('application/x-buturegit-fixado', r.id);

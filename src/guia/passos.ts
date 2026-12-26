@@ -15,11 +15,11 @@ const noProjeto = (id: string, aba: Aba): Rota => ({ tela: 'projeto', id, aba })
 const SOBRE_ABA: Record<Aba, string> = {
   get resumo() { return tx('No Resumo ficam a anotação rápida, os dados do repositório e as conversas antigas com IA.'); },
   get alteracoes() { return tx('Em Alterações você marca os arquivos e faz o commit. O push é um botão à parte, que pergunta antes.'); },
-  get commits() { return tx('Em Commits, arraste uma tarefa até o commit que a resolveu: os dois ficam ligados.'); },
+  get commits() { return tx('Arraste uma tarefa até o commit que a resolveu. Com o botão direito no commit: nova branch, tag, copiar ou reverter.'); },
   get tarefas() { return tx('Tarefas com prioridade, prazo e branch. São arquivos Markdown seus.'); },
   get notas() { return tx('Notas em Markdown. Dá para colar imagens direto nelas.'); },
   get documentos() { return tx('Fotos, vídeos, PDFs e o que mais você costuma mostrar para a IA. Marque e mande direto para a sessão.'); },
-  get branches() { return tx('As branches do repositório, com a situação de cada uma.'); },
+  get branches() { return tx('Aqui dá para trocar, juntar, fazer rebase, guardar e desfazer. O botão direito numa branch abre as ações dela.'); },
   get github() { return tx('Issues e pull requests do GitHub, trazidos pelo gh.'); },
 };
 
@@ -41,7 +41,7 @@ export function passosDoTour(projeto: string | null): Passo[] {
           { ...SESSOES, rota: noProjeto(projeto, 'resumo') },
         ]
       : [{ alvo: ['config'], fala: tx('Ainda não achei repositórios. Em Configurações você escolhe as pastas onde eu procuro.') }]),
-    { fala: tx('É isso! Ctrl+P vai a qualquer lugar, F1 abre a ajuda, e o botão direito em mim mostra o que eu sei fazer.') },
+    { fala: tx('É isso! Ctrl+P vai a qualquer lugar, F1 abre a ajuda, e o botão direito funciona em quase tudo, inclusive em mim.') },
   ];
 }
 
