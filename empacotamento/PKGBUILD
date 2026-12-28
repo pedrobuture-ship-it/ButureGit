@@ -1,7 +1,7 @@
 # Pacote para Arch/CachyOS, compilado a partir desta cópia do código.
 # Uso: cd empacotamento && makepkg -si
 pkgname=buturegit
-pkgver=0.13.1
+pkgver=0.13.2
 pkgrel=1
 pkgdesc="Repositórios Git, tarefas e anotações"
 arch=('x86_64')

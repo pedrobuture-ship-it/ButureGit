@@ -364,7 +364,7 @@ checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 
 [[package]]
 name = "buturegit"
-version = "0.13.1"
+version = "0.13.2"
 dependencies = [
  "buturegit-nucleo",
  "cairo-rs",
@@ -381,7 +381,7 @@ dependencies = [
 
 [[package]]
 name = "buturegit-nucleo"
-version = "0.13.1"
+version = "0.13.2"
 dependencies = [
  "arboard",
  "base64 0.22.1",

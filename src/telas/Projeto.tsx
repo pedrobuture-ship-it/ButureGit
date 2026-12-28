@@ -24,7 +24,7 @@ import { ResumoProjeto } from '../componentes/ResumoProjeto';
 import { Alteracoes } from './Alteracoes';
 import { Commits } from './Commits';
 import { Ramos } from './Ramos';
-import { useGit } from '../componentes/Git';
+import { riscoDaIa, useGit } from '../componentes/Git';
 import { FaixaOperacao } from '../componentes/FaixaOperacao';
 import type { Aba, EntradaGitHub, Repo } from '../tipos';
 import { tx, local } from '../i18n';
@@ -152,7 +152,11 @@ export function Projeto({ id, aba, arquivo, commit, revisar, ramo, fazer }: { id
       texto: tx('Atualiza a branch {0} em {1}. Só avança se não houver commits divergentes (--ff-only).', repo!.branch, repo!.nome),
       confirmar: tx('Pull'),
     });
-    if (ok) await remoto(tx('Pull'), () => api.pull(repo!.id));
+    if (!ok) return;
+    // O pull também muda os arquivos da pasta.
+    const risco = riscoDaIa(central.painel.sessoes, repo!.id);
+    if (risco && !(await perguntar({ ...risco, confirmar: tx('Fazer mesmo assim') }))) return;
+    await remoto(tx('Pull'), () => api.pull(repo!.id));
   }
 
   async function push() {

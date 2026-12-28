@@ -47,7 +47,8 @@ faixa com o botão de baixar e não instala nada sozinho. Dá para desligar em C
   merge com prévia dos conflitos; rebase da branch inteira ou a partir de um commit; organizar os commits sem push
   (reordenar, juntar, renomear, tirar); cherry-pick, revert, stash e tags. Conflitos se resolvem na própria tela, no
   editor ou pedindo à IA. Dá para desfazer a última operação. O app nunca usa `push --force` nem descarta trabalho, e
-  por isso não reescreve commits já enviados.
+  por isso não reescreve commits já enviados. Antes de mexer nos arquivos (inclusive no pull), o app pergunta se há no projeto uma IA
+  trabalhando, esperando você ou aberta sem dizer o que está fazendo (é um aviso, não uma trava).
 - **Conversas com IA** (no Resumo): as conversas antigas daquele projeto guardadas neste computador, com o botão
   **Retomar**. Vale para Claude Code, Antigravity CLI e Codex (este testado só com arquivos de exemplo). O Claude Code
   apaga sozinho as que passam de 30 dias (opção `cleanupPeriodDays` dele).

@@ -8,7 +8,7 @@ import { api } from '../api';
 import { useCentral } from '../central';
 import { useApp } from '../contexto';
 import { tx } from '../i18n';
-import type { AcaoGit, Passo, Previa, Ramos, Repo } from '../tipos';
+import type { AcaoGit, Passo, Previa, Ramos, Repo, Sessao } from '../tipos';
 
 export type JanelaGit =
   | { tipo: 'trocar'; branch: string }
@@ -34,8 +34,27 @@ export interface Git {
   janelas: ReactNode;
 }
 
-/** Mudam os arquivos da pasta: com uma IA trabalhando nela, o app pergunta antes. */
+/** Mudam os arquivos da pasta: com uma IA no meio de algo nela, o app pergunta antes. */
 const MEXEM: AcaoGit['tipo'][] = ['trocar', 'juntar', 'rebase', 'organizar', 'copiar', 'reverter', 'desfazer', 'cancelar', 'restaurar', 'guardar', 'trazer'];
+
+/**
+ * A pergunta antes de mexer nos arquivos, ou `null` se não há o que interromper. Sessão parada ou terminada não conta;
+ * "aberta" é quando a ferramenta não diz o que está fazendo, e aí o app pergunta por segurança.
+ */
+export function riscoDaIa(sessoes: Sessao[], projeto: string) {
+  const aqui = sessoes.filter((s) => s.projeto === projeto && s.viva);
+  if (aqui.some((s) => s.situacao === 'trabalhando')) {
+    return { titulo: tx('Há uma IA trabalhando aqui'), texto: tx('Isso muda os arquivos que ela está usando. Melhor esperar ela terminar.') };
+  }
+  if (aqui.some((s) => s.situacao === 'esperando')) {
+    return { titulo: tx('Há uma IA esperando você aqui'), texto: tx('Ela parou no meio de uma tarefa, e isso muda os arquivos que ela está usando. Melhor responder e esperar ela terminar.') };
+  }
+  const aberta = aqui.find((s) => s.situacao === 'aberta');
+  if (aberta) {
+    return { titulo: tx('Há uma IA aberta aqui'), texto: tx('Não dá para saber se o {0} está no meio de uma tarefa. Isso muda os arquivos da pasta.', aberta.ferramentaNome) };
+  }
+  return null;
+}
 
 export function useGit(repo: Repo | undefined): Git {
   const { panorama, atualizar, avisar, tentar, perguntar } = useApp();
@@ -56,16 +75,9 @@ export function useGit(repo: Repo | undefined): Git {
 
   const agir = async (acao: AcaoGit) => {
     if (!id) return false;
-    const trabalhando = central.painel.sessoes.some((s) => s.projeto === id && s.viva && s.situacao === 'trabalhando');
     const mexe = MEXEM.includes(acao.tipo) || (acao.tipo === 'criar' && acao.trocar);
-    if (mexe && trabalhando) {
-      const ok = await perguntar({
-        titulo: tx('Há uma IA trabalhando aqui'),
-        texto: tx('Isso muda os arquivos que ela está usando. Melhor esperar ela terminar.'),
-        confirmar: tx('Fazer mesmo assim'),
-      });
-      if (!ok) return false;
-    }
+    const risco = mexe ? riscoDaIa(central.painel.sessoes, id) : null;
+    if (risco && !(await perguntar({ ...risco, confirmar: tx('Fazer mesmo assim') }))) return false;
     setOcupado(true);
     const ok = await tentar(async () => avisar(await api.operarRamos(id, acao), 'success'));
     await atualizar();

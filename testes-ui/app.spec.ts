@@ -2027,6 +2027,49 @@ test('branches: rebase bloqueia o que já foi enviado, organizar manda os passos
   expect(erros).toEqual([]);
 });
 
+test('branches: pergunta também com a IA esperando ou sem situação conhecida, e não com ela parada', async ({ page }) => {
+  const erros = await abrir(page);
+  await abrirBranches(page, 'alfa');
+  const janela = page.getByRole('dialog');
+  const sessao = (extra: object) => page.evaluate((x) => Object.assign((window as any).__simulado.estado.painel.sessoes[0], x), extra);
+  const rebase = async () => {
+    await page.getByRole('button', { name: 'Organizar commits' }).click();
+    await janela.getByRole('combobox', { name: 'O que fazer com quatro' }).selectOption('juntar');
+    await janela.getByRole('button', { name: 'Aplicar' }).click();
+  };
+  // O painel é relido a cada poucos segundos: tenta até a pergunta refletir a sessão nova.
+  const pergunta = (titulo: string) => expect(async () => {
+    await rebase();
+    const texto = await janela.textContent({ timeout: 1000 });
+    await janela.getByRole('button', { name: 'Cancelar' }).click();
+    expect(texto).toContain(titulo);
+  }).toPass({ timeout: 15000 });
+
+  await sessao({ situacao: 'esperando' });
+  await pergunta('Há uma IA esperando você aqui');
+  await sessao({ situacao: 'aberta', ferramenta: 'codex', ferramentaNome: 'Codex' });
+  await pergunta('Não dá para saber se o Codex está no meio de uma tarefa');
+  expect(await acoesGit(page)).toEqual([]);
+
+  // O pull passa pela mesma pergunta, depois da confirmação dele.
+  await page.getByRole('tab', { name: 'Resumo' }).click();
+  await page.getByRole('button', { name: 'Pull', exact: true }).click();
+  await janela.getByRole('button', { name: 'Pull', exact: true }).click();
+  await expect(janela).toContainText('Há uma IA aberta aqui');
+  await janela.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(janela).toBeHidden();
+  await abrirBranches(page, 'alfa');
+
+  await sessao({ situacao: 'ociosa' });
+  await expect(async () => {
+    await rebase();
+    // Enquanto o painel não for relido, a pergunta ainda aparece: fecha e tenta de novo.
+    if (await janela.isVisible()) await janela.getByRole('button', { name: 'Cancelar' }).click({ timeout: 1000 });
+    expect(await acoesGit(page)).not.toEqual([]);
+  }).toPass({ timeout: 15000 });
+  expect(erros).toEqual([]);
+});
+
 test('branches: operação pela metade mostra os conflitos, e o commit oferece cherry-pick e revert', async ({ page }) => {
   const erros = await abrir(page);
   await page.evaluate(() => { (window as any).__simulado.estado.operacao = { tipo: 'merge', conflitos: ['src/login.ts'], nossa: 'main', deles: 'login' }; });
